@@ -4,6 +4,8 @@
 
 int main(int argc, char* argv[]) {
 
+    //logs y config
+
     t_log* logger = log_create("kernel_memory.log", "MEMORY", 1, LOG_LEVEL_INFO);
 
     t_config* config = config_create(argv[1]);
