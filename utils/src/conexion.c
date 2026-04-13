@@ -133,28 +133,39 @@ int levantar_conexion_como_cliente(char* ip, char* puerto, t_log* logger){
 	return conexion;
 }
 
-// Recibe el handshake del cliente, valida el código y responde OK o error.
-int32_t handshake_servidor(int socket_cliente, t_log* logger){
-    int32_t handshake;
-    uint32_t resultOk = 0;
-    uint32_t resultError = -1; 
+// Recibe el handshake del cliente, valida conexion en base a la lista de permitidos y responde OK o error.
+int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitidos, int cantidad) {
+    int modulo;
+	char* nombres_modulos[] = {"KERNEL_MEMORY", "KERNEL_SCHEDULER", "CPU", "IO", "SWAP", "MEMORY_STICK"}; //Cambiar si se modifica el enum module_type
 
-    recv(socket_cliente, &handshake, sizeof(uint32_t), MSG_WAITALL);
-
-    if(handshake == 1 || handshake == 2 || handshake == 3 || handshake == 4 || handshake == 5 || handshake == 6){
-
-        send(socket_cliente, &resultOk, sizeof(uint32_t), 0);
-        return handshake;
-    }
-    else{
-        
-        send(socket_cliente, &resultError, sizeof(uint32_t), 0);
-        log_error(logger, "Error en el handshake con el cliente");
-        close(socket_cliente); // Cerrar el socket_cliente si el handshake falla
+    // Recibir
+    if (recv(socket_cliente, &modulo, sizeof(int), MSG_WAITALL) <= 0) {
+        log_error(logger, "Error al recibir el módulo");
+        close(socket_cliente);
         return -1;
     }
-}
 
+    // Validar contra lista
+    bool permitido = false;
+    for (int i = 0; i < cantidad; i++) {
+        if (modulos_permitidos[i] == modulo) {
+            permitido = true;
+            break;
+        }
+    }
+    // Responder
+    uint32_t respuesta = permitido ? 1 : -1;
+    send(socket_cliente, &respuesta, sizeof(uint32_t), 0);
+
+    if (!permitido) {
+        log_error(logger, "Conexión no permitida");
+        close(socket_cliente);
+        return -1;
+    }
+
+    log_info(logger, "Se conectó módulo: %s", nombres_modulos[modulo]);
+    return modulo;
+}
 
 // HANDSHAKE
 

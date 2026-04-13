@@ -97,36 +97,3 @@ void enviar_paquete(t_paquete* paquete, int conexion){
 }
 
 
-// Valida conexion contra una lista de permitidos.
-int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitidos, int cantidad) {
-    int modulo;
-	char* nombres_modulos[] = {"KERNEL_MEMORY", "KERNEL_SCHEDULER", "CPU", "IO", "SWAP", "MEMORY_STICK"}; //Cambiar si se modifica el enum module_type
-
-    // Recibir
-    if (recv(socket_cliente, &modulo, sizeof(int), MSG_WAITALL) <= 0) {
-        log_error(logger, "Error al recibir el módulo");
-        close(socket_cliente);
-        return -1;
-    }
-
-    // Validar contra lista
-    bool permitido = false;
-    for (int i = 0; i < cantidad; i++) {
-        if (modulos_permitidos[i] == modulo) {
-            permitido = true;
-            break;
-        }
-    }
-    // Responder
-    uint32_t respuesta = permitido ? 0 : -1;
-    send(socket_cliente, &respuesta, sizeof(uint32_t), 0);
-
-    if (!permitido) {
-        log_error(logger, "Conexión no permitida");
-        close(socket_cliente);
-        return -1;
-    }
-
-    log_info(logger, "Se conectó módulo: %s", nombres_modulos[modulo]);
-    return modulo;
-}
