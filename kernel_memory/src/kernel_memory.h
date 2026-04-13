@@ -6,7 +6,7 @@
 #include <commons/log.h>
 #include <commons/config.h>
 
-#include "utils/utils.h"
-#include "utils/protocolo.h"
+#include "conexion.h"
+#include "protocolo.h"
 
 #endif

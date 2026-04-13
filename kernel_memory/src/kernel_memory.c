@@ -1,6 +1,6 @@
 #include "kernel_memory.h"
-#include <commons/log.h>
-#include <commons/config.h>
+
+int modulos_permitidos[] = {MODULE_MEMORY_STICK, MODULE_SWAP, MODULE_KERNEL_SCHEDULER};
 
 int main(int argc, char* argv[]) {
 
@@ -28,17 +28,46 @@ int main(int argc, char* argv[]) {
 
         int socket_cliente = esperar_cliente(servidor, logger);
 
-        log_info(logger, "Cliente conectado a memoria");
+        atender_cliente(socket_cliente, logger);//hacer mediante hilos para atender a cada cliente y no bloquear el servidor principal
 
-        int tipo = handshake_servidor(socket_cliente, logger);
-
-        if(tipo != -1){
-            log_info(logger, "Handshake exitoso con cliente");
-        }
+        
 
     }
 
     terminar_programa(servidor, logger, config);
 
     return EXIT_SUCCESS;
+}
+
+void* atender_cliente(int socket_cliente, t_log* logger) {
+    // Aquí se implementaría la lógica para atender al cliente
+    log_info(logger, "Cliente conectado");
+
+    int tipo_modulo = handshake_servidor(socket_cliente, logger, modulos_permitidos, sizeof(modulos_permitidos)/sizeof(int));
+
+    if(tipo_modulo == -1){
+        log_error(logger, "Handshake fallido");
+        continue;
+        
+    }
+
+    log_info(logger, "Handshake exitoso");
+
+    log_info(logger, "Atendiendo al cliente de tipo %d...", tipo_modulo); //agregar funcion para convertir el tipo_modulo a string para mejor legibilidad
+    switch (tipo_modulo)
+    {
+    case MODULE_KERNEL_SCHEDULER:
+        //crear hilo para atender al cliente del scheduler
+        break;
+    case MODULE_MEMORY_STICK:
+        //crear hilo para atender a los clientes de memoria
+        break;
+    case MODULE_SWAP:
+        //crear hilo para atender al cliente de swap
+        break;
+
+    default:
+        break;
+    }
+    return 0;
 }
