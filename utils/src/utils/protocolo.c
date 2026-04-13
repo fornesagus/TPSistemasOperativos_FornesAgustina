@@ -19,7 +19,7 @@ int recibir_operacion(int socket_cliente)
 	}
 }
 
-void destruir_buffer_pro(t_buffer* buffer){
+void destruir_buffer(t_buffer* buffer){
 	if(buffer->stream != NULL){
 		free(buffer->stream);
 	}
@@ -29,7 +29,7 @@ void destruir_buffer_pro(t_buffer* buffer){
 
 // recibo datos del socket
 
-t_buffer* recibir_todo_el_buffer_pro(int conexion){
+t_buffer* recibir_todo_el_buffer(int conexion){
 	t_buffer* buffer = malloc(sizeof(t_buffer));
 
 	if(recv(conexion, &(buffer->size), sizeof(int), MSG_WAITALL) > 0){
@@ -49,7 +49,7 @@ t_buffer* recibir_todo_el_buffer_pro(int conexion){
 }
 
 
-t_buffer* crear_buffer_pro(){
+t_buffer* crear_buffer(){
 	t_buffer* buffer = malloc(sizeof(t_buffer));
 	buffer->size = 0;
 	buffer->stream = NULL;
@@ -57,7 +57,7 @@ t_buffer* crear_buffer_pro(){
 }
 
 
-t_paquete* crear_paquete_pro(op_code cod_op, t_buffer* un_buffer){
+t_paquete* crear_paquete(op_code cod_op, t_buffer* un_buffer){
 	t_paquete* un_paquete = malloc(sizeof(t_paquete));
 	un_paquete->codigo_operacion = cod_op;
 	un_paquete->buffer=un_buffer;
@@ -65,14 +65,14 @@ t_paquete* crear_paquete_pro(op_code cod_op, t_buffer* un_buffer){
 	
 }
 
-void destruir_paquete_pro(t_paquete* paquete){
-	destruir_buffer_pro(paquete->buffer);
+void destruir_paquete(t_paquete* paquete){
+	destruir_buffer(paquete->buffer);
 	free(paquete);
 }
 
 // convierte en bytes para enviarlo por socket 
 
-void* serializar_paquete_pro(t_paquete* paquete){
+void* serializar_paquete(t_paquete* paquete){
     int size_algo = paquete -> buffer -> size + 2*sizeof(int);
 	void* algo = malloc(size_algo);
 	int desplazamiento = 0;
@@ -90,8 +90,8 @@ void* serializar_paquete_pro(t_paquete* paquete){
 
 //  envio de datos entre modulos 
 
-void enviar_paquete_pro(t_paquete* paquete, int conexion){
-	void* stream_a_enviar = serializar_paquete_pro(paquete);
+void enviar_paquete_(t_paquete* paquete, int conexion){
+	void* stream_a_enviar = serializar_paquete(paquete);
 	int bytes = paquete->buffer->size + 2* sizeof(int);
 	send(conexion, stream_a_enviar, bytes, 0);
 	free(stream_a_enviar);

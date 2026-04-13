@@ -45,19 +45,19 @@ typedef struct
 int recibir_operacion(int socket_cliente);
 
 
-t_buffer* crear_buffer_pro();
+t_buffer* crear_buffer();
 
-t_paquete* crear_paquete_pro(op_code cod_op, t_buffer* buffer);
+t_paquete* crear_paquete(op_code cod_op, t_buffer* buffer);
 
-void* serializar_paquete_pro(t_paquete* paquete);
+void* serializar_paquete(t_paquete* paquete);
 
 
 void enviar_paquete_pro(t_paquete* paquete, int conexion);
 
 
-void destruir_buffer_pro(t_buffer* buffer);
+void destruir_buffer(t_buffer* buffer);
 
 
-void destruir_paquete_pro(t_paquete* paquete);
+void destruir_paquete(t_paquete* paquete);
 
 #endif
