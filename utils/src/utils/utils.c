@@ -1,193 +1,150 @@
+
 #include "utils.h"
 
-int iniciar_servidor(char* puerto, t_log* un_log, char* msj_servidor){
-    int socket_servidor;
+// ------------------------------------------------------------------------------------------
+// -- Funciones de conexion con sockets entre modulos --
+// ------------------------------------------------------------------------------------------
+
+int iniciar_servidor(t_log *logger, const char *name, char *ip, char *puerto)
+{
     struct addrinfo hints, *servinfo;
+
     memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_UNSPEC; 
+    hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_flags = AI_PASSIVE;
 
     getaddrinfo(NULL, puerto, &hints, &servinfo);
+
+    // Creamos el socket de escucha del servidor.
+    int socket_servidor =0;
     socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
+    if(socket_servidor == -1){
+        log_error(logger, "Error al crear el socket de escucha del servidor.\n");
+        close(socket_servidor);
+        return -1;
+    }
 
+    // Asociamos el socket a un puerto.
     bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen);
-    listen(socket_servidor, SOMAXCONN);
+        
+    // Escuchamos las conexiones entrantes
+    if(listen(socket_servidor, SOMAXCONN) == -1){
+        log_error(logger, "Error a la hora de escuchar las conexiones con LISTEN.");
+        close(socket_servidor);
+        return -1;
+    }
 
-    freeaddrinfo(servinfo);
-    log_info(un_log, "SERVER: %s", msj_servidor);
-
+    log_info(logger, "Servidor listo! Esperando en modo escucha...\n");
+    freeaddrinfo(servinfo); 
     return socket_servidor;
 }
 
-int esperar_cliente(int socket_servidor, t_log* logger, char* msj) {
-    log_info(logger,"Esperando Conexiones");
-    int socket_cliente = accept(socket_servidor, NULL, NULL);
-    log_info(logger,"Alguien intenta conectarse");
+int crear_conexion(char* ip, char* puerto, t_log* logger)
+{
+    struct addrinfo hints;
+    struct addrinfo* server_info;
+
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_flags = AI_PASSIVE;
+
+    if (getaddrinfo(ip, puerto, &hints, &server_info) != 0) {
+        log_error(logger, "Error al resolver la dirección y puerto.");
+        return -1;
+    }
     
+    // Se crea el socket del cliente
+    int socket_cliente = socket(server_info->ai_family,
+                                server_info->ai_socktype,
+                                server_info->ai_protocol);
+
+    if (socket_cliente == -1) {
+        log_error(logger, "Error al crear el socket.");
+        freeaddrinfo(server_info);
+        return -1;
+    }
+    
+    // Conectamos el socket del cliente con el servidor (El servidor tiene que estar iniciado)
+    if (connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen) == -1) {
+        log_error(logger, "Error al conectar el socket.");
+        close(socket_cliente);
+        freeaddrinfo(server_info);
+        return -1;
+    }
+
+    freeaddrinfo(server_info);
     return socket_cliente;
 }
 
-int crear_conexion(char *ip, char* puerto) {
-    struct addrinfo hints;
-    struct addrinfo *server_info;
-    memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_INET;
-    hints.ai_socktype = SOCK_STREAM;
-    //hints.ai_flags = AI_PASSIVE;
-
-    getaddrinfo(ip, puerto, &hints, &server_info);
-    int socket_cliente = socket(server_info->ai_family, server_info->ai_socktype, server_info->ai_protocol);
-
-    // Evitar loop infinito: solo intenta una vez
-    if(connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen) == 0){
-        freeaddrinfo(server_info);
-        return socket_cliente;	
-    } 
-    freeaddrinfo(server_info);
-    return -1;
+int esperar_cliente(int socket_servidor, t_log* logger){
+    int socket_cliente = accept(socket_servidor, NULL, NULL);
+    return socket_cliente;
 }
 
-void enviar_mensaje(char* mensaje, int socket_cliente) {
-    t_paquete* paquete = malloc(sizeof(t_paquete));
-    paquete->codigo_operacion = 1; //definir despues
-    paquete->buffer = malloc(sizeof(t_buffer));
-    paquete->buffer->size = strlen(mensaje) + 1;
-    paquete->buffer->stream = malloc(paquete->buffer->size);
-    memcpy(paquete->buffer->stream, mensaje, paquete->buffer->size);
-
-    int bytes = paquete->buffer->size + 2 * sizeof(int);
-    void* a_enviar = serializar_paquete(paquete, bytes);
-
-    if (send(socket_cliente, &bytes, sizeof(int), 0) == -1) {
-        perror("Error al enviar tamaño del paquete");
-        free(a_enviar);
-        eliminar_paquete(paquete);
-        return;
-    }
-
-    if (send(socket_cliente, a_enviar, bytes, 0) == -1) {
-        perror("Error al enviar mensaje");
-    }
-
-    free(a_enviar);
-    eliminar_paquete(paquete);
-}
-
-void* recibir_mensaje(int socket_cliente, t_log* logger) {
-    int size;
-    char* buffer = recibir_buffer(&size, socket_cliente);
-    if(buffer) log_info(logger, "Me llego el mensaje: %s", buffer);
-    return buffer;
-}
-
-int recibir_cod_op(int socket_conexion){
-    int cod_op;
-    recv(socket_conexion,&cod_op,sizeof(int),MSG_WAITALL);
-    printf("cod_op recibido\n");
-    return cod_op;
-}
-
-int enviar_cod_op(int socket_conexion,int cod_op){ // usar cuando no es necesario mandar un paquete.
-    int err=send(socket_conexion,&cod_op,sizeof(int),0);
-    printf("cod_op enviado\n");
-    return err;
-
-};
-
-t_paquete* crear_paquete(int cod_op) { 
-    t_paquete* paquete = malloc(sizeof(t_paquete));
-    paquete->codigo_operacion = cod_op;
-    crear_buffer(paquete);
-    return paquete;
-}
-
-void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio) { // ejemplo : agregar_a_paquete(paquete, entero ,4) , se agrega la variable entero siendo este int cuyo valor en bytes son 4.
-    paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio + sizeof(int));
-    memcpy(paquete->buffer->stream + paquete->buffer->size, &tamanio, sizeof(int));
-    memcpy(paquete->buffer->stream + paquete->buffer->size + sizeof(int), valor, tamanio);
-    paquete->buffer->size += tamanio + sizeof(int);
-}
-
-void enviar_paquete(t_paquete* paquete, int socket_cliente) { // usar cuando es necesario mandar datos.
-    int bytes = paquete->buffer->size + 2*sizeof(int);
-    void* a_enviar = serializar_paquete(paquete, bytes);
-    send(socket_cliente, a_enviar, bytes, 0);
-    free(a_enviar);
-}
-
-void* serializar_paquete(t_paquete* paquete, int bytes) {
-    void * magic = malloc(bytes);
-    int desplazamiento = 0;
-    memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(int));
-    desplazamiento+= sizeof(int);
-    memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(int));
-    desplazamiento+= sizeof(int);
-    memcpy(magic + desplazamiento, paquete->buffer->stream, paquete->buffer->size);
-    desplazamiento+= paquete->buffer->size;
-    return magic;
-}  
-
-void eliminar_paquete(t_paquete* paquete) {
-    free(paquete->buffer->stream);
-    free(paquete->buffer);
-    free(paquete);
-}
-
-void crear_buffer(t_paquete* paquete) {
-    paquete->buffer = malloc(sizeof(t_buffer));
-    paquete->buffer->size = 0;
-    paquete->buffer->stream = NULL;
-}
-
-void liberar_conexion(int socket_cliente) {
+void liberar_conexion(int socket_cliente)
+{
     close(socket_cliente);
+    socket_cliente = -1;
 }
 
-void* recibir_buffer(int* size, int socket_cliente) {
-
-    int bytes_recibidos = recv(socket_cliente, size, sizeof(int), 0);
-    if (bytes_recibidos <= 0) {
-        return NULL; 
-    }
-    void* buffer = malloc(*size);
-    if (!buffer) return NULL;
-    int total_recibido = 0;
-    while (total_recibido < *size) {
-        bytes_recibidos = recv(socket_cliente, buffer + total_recibido, *size - total_recibido, 0);
-        if (bytes_recibidos <= 0) {
-            free(buffer);
-            return NULL;
-        }
-        total_recibido += bytes_recibidos;
-    }
-    return buffer;
-
-}
-
-t_list* recibir_paquete(int socket_cliente) { //usar antes recibir_cod_operacion , para saber como deserializar el apquete.
+void terminar_programa(int conexion, t_log *logger, t_config *config)
+{
     
-    t_list* valores = list_create();
-    int size;
-    void* buffer = recibir_buffer(&size, socket_cliente);
-    if (!buffer || size <= 0) {
-        return valores;
+    log_info(logger, "Se cerraran las conexiones, los archivos y finaliza el programa.\n");
+
+    if (logger != NULL)
+    {
+        log_destroy(logger);
     }
-    int desplazamiento = 0;
-    while (desplazamiento < size) {
-        int tamanio;
-        memcpy(&tamanio, buffer + desplazamiento, sizeof(int));
-        desplazamiento += sizeof(int);
-        char* valor = malloc(tamanio);
-        memcpy(valor, buffer + desplazamiento, tamanio);
-        desplazamiento += tamanio;
-        list_add(valores, valor);
+    if (config != NULL)
+    {
+        config_destroy(config);
     }
-    free(buffer);
-    return valores;
+    liberar_conexion(conexion);
+
+}
+
+void handshake_cliente(uint32_t handshake, int conexion, t_log* logger, char* nombre_servidor){
+    send(conexion, &handshake, sizeof(uint32_t), 0);
+    uint32_t respuesta;
+    recv(conexion, &respuesta, sizeof(uint32_t), 0);
+    if(respuesta == 0) {
+        log_info(logger, "Handshake exitoso con el servidor %s\n", nombre_servidor);
+    } else {
+        log_error(logger, "Error en el handshake con el servidor %s\n", nombre_servidor);
+    }
 }
 
 
+int levantar_conexion_como_cliente(char* ip, char* puerto, t_log* logger){
+
+	int conexion = crear_conexion(ip, puerto, logger);
+	return conexion;
+}
+
+int32_t handshake_servidor(int socket_cliente, t_log* logger){
+    int32_t handshake;
+    uint32_t resultOk = 0;
+    uint32_t resultError = -1; 
+
+    recv(socket_cliente, &handshake, sizeof(uint32_t), MSG_WAITALL);
+
+    if(handshake == 1 || handshake == 2 || handshake == 3 || handshake == 4 || handshake == 5 || handshake == 6){
+
+        send(socket_cliente, &resultOk, sizeof(uint32_t), 0);
+        return handshake;
+    }
+    else{
+        
+        send(socket_cliente, &resultError, sizeof(uint32_t), 0);
+        log_error(logger, "Error en el handshake con el cliente");
+        close(socket_cliente); // Cerrar el socket_cliente si el handshake falla
+        return -1;
+    }
+}
 
 
+// HANDSHAKE
 
