@@ -3,8 +3,12 @@
 
 int modulos_permitidos[] = {MODULE_MEMORY_STICK, MODULE_SWAP, MODULE_KERNEL_SCHEDULER};
 
-static void* atender_cliente(void* args);
-static void manejar_cliente(int socket_cliente, t_log* logger);
+int atender_cliente(int socket_cliente, t_log* logger);
+
+
+void* atender_kernel_scheduler(void* args);
+void* atender_memory_stick(void* args);
+void* atender_swap(void* args);
 
 int main(int argc, char* argv[]) {
 
@@ -111,7 +115,7 @@ int atender_cliente(int socket_cliente, t_log* logger) {
     return 0;
 }
 
-void atender_kernel_scheduler(void* args) {
+void* atender_kernel_scheduler(void* args) {
     t_cliente_args* cliente_args = (t_cliente_args*) args;
     int socket_cliente = cliente_args->socket_cliente;
     t_log* logger = cliente_args->logger;
@@ -120,7 +124,44 @@ void atender_kernel_scheduler(void* args) {
 
     // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
 
+    //------------------------
+
     log_info(logger, "Finalizando atención al Kernel Scheduler.");
     close(socket_cliente);
     free(cliente_args);
+    return NULL;
+}
+
+void* atender_memory_stick(void* args) {
+    t_cliente_args* cliente_args = (t_cliente_args*) args;
+    int socket_cliente = cliente_args->socket_cliente;
+    t_log* logger = cliente_args->logger;
+
+    log_info(logger, "Atendiendo al Memory Stick...");
+
+    // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
+
+    //------------------------
+
+    log_info(logger, "Finalizando atención al Memory Stick.");
+    close(socket_cliente);
+    free(cliente_args);
+    return NULL;
+}
+
+void* atender_swap(void* args) {
+    t_cliente_args* cliente_args = (t_cliente_args*) args;
+    int socket_cliente = cliente_args->socket_cliente;
+    t_log* logger = cliente_args->logger;
+
+    log_info(logger, "Atendiendo al Swap...");
+
+    // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
+
+    //------------------------
+
+    log_info(logger, "Finalizando atención al Swap.");
+    close(socket_cliente);
+    free(cliente_args);
+    return NULL;
 }
