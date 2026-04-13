@@ -1,10 +1,12 @@
 
-#include "utils.h"
+#include "conexion.h"
 
 // ------------------------------------------------------------------------------------------
-// -- Funciones de conexion con sockets entre modulos --
+// -- Funciones de conexión TCP entre módulos --
 // ------------------------------------------------------------------------------------------
 
+// Crea y configura el socket de escucha del servidor en el puerto especificado.
+// Retorna el descriptor del socket servidor o -1 en caso de error.
 int iniciar_servidor(t_log *logger, const char *name, char *ip, char *puerto)
 {
     struct addrinfo hints, *servinfo;
@@ -40,6 +42,8 @@ int iniciar_servidor(t_log *logger, const char *name, char *ip, char *puerto)
     return socket_servidor;
 }
 
+// Resuelve la dirección remota y establece una conexión TCP hacia el servidor.
+// Devuelve el descriptor del socket cliente o -1 en caso de fallo.
 int crear_conexion(char* ip, char* puerto, t_log* logger)
 {
     struct addrinfo hints;
@@ -78,17 +82,20 @@ int crear_conexion(char* ip, char* puerto, t_log* logger)
     return socket_cliente;
 }
 
+// Acepta la siguiente conexión entrante en el socket servidor.
 int esperar_cliente(int socket_servidor, t_log* logger){
     int socket_cliente = accept(socket_servidor, NULL, NULL);
     return socket_cliente;
 }
 
+// Cierra el descriptor del socket cliente.
 void liberar_conexion(int socket_cliente)
 {
     close(socket_cliente);
     socket_cliente = -1;
 }
 
+// Cierra logger, configuración y la conexión principal antes de terminar el programa.
 void terminar_programa(int conexion, t_log *logger, t_config *config)
 {
     
@@ -106,6 +113,7 @@ void terminar_programa(int conexion, t_log *logger, t_config *config)
 
 }
 
+// Envía un handshake al servidor y espera la respuesta de confirmación.
 void handshake_cliente(uint32_t handshake, int conexion, t_log* logger, char* nombre_servidor){
     send(conexion, &handshake, sizeof(uint32_t), 0);
     uint32_t respuesta;
@@ -118,12 +126,14 @@ void handshake_cliente(uint32_t handshake, int conexion, t_log* logger, char* no
 }
 
 
+// Wrapper simple para conectar como cliente usando IP y puerto.
 int levantar_conexion_como_cliente(char* ip, char* puerto, t_log* logger){
 
 	int conexion = crear_conexion(ip, puerto, logger);
 	return conexion;
 }
 
+// Recibe el handshake del cliente, valida el código y responde OK o error.
 int32_t handshake_servidor(int socket_cliente, t_log* logger){
     int32_t handshake;
     uint32_t resultOk = 0;
