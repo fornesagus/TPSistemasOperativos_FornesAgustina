@@ -28,8 +28,6 @@ void terminar_programa(int conexion, t_log *logger, t_config *config);
 
 int levantar_conexion_como_cliente(char* ip, char* puerto, t_log* logger);
 
-int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitidos, int cantidad)
-
-int32_t handshake_servidor(int socket_cliente, t_log* logger);
+int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitidos, int cantidad);
 
 #endif

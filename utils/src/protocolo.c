@@ -1,5 +1,4 @@
 #include "protocolo.h"
-#include "conexion.h"
 
 // ------------------------------------------------------------------------------------------
 // -- Funciones de protocolo de comunicación --
