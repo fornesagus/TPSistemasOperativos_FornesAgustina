@@ -11,14 +11,6 @@
 #include <sys/socket.h>
 
 
-typedef enum {
-    MODULE_KERNEL_MEMORY,
-    MODULE_KERNEL_SCHEDULER,
-    MODULE_CPU,
-    MODULE_IO,
-    MODULE_SWAP,
-    MODULE_MEMORY_STICK
-} module_type; //si se modifica este enum, modificar también el array de nombres en la función handshake_servidor
 
 typedef enum
 {

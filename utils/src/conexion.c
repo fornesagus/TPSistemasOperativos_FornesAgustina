@@ -113,25 +113,18 @@ void terminar_programa(int conexion, t_log *logger, t_config *config)
 
 }
 
-// Envía un handshake al servidor y espera la respuesta de confirmación.
-void handshake_cliente(uint32_t handshake, int conexion, t_log* logger, char* nombre_servidor){
-    send(conexion, &handshake, sizeof(uint32_t), 0);
+// Envía un handshake al servidor con su tipo de módulo y espera la respuesta de confirmación.
+void handshake_cliente(module_type modulo, int conexion, t_log* logger) {
+    send(conexion, &modulo, sizeof(module_type), 0);
     uint32_t respuesta;
     recv(conexion, &respuesta, sizeof(uint32_t), 0);
     if(respuesta == 0) {
-        log_info(logger, "Handshake exitoso con el servidor %s\n", nombre_servidor);
+        log_info(logger, "Handshake exitoso con el servidor %s\n", get_nombre_modulo(modulo));
     } else {
-        log_error(logger, "Error en el handshake con el servidor %s\n", nombre_servidor);
+        log_error(logger, "Error en el handshake con el servidor %s\n", get_nombre_modulo(modulo));
     }
 }
 
-
-// Wrapper simple para conectar como cliente usando IP y puerto.
-int levantar_conexion_como_cliente(char* ip, char* puerto, t_log* logger){
-
-	int conexion = crear_conexion(ip, puerto, logger);
-	return conexion;
-}
 
 // Recibe el handshake del cliente, valida conexion en base a la lista de permitidos y responde OK o error.
 int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitidos, int cantidad) {
@@ -153,7 +146,7 @@ int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitido
         }
     }
     // Responder
-    uint32_t respuesta = permitido ? 1 : -1;
+    uint32_t respuesta = permitido ? 0 : -1;
     send(socket_cliente, &respuesta, sizeof(uint32_t), 0);
 
     if (!permitido) {
@@ -164,6 +157,13 @@ int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitido
 
     log_info(logger, "Se conectó módulo: %s", get_nombre_modulo(modulo));
     return modulo;
+}
+
+// Wrapper simple para conectar como cliente usando IP y puerto.
+int levantar_conexion_como_cliente(char* ip, char* puerto, t_log* logger){
+
+	int conexion = crear_conexion(ip, puerto, logger);
+	return conexion;
 }
 
 
