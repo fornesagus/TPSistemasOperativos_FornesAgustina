@@ -10,6 +10,15 @@
 #include "commons/string.h"
 #include <sys/socket.h>
 
+typedef enum {
+    MODULE_KERNEL_MEMORY,
+    MODULE_KERNEL_SCHEDULER,
+    MODULE_CPU,
+    MODULE_IO,
+    MODULE_SWAP,
+    MODULE_MEMORY_STICK
+} module_type;
+
 typedef enum
 {
     MENSAJE,
