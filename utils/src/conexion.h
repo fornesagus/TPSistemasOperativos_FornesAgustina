@@ -30,4 +30,8 @@ int levantar_conexion_como_cliente(char* ip, char* puerto, t_log* logger);
 
 int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitidos, int cantidad);
 
+
+
+char* get_nombre_modulo(int modulo);
+
 #endif

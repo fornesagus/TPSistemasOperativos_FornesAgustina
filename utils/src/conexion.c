@@ -136,7 +136,6 @@ int levantar_conexion_como_cliente(char* ip, char* puerto, t_log* logger){
 // Recibe el handshake del cliente, valida conexion en base a la lista de permitidos y responde OK o error.
 int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitidos, int cantidad) {
     int modulo;
-	char* nombres_modulos[] = {"KERNEL_MEMORY", "KERNEL_SCHEDULER", "CPU", "IO", "SWAP", "MEMORY_STICK"}; //Cambiar si se modifica el enum module_type
 
     // Recibir
     if (recv(socket_cliente, &modulo, sizeof(int), MSG_WAITALL) <= 0) {
@@ -163,9 +162,29 @@ int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitido
         return -1;
     }
 
-    log_info(logger, "Se conectó módulo: %s", nombres_modulos[modulo]);
+    log_info(logger, "Se conectó módulo: %s", get_nombre_modulo(modulo));
     return modulo;
 }
 
-// HANDSHAKE
+
+// Función auxiliar para convertir el código de módulo a su nombre en string.
+char* get_nombre_modulo(int modulo) {
+    switch (modulo)
+    {
+    case MODULE_KERNEL_MEMORY:
+        return "KERNEL_MEMORY";
+    case MODULE_KERNEL_SCHEDULER:
+        return "KERNEL_SCHEDULER";
+    case MODULE_CPU:
+        return "CPU";
+    case MODULE_IO:
+        return "IO";
+    case MODULE_SWAP:
+        return "SWAP";
+    case MODULE_MEMORY_STICK:
+        return "MEMORY_STICK";
+    default:
+        return NULL;
+    }
+}
 
