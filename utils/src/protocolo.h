@@ -17,7 +17,7 @@ typedef enum {
     MODULE_IO,
     MODULE_SWAP,
     MODULE_MEMORY_STICK
-} module_type;
+} module_type; //si se modifica este enum, modificar también el array de nombres en la función handshake_servidor
 
 typedef enum
 {
@@ -41,23 +41,28 @@ typedef struct
 
 // ---------- funciones básicas ----------
 
-
+// Lee el código de operación del socket.
 int recibir_operacion(int socket_cliente);
 
-
+// Crea un buffer vacío.
 t_buffer* crear_buffer();
 
+// Crea un paquete con código y buffer.
 t_paquete* crear_paquete(op_code cod_op, t_buffer* buffer);
 
+// Recibe un buffer completo desde el socket.
+t_buffer* recibir_buffer(int conexion);
+
+// Serializa un paquete para envío.
 void* serializar_paquete(t_paquete* paquete);
 
+// Envía un paquete por socket.
+void enviar_paquete(t_paquete* paquete, int conexion);
 
-void enviar_paquete_pro(t_paquete* paquete, int conexion);
-
-
+// Libera un buffer.
 void destruir_buffer(t_buffer* buffer);
 
-
+// Libera un paquete.
 void destruir_paquete(t_paquete* paquete);
 
 #endif
