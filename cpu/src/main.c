@@ -5,7 +5,6 @@
 #include "sockets.h"
 
 int main(int argc, char* argv[]) {
-<<<<<<< HEAD
 
     if(argc < 2){
         printf("Uso: ./cpu [config]\n");
@@ -52,13 +51,3 @@ int main(int argc, char* argv[]) {
 
     return EXIT_SUCCESS;
 }
-=======
-    saludar("cpu");
-    return 0;
-}
-
-
-
-
-
->>>>>>> utils
