@@ -41,19 +41,23 @@ int main(int argc, char* argv[]) {
 
 void* atender_cliente(int socket_cliente, t_log* logger) {
     // Aquí se implementaría la lógica para atender al cliente
+
+
     log_info(logger, "Cliente conectado");
 
+
+    // Realizar el handshake para determinar el tipo de módulo que se ha conectado.
     int tipo_modulo = handshake_servidor(socket_cliente, logger, modulos_permitidos, sizeof(modulos_permitidos)/sizeof(int));
 
     if(tipo_modulo == -1){
-        log_error(logger, "Handshake fallido");
+        log_error(logger, "Handshake fallido. Tipo de módulo no permitido o error en la comunicación.");
         continue;
         
     }
 
     log_info(logger, "Handshake exitoso");
 
-    log_info(logger, "Atendiendo al cliente de tipo %d...", tipo_modulo); //agregar funcion para convertir el tipo_modulo a string para mejor legibilidad
+    log_info(logger, "Atendiendo al cliente de tipo %s...", get_nombre_modulo(tipo_modulo)); //agregar funcion para convertir el tipo_modulo a string para mejor legibilidad
     switch (tipo_modulo)
     {
     case MODULE_KERNEL_SCHEDULER:
