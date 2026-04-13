@@ -1,8 +1,4 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <commons/log.h>
-#include <commons/config.h>
-#include "sockets.h"
+#include <utils/utils.h>
 
 int main(int argc, char* argv[]) {
 

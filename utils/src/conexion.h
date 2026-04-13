@@ -12,6 +12,17 @@
 #include <commons/log.h>
 #include <commons/config.h>
 
+
+typedef enum {
+    MODULE_KERNEL_MEMORY,
+    MODULE_KERNEL_SCHEDULER,
+    MODULE_CPU,
+    MODULE_IO,
+    MODULE_SWAP,
+    MODULE_MEMORY_STICK
+} module_type; //si se modifica este enum, modificar también el array de nombres en la función handshake_servidor
+
+
 int iniciar_servidor(t_log *logger, const char *name, char *ip, char *puerto);
 
 int crear_conexion(char* ip, char* puerto, t_log* logger);
@@ -27,6 +38,8 @@ void liberar_conexion(int socket_cliente);
 void terminar_programa(int conexion, t_log *logger, t_config *config);
 
 int levantar_conexion_como_cliente(char* ip, char* puerto, t_log* logger);
+
+void handshake_cliente(module_type modulo, int conexion, t_log* logger);
 
 int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitidos, int cantidad);
 
