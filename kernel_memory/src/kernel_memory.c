@@ -1,7 +1,6 @@
-#define _GNU_SOURCE
 #include "kernel_memory.h"
 
-int modulos_permitidos[] = {MODULE_MEMORY_STICK, MODULE_SWAP, MODULE_KERNEL_SCHEDULER};
+int modulos_permitidos[] = {MODULE_MEMORY_STICK, MODULE_SWAP, MODULE_KERNEL_SCHEDULER,MODULE_CPU};
 
 int atender_cliente(int socket_cliente, t_log* logger);
 
@@ -14,11 +13,11 @@ int main(int argc, char* argv[]) {
 
     //logs y config
 
-    t_log* logger = log_create("kernel_memory.log", "MEMORY", 1, LOG_LEVEL_INFO);
+    t_log* logger = log_create("kernel_memory.log", "KERNEL_MEMORY", 1, LOG_LEVEL_INFO);
 
     t_config* config = config_create(argv[1]);
 
-    char* puerto = config_get_string_value(config, "PUERTO_MEMORIA");
+    char* puerto = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
 
     log_info(logger, "Iniciando Kernel Memory");
 
@@ -161,6 +160,23 @@ void* atender_swap(void* args) {
     //------------------------
 
     log_info(logger, "Finalizando atención al Swap.");
+    close(socket_cliente);
+    free(cliente_args);
+    return NULL;
+}
+
+void* atender_cpu(void* args) {
+    t_cliente_args* cliente_args = (t_cliente_args*) args;
+    int socket_cliente = cliente_args->socket_cliente;
+    t_log* logger = cliente_args->logger;
+
+    log_info(logger, "Atendiendo al cpu...");
+
+    // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
+
+    //------------------------
+
+    log_info(logger, "Finalizando atención al cpu.");
     close(socket_cliente);
     free(cliente_args);
     return NULL;
