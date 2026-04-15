@@ -6,7 +6,12 @@
 #include <commons/log.h>
 #include <commons/config.h>
 
-#include "utils/utils.h"
-#include "utils/protocolo.h"
+#include "conexion.h"
+#include "protocolo.h"
+
+// module_type permitidos[] = {
+//     MODULE_CPU,
+//     MODULE_IO
+// };
 
 #endif

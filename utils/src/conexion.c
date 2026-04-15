@@ -146,13 +146,14 @@ int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitido
             break;
         }
     }
+
     // Responder
     uint32_t respuesta = permitido ? 1 : 0;
     send(socket_cliente, &respuesta, sizeof(uint32_t), 0);
 
     if (!permitido) {
         log_error(logger, "Conexión no permitida");
-        close(socket_cliente);
+        close(socket_cliente);//quizas mas adelante no cerraria la conexion directamente
         return -1;
     }
 
