@@ -112,9 +112,9 @@ void terminar_programa(int conexion, t_log *logger, t_config *config)
     liberar_conexion(conexion);
 
 }
-
+//************************ VER*******************
 // Envía un handshake al servidor con su tipo de módulo y espera la respuesta de confirmación.
-int handshake_cliente(module_type modulo, int conexion, t_log* logger) {
+/* int handshake_cliente(module_type modulo, int conexion, t_log* logger) {
     send(conexion, &modulo, sizeof(module_type), 0);
     uint32_t respuesta;
     recv(conexion, &respuesta, sizeof(uint32_t), 0);
@@ -123,6 +123,21 @@ int handshake_cliente(module_type modulo, int conexion, t_log* logger) {
     } else {
         log_error(logger, "Error en el handshake con el servidor %s\n", get_nombre_modulo(modulo));
     }
+    return respuesta;
+}*/ 
+
+int handshake_cliente(module_type modulo, int conexion, t_log* logger, char* nombre_servidor) {
+    send(conexion, &modulo, sizeof(module_type), 0);
+
+    uint32_t respuesta;
+    recv(conexion, &respuesta, sizeof(uint32_t), 0);
+
+    if(respuesta == 1) {
+        log_info(logger, "Handshake exitoso con %s", nombre_servidor);
+    } else {
+        log_error(logger, "Error en el handshake con %s", nombre_servidor);
+    }
+
     return respuesta;
 }
 

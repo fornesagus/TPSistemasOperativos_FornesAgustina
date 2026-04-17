@@ -11,17 +11,19 @@ void* atender_swap(void* args);
 
 int main(int argc, char* argv[]) {
 
-    //logs y config
+    if(argc < 2){
+        printf("Uso: %s <config>\n", argv[0]);
+        return EXIT_FAILURE;
+    }
 
     t_log* logger = log_create("kernel_memory.log", "KERNEL_MEMORY", 1, LOG_LEVEL_INFO);
 
     t_config* config = config_create(argv[1]);
 
-    char* puerto = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
+    char* puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
 
     log_info(logger, "Iniciando Kernel Memory");
 
-    // iniciar servidor
     int servidor = iniciar_servidor(logger, "MEMORIA", NULL, puerto);
 
     if(servidor == -1){
@@ -34,6 +36,7 @@ int main(int argc, char* argv[]) {
     while(1){
 
         int socket_cliente = esperar_cliente(servidor, logger);
+
         if(socket_cliente < 0) {
             log_error(logger, "Error aceptando cliente");
             continue;
@@ -119,7 +122,7 @@ void* atender_kernel_scheduler(void* args) {
     int socket_cliente = cliente_args->socket_cliente;
     t_log* logger = cliente_args->logger;
 
-    log_info(logger, "Atendiendo al Kernel Scheduler...");
+    // log_info(logger, "Atendiendo al Kernel Scheduler..."); REDUNDANTE ****************
 
     // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
 
@@ -136,7 +139,7 @@ void* atender_memory_stick(void* args) {
     int socket_cliente = cliente_args->socket_cliente;
     t_log* logger = cliente_args->logger;
 
-    log_info(logger, "Atendiendo al Memory Stick...");
+    // log_info(logger, "Atendiendo al Memory Stick...");********
 
     // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
 
@@ -153,7 +156,7 @@ void* atender_swap(void* args) {
     int socket_cliente = cliente_args->socket_cliente;
     t_log* logger = cliente_args->logger;
 
-    log_info(logger, "Atendiendo al Swap...");
+    /// log_info(logger, "Atendiendo al Swap...");************ no hace falkta creo
 
     // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
 
@@ -170,7 +173,7 @@ void* atender_cpu(void* args) {
     int socket_cliente = cliente_args->socket_cliente;
     t_log* logger = cliente_args->logger;
 
-    log_info(logger, "Atendiendo al cpu...");
+    /// log_info(logger, "Atendiendo al cpu..."); **********
 
     // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
 
