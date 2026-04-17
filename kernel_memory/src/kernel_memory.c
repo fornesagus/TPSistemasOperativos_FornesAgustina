@@ -8,6 +8,7 @@ int atender_cliente(int socket_cliente, t_log* logger);
 void* atender_kernel_scheduler(void* args);
 void* atender_memory_stick(void* args);
 void* atender_swap(void* args);
+void* atender_cpu(void* args);
 
 int main(int argc, char* argv[]) {
 
@@ -96,6 +97,9 @@ int atender_cliente(int socket_cliente, t_log* logger) {
             rc = pthread_create(&hilo, NULL, atender_swap, args);
             break;
 
+        case MODULE_CPU:
+            rc= pthread_create(&hilo, NULL, atender_cpu, args);
+            break;
         default:
             log_warning(logger, "Módulo desconocido: %d", tipo_modulo);
             close(socket_cliente);
