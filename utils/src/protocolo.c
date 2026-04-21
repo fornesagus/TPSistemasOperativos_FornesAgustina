@@ -64,6 +64,14 @@ t_paquete* crear_paquete(op_code cod_op, t_buffer* un_buffer){
 	return un_paquete;
 }
 
+// Agrega un valor al paquete, reservando el espacio necesario y actualizando el tamaño del buffer.
+void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio) {
+    paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio + sizeof(int));
+    memcpy(paquete->buffer->stream + paquete->buffer->size, &tamanio, sizeof(int));
+    memcpy(paquete->buffer->stream + paquete->buffer->size + sizeof(int), valor, tamanio);
+    paquete->buffer->size += tamanio + sizeof(int);
+}
+
 // Libera la memoria del paquete y del buffer que contiene.
 void destruir_paquete(t_paquete* paquete){
 	destruir_buffer(paquete->buffer);
@@ -95,4 +103,25 @@ void enviar_paquete(t_paquete* paquete, int conexion){
 	free(stream_a_enviar);
 }
 
+t_list* recibir_paquete(int socket_cliente) {
+    
+    t_list* valores = list_create();
+    int size;
+    void* buffer = recibir_buffer(&size, socket_cliente);
+    if (!buffer || size <= 0) {
+        return valores;
+    }
+    int desplazamiento = 0;
+    while (desplazamiento < size) {
+        int tamanio;
+        memcpy(&tamanio, buffer + desplazamiento, sizeof(int));
+        desplazamiento += sizeof(int);
+        char* valor = malloc(tamanio);
+        memcpy(valor, buffer + desplazamiento, tamanio);
+        desplazamiento += tamanio;
+        list_add(valores, valor);
+    }
+    free(buffer);
+    return valores;
+}
 
