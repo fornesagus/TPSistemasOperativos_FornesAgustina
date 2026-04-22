@@ -5,7 +5,7 @@ int atender_cliente(int socket_cliente, t_log* logger);
 int socket_cliente_scheduler; // Variable global para almacenar el socket del Kernel Scheduler
 t_list* lista_memorias; // Lista para almacenar las memorias conectadas
 t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
-t_dictionary* diccionario_instrucciones; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
+t_dictionary* diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
 
 char* PATH_BASE;
 void* atender_kernel_scheduler(void* args);
@@ -159,7 +159,7 @@ void* atender_kernel_scheduler(void* args) {
                 t_pcb_memoria* pcb = malloc(sizeof(t_pcb_memoria));
 
                 int pid = *((int*)list_get(valores_paquete,0));
-                char *path_instrucciones = strdup((char*)list_get(valores_paquete,1));
+                char* path_instrucciones = strdup((char*)list_get(valores_paquete,1));
                 
                 pcb->path_instrucciones = path_instrucciones;
                 dictionary_put(diccionario_procesos, string_itoa(pid), pcb); // se agrega al diccionario con el PID como clave, y el PCB como valor.
@@ -202,7 +202,8 @@ void* atender_memory_stick(void* args) {
 
         switch (cod_op)
         {
-        case 2: //tamaño de memoria disponible del memory stick, lo agramos a la lista.
+        case 2: //tamaño de memoria disponible del memory stick, lo agregamos a la lista.
+            //el ID de la memoria sera su posición en la lista, o sea, el número de memoria que es (primera memoria conectada es ID 0, segunda memoria conectada es ID 1, etc).
             t_list* valores_paquete = recibir_paquete(socket_cliente);
             agregar_memoria_a_lista(valores_paquete, logger);
             list_destroy_and_destroy_elements(valores_paquete, free);
@@ -329,28 +330,39 @@ agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger) {
     destruir_paquete(paquete);
 }
 
-obtener_instruccion(int pid, int pc, t_log* logger) {
+char* obtener_instruccion(int pid, int pc, t_log* logger) {
     // Aquí iría la lógica para obtener la instrucción correspondiente al PC recibido del CPU.
-    t_pcb_memoria* pcb = dictionary_get(diccionario_procesos,string_itoa(pid)); //Obtener el PCB del proceso a partir del PID, y luego obtener la instrucción correspondiente al PC dentro de ese PCB.
-
+    t_programa* programa = dictionary_get(diccionario_programas, string_itoa(pid));
+    if (programa == NULL) {
+        log_error(logger, "No se encontró el programa con PID: %d", pid);
+        return NULL;
+    }
+    if (pc < 0 || pc >= programa->cantidad) {
+        log_error(logger, "PC fuera de rango para el proceso %d", pid);
+        return NULL;
+    }
+    return (char*)list_get(programa->instrucciones, pc);
 }
 
-enviar_intruccion_a_cpu(int socket_cliente, t_log* logger, char* instruccion) {
-    // Aquí iría la lógica para enviar la instrucción al CPU.
+void enviar_intruccion_a_cpu(int socket_cliente, t_log* logger, char* instruccion) {
+    t_paquete* paquete = crear_paquete(2, crear_buffer()); //Código de operación para enviar instrucción al CPU //Revisar
+    agregar_a_paquete(paquete, instruccion, strlen(instruccion) + 1); // +1 para incluir el carácter nulo de fin de cadena
+    enviar_paquete(paquete, socket_cliente, logger);
+    destruir_paquete(paquete);
 }
+
 
 agregar_instrucciones_a_diccionario(int pid, char* path_instrucciones, t_log* logger) {
     // Aquí iría la lógica para leer el archivo de instrucciones a partir del path recibido, y agregar la lista de instrucciones al diccionario de instrucciones, con el PID como clave.
     t_programa* programa = malloc(sizeof(t_programa));
-    programa->instrucciones_list = list_create();
+    programa->instrucciones = list_create();
     programa->cantidad = 0;
-
 
     // CREADO POR IA, REVISAR---------------------------
     FILE* archivo = fopen(path_instrucciones, "r");
     if (archivo == NULL) {
         log_error(logger, "No se pudo abrir el archivo de instrucciones: %s", path_instrucciones);
-        dictionary_put(diccionario_instrucciones, string_itoa(pid), programa);
+        dictionary_put(diccionario_programas, string_itoa(pid), programa);
         return;
     }
 
@@ -367,11 +379,11 @@ agregar_instrucciones_a_diccionario(int pid, char* path_instrucciones, t_log* lo
             dictionary_put(diccionario_instrucciones, string_itoa(pid), programa);
             return;
         }
-        list_add(programa->instrucciones_list, instruccion);
+        list_add(programa->instrucciones, instruccion);
         programa->cantidad++;
     }
     // FIN CREADO POR IA, REVISAR-------------------------
     fclose(archivo);
-    dictionary_put(diccionario_instrucciones, string_itoa(pid), programa);
-    log_info(logger, "Se agregaron %zu instrucciones del proceso %d al diccionario", programa->cantidad, pid);
+    dictionary_put(diccionario_programas, string_itoa(pid), programa);
+    log_info(logger, "Se agregaron %d instrucciones del proceso %d al diccionario", programa->cantidad, pid);
 }

@@ -20,6 +20,7 @@ typedef struct {
 typedef struct {
     int base;
     int size;
+    int id_memoria; // id de la memoria a la que pertenece el segmento
 }t_segmento;
 
 typedef struct {
@@ -45,8 +46,14 @@ typedef struct {
 
 
 typedef struct {
-    t_list* instrucciones_list; // Lista de instrucciones (char*)
-    size_t cantidad;
+    t_list* instrucciones; // Lista de instrucciones (char*)
+    int cantidad;
 } t_programa;
+
+typedef struct {
+    int id;
+    int cantidad_memoria;
+    int socket_conexion; //socket de conexión con el memory stick.
+} t_memory_stick;
 
 #endif
