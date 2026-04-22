@@ -17,6 +17,36 @@ typedef struct {
     t_log* logger;
 } t_cliente_args;
 
+typedef struct {
+    int base;
+    int size;
+}t_segmento;
 
+typedef struct {
+    uint32_t PC;
+    uint8_t AX;
+    uint8_t BX;
+    uint8_t CX;
+    uint8_t DX;
+    uint32_t EAX;
+    uint32_t EBX;
+    uint32_t ECX;
+    uint32_t EDX;
+    uint32_t SI;
+    uint32_t DI;
+} t_registros_cpu;
+
+typedef struct {
+    //int PID; se supone que esta el la clave del diccionario, no hace falta que esté acá también, pero si se quiere poner no hay problema.
+    char* path_intrucciones;
+    t_registros_cpu registros;
+    t_list* segmentos; // Lista de t_segmentos, cada uno con base y size.
+}t_pcb_memoria;
+
+
+typedef struct {
+    t_list* instrucciones_list; // Lista de instrucciones (char*)
+    size_t cantidad;
+} t_programa;
 
 #endif
