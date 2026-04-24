@@ -46,6 +46,24 @@ t_buffer* recibir_buffer(int conexion){
 
 	return buffer;
 }
+t_paquete* recibir_paquete(int conexion){
+	t_paquete* paquete = malloc(sizeof(t_paquete));
+
+	if(recv(conexion, &(paquete->codigo_operacion), sizeof(int), MSG_WAITALL) <= 0){
+		printf("Error al recibir el codigo de operacion\n");
+		free(paquete);
+		return NULL;
+	}
+
+	paquete->buffer = recibir_buffer(conexion);
+
+	if(paquete->buffer == NULL){
+		free(paquete);
+		return NULL;
+	}
+
+	return paquete;
+}
 
 // Crea un buffer vacío listo para ser llenado.
 t_buffer* crear_buffer(){
