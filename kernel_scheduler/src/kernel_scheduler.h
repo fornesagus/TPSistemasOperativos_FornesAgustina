@@ -6,6 +6,7 @@
 #include <commons/log.h>
 #include <commons/config.h>
 #include <commons/collections/queue.h>
+#include <pthread.h>
 
 #include "conexion.h"
 #include "protocolo.h"
@@ -35,6 +36,9 @@ typedef struct {
 
 int generar_pid(void);
 t_pcb* crear_pcb(char* path);
+
+void* atender_cpu(void* arg);
+void* atender_io(void* arg);//hacerlos!
 
 
 
