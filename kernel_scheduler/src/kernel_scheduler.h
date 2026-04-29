@@ -40,6 +40,11 @@ t_pcb* crear_pcb(char* path);
 void* atender_cpu(void* arg);
 void* atender_io(void* arg);//hacerlos!
 
+void planificador_largo_plazo(void);
+void planificador_corto_plazo(void);
+void planificar_FIFO(); 
+void planificar_RR();
+void planificar_CMN();
 
 
 #endif

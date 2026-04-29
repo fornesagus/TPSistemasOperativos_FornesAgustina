@@ -1,6 +1,12 @@
 
 #include "kernel_scheduler.h"
 
+t_log* logger; //global para que los planificadores lo puedan usar
+
+char* algoritmo_planificacion;
+char** algoritmos_cmn;
+int rr_quantum;
+
 static int contador_pid = 0;
 
 int generar_pid() {
@@ -17,17 +23,56 @@ t_pcb* crear_pcb(char* path) {
     return pcb;
 }
 
+//COLAS
 t_queue* cola_new;
 t_queue* cola_ready;
+t_queue* cola_block;
 t_queue* cola_exit;
 
+t_pcb* proceso_Ejecutando; //guardamos el pcb del proceso que esta en exec
+
+//Planificacion LARGO Y CORTO PLAZO
+void planificador_largo_plazo(void){ //sin semaforos todavia
+    while (!queue_is_empty(cola_new)) {
+        t_pcb* pcb = queue_pop(cola_new);
+
+        estadoProceso estado_anterior = pcb->estado;
+        pcb->estado = READY;
+
+        queue_push(cola_ready, pcb);
+
+        log_info(logger, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_a_string(estado_anterior), estado_a_string(pcb->estado));
+    }
+
+    planificador_corto_plazo();
+
+}
+
+void planificador_corto_plazo(void){
+    if (queue_is_empty(cola_ready)) {
+        return;
+    }
+
+    if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
+        planificar_FIFO(); //!!
+    }
+    else if (strcmp(algoritmo_planificacion, "RR") == 0) {
+        planificar_RR();
+    }
+    else if (strcmp(algoritmo_planificacion, "CMN") == 0) {
+        planificar_CMN();//prox checkpoint
+    }
+}
+
+
+//Atender CPU y IO
 void* atender_cpu(void* arg) {
-    // TODO
+    // TODO:
     return NULL;
 }
 
 void* atender_io(void* arg) {
-    // TODO
+    // TODO:
     return NULL;
 }
 
@@ -40,7 +85,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    t_log* logger = log_create("kernel_scheduler.log","KERNEL",1,LOG_LEVEL_INFO);
+    logger = log_create("kernel_scheduler.log","KERNEL",1,LOG_LEVEL_INFO);
 
 
     //lectura del .config
@@ -56,10 +101,16 @@ int main(int argc, char* argv[]) {
     char* puerto_memoria = config_get_string_value(config,"PUERTO_MEMORIA");
     char* puerto_kernel = config_get_string_value(config,"PUERTO_ESCUCHA");
 
+    //para planificacion
+    algoritmo_planificacion = config_get_string_value(config, "PLANIFICATION_ALGORITHM");
+    algoritmos_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
+    rr_quantum = config_get_int_value(config, "RR_QUANTUM");
+
+
 
     log_info(logger,"Iniciando Kernel Scheduler...");
 
-    // #### conexión a memoria ####
+    // # Conexión a memoria #
     int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
     if(conexion_memoria == -1){
         log_error(logger,"No se pudo conectar a Kernel Memory");
@@ -72,7 +123,7 @@ int main(int argc, char* argv[]) {
     //handshake_cliente(1, conexion_memoria, logger, "MEMORIA");
 
 
-    //### Creacion colas ###
+    //# Creacion colas #
     cola_new = queue_create();
     cola_ready = queue_create();
     cola_exit = queue_create();
@@ -80,7 +131,7 @@ int main(int argc, char* argv[]) {
     log_info(logger, "Colas inicializadas");
 
 
-    //### Proceso inicial (PID 0) ###
+    //# Proceso inicial (PID 0) #
     char* path_inicial = argv[2];
     t_pcb* pcb_inicial = crear_pcb(path_inicial);
 
@@ -88,12 +139,11 @@ int main(int argc, char* argv[]) {
 
     // agrego a new
     queue_push(cola_new, pcb_inicial); 
-    // Nota: Tendria que haber un hilo por planificador y usar mutex creo
+    planificador_largo_plazo(); //NEW -> READY 
+    //Nota: Desp tendria que haber un hilo por planificador y usar semaforos
 
 
-
-    //#### Inicio servidor para CPU y IO 
-    // TODO: hacerlo multihilo
+    //# Inicio servidor para CPU y IO #
     int servidor = iniciar_servidor(logger,"KERNEL SCHEDULER", NULL, puerto_kernel);
     log_info(logger,"Kernel Scheduler escuchando..."); 
 
