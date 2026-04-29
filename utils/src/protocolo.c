@@ -108,24 +108,23 @@ void enviar_paquete(t_paquete* paquete, int conexion){
 }
 
 t_list* recibir_paquete(int socket_cliente) {
-    
     t_list* valores = list_create();
-    int size;
-    void* buffer = recibir_buffer(&size, socket_cliente);
-    if (!buffer || size <= 0) {
+    t_buffer* buffer = recibir_buffer(socket_cliente);
+    if (!buffer || buffer->size <= 0 || !buffer->stream) {
+        if (buffer) destruir_buffer(buffer);
         return valores;
     }
     int desplazamiento = 0;
-    while (desplazamiento < size) {
+    while (desplazamiento < buffer->size) {
         int tamanio;
-        memcpy(&tamanio, buffer + desplazamiento, sizeof(int));
+        memcpy(&tamanio, buffer->stream + desplazamiento, sizeof(int));
         desplazamiento += sizeof(int);
         char* valor = malloc(tamanio);
-        memcpy(valor, buffer + desplazamiento, tamanio);
+        memcpy(valor, buffer->stream + desplazamiento, tamanio);
         desplazamiento += tamanio;
         list_add(valores, valor);
     }
-    free(buffer);
+    destruir_buffer(buffer);
     return valores;
 }
 
