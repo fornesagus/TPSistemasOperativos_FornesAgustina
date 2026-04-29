@@ -1,5 +1,4 @@
-#include "conexion.h"
-#include "protocolo.h"
+#include "swap.h"
 
 int SIZE_BLOCK;
 int SIZE_SWAP;
@@ -46,8 +45,8 @@ int main(int argc, char* argv[]) {
     }
 
     //Incializar array de locks
-    locks = malloc(sizeof(pthread_mutex_t) * (*size_swap / *size_bloque));
-    for(int i = 0; i < (*size_swap / *size_bloque); i++) {
+    locks = malloc(sizeof(pthread_mutex_t) * (SIZE_SWAP / SIZE_BLOCK));
+    for(int i = 0; i < (SIZE_SWAP / SIZE_BLOCK); i++) {
         pthread_mutex_init(&locks[i], NULL);
     }
 
@@ -57,7 +56,7 @@ int main(int argc, char* argv[]) {
         log_error(logger, "No se pudo crear el archivo de swap");
         return EXIT_FAILURE;
     }
-    fseek(swap_file, *size_swap - 1, SEEK_SET);
+    fseek(swap_file, SIZE_SWAP - 1, SEEK_SET);
     fputc('\0', swap_file);
     fclose(swap_file);
 
@@ -67,7 +66,7 @@ int main(int argc, char* argv[]) {
     agregar_a_paquete(paquete, &SIZE_BLOCK, sizeof(int));
     agregar_a_paquete(paquete, &SIZE_SWAP, sizeof(int));
     enviar_paquete(paquete, SOCKET_CONEXION_MEMORIA);
-    eliminar_paquete(paquete);
+    destruir_paquete(paquete);
 
 
     int rc;
@@ -97,6 +96,9 @@ int main(int argc, char* argv[]) {
             break;
         default:
             break;
+        }
+        if(rc != 0) {
+            log_error(logger, "Error al crear hilo: %s", strerror(rc));
         }
 
         log_info(logger, "Esperando operaciones de SWAP...");
@@ -132,6 +134,7 @@ void* leer_bloque(void* args) {
     
     //Enviar bloque leído a memoria
     void* buffer = malloc(SIZE_BLOCK); //eliminar al descomentar el código de lectura real
+    int bloque=1; //eliminar al descomentar el código de lectura real
     t_paquete* paquete = crear_paquete(OP_SW_KM_LECTURA_BLOQUE_RESP, crear_buffer());
     agregar_a_paquete(paquete, buffer, SIZE_BLOCK);
     enviar_paquete(paquete, SOCKET_CONEXION_MEMORIA);
@@ -148,11 +151,13 @@ void* leer_bloque(void* args) {
 //IMplementar con mutex para evitar condiciones de carrera en la lectura y escritura de bloques
 void* escribir_bloque(void* args) {
  
-    /* t_list* valores = (t_list*) args;
+    t_list* valores = (t_list*) args;
     int bloque = *(int*)list_get(valores, 0);
+
+    /*
     void* buffer = malloc(SIZE_BLOCK);
 
-    list_destroy_and_destroy_elements(valores, free); // liberar la lista y sus elementos
+    
 
     pthread_mutex_lock(&locks[bloque]);
 
@@ -163,11 +168,12 @@ void* escribir_bloque(void* args) {
 
     pthread_mutex_unlock(&locks[bloque]);  */
 
+
     log_info(logger, "## Escritura del bloque: <%d>", bloque);
 
     enviar_cod_op(SOCKET_CONEXION_MEMORIA, OP_SW_KM_ESCRITURA_BLOQUE_ACK);
 
-    
+    list_destroy_and_destroy_elements(valores, free); // liberar la lista y sus elementos
     
     return NULL;
 }
