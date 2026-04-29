@@ -7,4 +7,7 @@
 #include <commons/config.h>
 #include <conexion.h>
 
+void* leer_bloque(void* args)
+void* escribir_bloque(void* args)
+
 #endif

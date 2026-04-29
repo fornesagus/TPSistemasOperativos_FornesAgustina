@@ -6,7 +6,7 @@
 
 // Lee el código de operación enviado por el cliente/servidor.
 // Si la lectura falla, cierra la conexión y retorna -1.
-int recibir_operacion(int socket_cliente)
+int recibir_cod_op(int socket_cliente)
 {
 	int cod_op;
 	if(recv(socket_cliente, &cod_op, sizeof(int), MSG_WAITALL) > 0)
@@ -16,6 +16,10 @@ int recibir_operacion(int socket_cliente)
 		liberar_conexion(socket_cliente);
 		return -1;
 	}
+}
+
+int enviar_cod_op(int socket_cliente, int cod_op) {
+	return send(socket_cliente, &cod_op, sizeof(int), 0);
 }
 
 // Libera la memoria de un buffer y su contenido.

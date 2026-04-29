@@ -12,10 +12,64 @@
 
 
 
-typedef enum
-{
-    MENSAJE,
-    PAQUETE
+typedef enum {
+
+    /*
+    OP_<ORIGEN><DESTINO><ACCIÓN>   
+    Se diferencian operaciones y respuestas mediante sufijos estándar:
+
+    _RESP → respuesta
+    _ACK → confirmación
+    _DONE → operación finalizada
+    _FAIL → error
+
+
+    KM → Kernel Memory
+    KS → Kernel Scheduler
+    SW → Swap
+    MS → Memory Stick
+    CPU → CPU
+    IO → IO 
+    */
+
+    // CPU <-> Memory Stick
+    OP_CPU_MS_READ,
+    OP_MS_CPU_READ_RESP,
+    OP_CPU_MS_WRITE,
+    OP_MS_CPU_WRITE_RESP,
+    
+    
+    // CPU <-> Kernel Scheduler
+    OP_KS_CPU_DISPATCH,
+    OP_CPU_KS_EXIT,
+    OP_CPU_KS_IO,
+    OP_CPU_KS_PAGE_FAULT,
+
+    // CPU <-> kernel Memory
+
+    //
+
+    // Kernel Scheduler <-> Kernel Memory
+    OP_KS_KM_ALLOC,
+    OP_KM_KS_ALLOC_RESP,
+    OP_KS_KM_FREE,
+    OP_KM_KS_FREE_RESP,  
+    
+    
+    // IO <-> Kernel Scheduler
+    OP_IO_KS_DONE,
+
+    // Swap <-> Kernel Memory
+    OP_KM_SW_LECTURA_BLOQUE,
+    OP_SW_KM_ESCRITURA_BLOQUE_ACK,
+    OP_SW_KM_LECTURA_BLOQUE_RESP,
+    OP_KM_SW_ESCRITURA_BLOQUE,
+
+    
+    //Memory stick <-> Kernel Memory
+  
+
+
 } op_code;
 
 typedef struct
@@ -35,7 +89,10 @@ typedef struct
 // ---------- funciones básicas ----------
 
 // Lee el código de operación del socket.
-int recibir_operacion(int socket_cliente);
+int recibir_cod_op(int socket_cliente);
+
+// Envía un código de operación por el socket.
+int enviar_cod_op(int socket_cliente, int cod_op);
 
 // Crea un buffer vacío.
 t_buffer* crear_buffer();
