@@ -43,6 +43,10 @@ t_buffer* crear_buffer();
 // Crea un paquete con código y buffer.
 t_paquete* crear_paquete(op_code cod_op, t_buffer* buffer);
 
+// Agrega un valor al paquete.
+
+void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
+
 // Recibe un buffer completo desde el socket.
 t_buffer* recibir_buffer(int conexion);
 
@@ -57,5 +61,8 @@ void destruir_buffer(t_buffer* buffer);
 
 // Libera un paquete.
 void destruir_paquete(t_paquete* paquete);
+
+//Recibe un paquete completo desde el socket. Importante hacer despues de recibir el código de operación para saber qué tipo de paquete se espera recibir.
+t_list* recibir_paquete(int socket_cliente);
 
 #endif
