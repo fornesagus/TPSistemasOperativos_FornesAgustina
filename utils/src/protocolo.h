@@ -57,7 +57,13 @@ typedef enum {
     
     
     // IO <-> Kernel Scheduler
-    OP_IO_KS_DONE,
+    OP_KS_IO_STDIN,
+    OP_KS_IO_STDIN_RESP,
+    OP_KS_IO_STDOUT,
+    OP_IO_STDOUT_DONE,
+    OP_KS_IO_SLEEP,
+    OP_KS_IO_SLEEP_RESP,
+    
 
     // Swap <-> Kernel Memory
     OP_KM_SW_LECTURA_BLOQUE,
