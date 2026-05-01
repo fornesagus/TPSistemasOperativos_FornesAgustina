@@ -4,6 +4,8 @@ char* TIPO_IO;
 int SOCKET_CONEXION_KERNEL_SCHEDULER;
 
 t_log* logger;
+
+int tipo_io();
 void funcion_io_stdin();
 void funcion_io_stdout();
 void funcion_io_sleep();
@@ -83,9 +85,8 @@ void funcion_io_stdin() {
 
         if (cod_op <= 0) { // Recibe la operación del cliente
             log_error(logger, "El servidor (KERNEL SCHEDULER) fue cerrado o ha ocurrido un error al recibir la operación.");
-            close(socket_cliente);
-            free(cliente_args);
-            return NULL;
+            close(SOCKET_CONEXION_KERNEL_SCHEDULER);
+            return;
         }
 
         if (cod_op == OP_KS_IO_STDIN) {
@@ -144,18 +145,18 @@ void funcion_io_stdout() {
 
         if (cod_op <= 0) { // Recibe la operación del cliente
             log_error(logger, "El servidor (KERNEL SCHEDULER) fue cerrado o ha ocurrido un error al recibir la operación.");
-            close(socket_cliente);
-            free(cliente_args);
-            return NULL;
+            close(SOCKET_CONEXION_KERNEL_SCHEDULER);
+          
+            return;
         }
 
         if (cod_op == OP_KS_IO_STDOUT) {
 
-            t_list* paquete = recibir_paquete(SOCKET_CONEXION_KERNEL_SCHEDULER);
+            t_list* list_paquete = recibir_paquete(SOCKET_CONEXION_KERNEL_SCHEDULER);
 
-            void* buffer = list_get(paquete, 0);
-            int size = *(int*) list_get(paquete, 1);
-            int pid = *(int*) list_get(paquete, 2);
+            void* buffer = list_get(list_paquete, 0);
+            int size = *(int*) list_get(list_paquete, 1);
+            int pid = *(int*) list_get(list_paquete, 2);
 
             log_info(logger, "## PID: <%d> - Inicio de IO", pid);
 
@@ -173,11 +174,47 @@ void funcion_io_stdout() {
             free(str);
 
             // avisar al kernel que terminó
-            t_paquete* resp = crear_paquete(OP_IO_STDOUT_DONE, crear_buffer());
-            enviar_paquete(resp, SOCKET_CONEXION_KERNEL_SCHEDULER);
-            destruir_paquete(resp);
+            enviar_cod_op(SOCKET_CONEXION_KERNEL_SCHEDULER, OP_IO_STDOUT_DONE);
+
+            list_destroy_and_destroy_elements(list_paquete, free); // liberar la lista y sus elementos
 
             log_info(logger, "## PID: <%d> - Fin de IO", pid);
+        }
+        else {
+            log_error(logger, "Código de operación desconocido: %d", cod_op);
+        }
+    }
+}
+
+void funcion_io_sleep() {
+
+    while (1) {
+        int cod_op = recibir_cod_op(SOCKET_CONEXION_KERNEL_SCHEDULER);
+
+        if (cod_op <= 0) { // Recibe la operación del cliente
+            log_error(logger, "El servidor (KERNEL SCHEDULER) fue cerrado o ha ocurrido un error al recibir la operación.");
+            close(SOCKET_CONEXION_KERNEL_SCHEDULER);
+          
+            return;
+        }
+
+        if (cod_op == OP_KS_IO_SLEEP) {
+
+            t_list* list_paquete = recibir_paquete(SOCKET_CONEXION_KERNEL_SCHEDULER);
+
+            int tiempo = *(int*) list_get(list_paquete, 0);
+            int pid = *(int*) list_get(list_paquete, 1);
+
+            log_info(logger, "## PID: <%d> - Inicio de IO", pid);
+            log_info(logger, "## PID: <%d> - Haciendo sleep por <%d> milisegundos.", pid, tiempo);
+
+            sleep(tiempo);
+
+            // avisar al kernel que terminó
+            enviar_cod_op(SOCKET_CONEXION_KERNEL_SCHEDULER, OP_KS_IO_SLEEP_DONE);
+
+            log_info(logger, "## PID: <%d> - Fin de IO", pid);
+            list_destroy_and_destroy_elements(list_paquete,free);
         }
         else {
             log_error(logger, "Código de operación desconocido: %d", cod_op);
