@@ -62,7 +62,7 @@ typedef enum {
     OP_KS_IO_STDOUT,
     OP_IO_STDOUT_DONE,
     OP_KS_IO_SLEEP,
-    OP_KS_IO_SLEEP_RESP,
+    OP_KS_IO_SLEEP_DONE,
     
 
     // Swap <-> Kernel Memory
