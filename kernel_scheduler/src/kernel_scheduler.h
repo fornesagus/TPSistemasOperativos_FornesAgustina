@@ -33,6 +33,13 @@ typedef struct {
     char* path;
 } t_pcb;
 
+typedef struct {
+    int socket_dispatch;
+    int socket_interrupt;
+    bool libre;
+    t_pcb* pcb_ejecutando;
+} t_cpu;
+
 
 int generar_pid(void);
 t_pcb* crear_pcb(char* path);
@@ -40,11 +47,9 @@ t_pcb* crear_pcb(char* path);
 void* atender_cpu(void* arg);
 void* atender_io(void* arg);//hacerlos!
 
-void planificador_largo_plazo(void);
-void planificador_corto_plazo(void);
-void planificar_FIFO(); 
-void planificar_RR();
-void planificar_CMN();
+void* planificador_largo_plazo(void* arg);
+void* planificador_corto_plazo(void* arg);
+void* reloj_quantum(void* arg);
 
 
 #endif

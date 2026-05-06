@@ -23,46 +23,98 @@ t_pcb* crear_pcb(char* path) {
     return pcb;
 }
 
+t_list* cpus_conectadas;
+
+
+
 //COLAS
 t_queue* cola_new;
 t_queue* cola_ready;
 t_queue* cola_block;
 t_queue* cola_exit;
 
-t_pcb* proceso_Ejecutando; //guardamos el pcb del proceso que esta en exec
+//MUTEX
+pthread_mutex_t mutex_new;
+pthread_mutex_t mutex_ready;
+pthread_mutex_t mutex_block;
+pthread_mutex_t mutex_exec;
+
+//pthread_mutex_t mutex_new = PTHREAD_MUTEX_INITIALIZER;
+//pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
+
+// SEMAFOROS - contador
+sem_t sem_procesos_new;
+sem_t sem_procesos_ready;
+sem_t sem_cpus_libres;
+
 
 //Planificacion LARGO Y CORTO PLAZO
-void planificador_largo_plazo(void){ //sin semaforos todavia
-    while (!queue_is_empty(cola_new)) {
+void planificador_largo_plazo(void* arg){ 
+    while (1) {
+        sem_wait(&sem_procesos_new); //cuando hay algo en la cola new "se despierta"
+
+        pthread_mutex_lock(&mutex_new);
         t_pcb* pcb = queue_pop(cola_new);
+        pthread_mutex_unlock(&mutex_new);
+       
 
         estadoProceso estado_anterior = pcb->estado;
         pcb->estado = READY;
 
-        queue_push(cola_ready, pcb);
+        pthread_mutex_lock(&mutex_ready);
+        queue_push(cola_ready, pcb); 
+        pthread_mutex_unlock(&mutex_ready);
 
         log_info(logger, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_a_string(estado_anterior), estado_a_string(pcb->estado));
+        sem_post(&sem_procesos_ready); //para el de corto plazo
     }
 
-    planificador_corto_plazo();
+    return NULL;
 
 }
 
-void planificador_corto_plazo(void){
-    if (queue_is_empty(cola_ready)) {
-        return;
-    }
+void planificador_corto_plazo(void* arg){
+    while (1) {
+        sem_wait(&sem_procesos_ready);
+        sem_wait(&sem_cpus_libres); // Espera que una CPU esté disponible
 
-    if (strcmp(algoritmo_planificacion, "FIFO") == 0) {
-        planificar_FIFO(); //!!
-    }
-    else if (strcmp(algoritmo_planificacion, "RR") == 0) {
-        planificar_RR();
-    }
-    else if (strcmp(algoritmo_planificacion, "CMN") == 0) {
-        planificar_CMN();//prox checkpoint
-    }
+        pthread_mutex_lock(&mutex_ready);
+        t_pcb* pcb = queue_pop(cola_ready);
+        pthread_mutex_unlock(&mutex_ready);
+
+        estadoProceso estado_anterior = pcb->estado;
+        pcb->estado = EXEC;
+
+        pthread_mutex_lock(&mutex_exec);
+        proceso_Ejecutando = pcb;
+        pthread_mutex_unlock(&mutex_exec);
+
+        log_info(logger, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_a_string(estado_anterior), estado_a_string(pcb->estado));
+
+        // TODO: enviar PCB a CPU 
+        
+        if (strcmp(algoritmo_planificacion, "RR") == 0) {
+            pthread_t t_quantum;
+            pthread_create(&t_quantum, NULL, reloj_quantum, pcb); //espera segun el quantum e interrumpe a la cpu
+            pthread_detach(t_quantum);
+        }
+
+    }  
+
+    return NULL; 
 }
+
+void reloj_quantum(void* arg){
+    t_pcb* pcb = (t_pcb*) arg;
+
+    usleep(rr_quantum * 1000); //en el .config estan en ms con eso quedaria en 1,5 segundos
+
+    pthread_mutex_lock(&mutex_exec);
+
+    // log_info(logger, "## (%d) - Desalojado por fin de Quantum"....
+    return NULL;
+}
+
 
 
 //Atender CPU y IO
@@ -130,6 +182,11 @@ int main(int argc, char* argv[]) {
 
     log_info(logger, "Colas inicializadas");
 
+    //Mutexs
+    pthread_mutex_init(&mutex_new, NULL);
+    pthread_mutex_init(&mutex_ready, NULL);
+    pthread_mutex_init(&mutex_block, NULL);
+    pthread_mutex_init(&mutex_exec, NULL);
 
     //# Proceso inicial (PID 0) #
     char* path_inicial = argv[2];
@@ -138,10 +195,14 @@ int main(int argc, char* argv[]) {
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb_inicial->pid);
 
     // agrego a new
-    queue_push(cola_new, pcb_inicial); 
+    pthread_mutex_lock(&mutex_new);
+
+    queue_push(cola_new, pcb_inicial);
+
+    pthread_mutex_unlock(&mutex_new);
+
     planificador_largo_plazo(); //NEW -> READY 
     //Nota: Desp tendria que haber un hilo por planificador y usar semaforos
-
 
     //# Inicio servidor para CPU y IO #
     int servidor = iniciar_servidor(logger,"KERNEL SCHEDULER", NULL, puerto_kernel);
