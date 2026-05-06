@@ -3,11 +3,14 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <pthread.h>
+#include <semaphore.h>
+
 #include <commons/log.h>
 #include <commons/config.h>
 #include <commons/collections/queue.h>
 #include <commons/collections/list.h>
-#include <pthread.h>
+
 
 #include "conexion.h"
 #include "protocolo.h"
@@ -35,6 +38,7 @@ typedef struct {
 } t_pcb;
 
 typedef struct {
+    int id_cpu;
     int socket_dispatch;
     int socket_interrupt;
     bool libre;
@@ -43,8 +47,9 @@ typedef struct {
 
 
 int generar_pid(void);
-t_pcb* crear_pcb(char* path);
+t_pcb* crear_pcb(char* path);//habria que pasarle la prioridad tambien? AVERIGUAR!
 t_cpu* obtener_cpu_libre();
+char* estado_a_string(estadoProceso estado);
 
 
 void* atender_cpu(void* arg);

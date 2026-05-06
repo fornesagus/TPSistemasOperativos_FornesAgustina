@@ -8,24 +8,7 @@ char** algoritmos_cmn;
 int rr_quantum;
 
 static int contador_pid = 0;
-
-int generar_pid() {
-    return contador_pid++;
-}
-
-t_pcb* crear_pcb(char* path) {
-    t_pcb* pcb = malloc(sizeof(t_pcb));
-
-    pcb->pid = generar_pid();
-    pcb->pc = 0;
-    pcb->estado = NEW;
-    pcb->path = strdup(path); // Duplicamos el string para que tenga su propia memoria
-    return pcb;
-}
-
 t_list* cpus_conectadas;
-
-
 
 //COLAS
 t_queue* cola_new;
@@ -41,11 +24,37 @@ pthread_mutex_t mutex_exec;
 
 pthread_mutex_t mutex_cpus; //para protejer la lista de cpus_conectadas
 
-
 // SEMAFOROS - contador
 sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
 sem_t sem_cpus_libres;
+
+int generar_pid() {
+    return contador_pid++;
+}
+
+t_pcb* crear_pcb(char* path) {
+    t_pcb* pcb = malloc(sizeof(t_pcb));
+
+    pcb->pid = generar_pid();
+    pcb->pc = 0;
+    pcb->estado = NEW;
+    pcb->path = strdup(path); // Duplicamos el string para que tenga su propia memoria
+    return pcb;
+}
+
+char* estado_a_string(estadoProceso estado) {
+    switch (estado) {
+        case NEW: return "NEW";
+        case READY: return "READY";
+        case EXEC: return "EXEC";
+        case BLOCK: return "BLOCK";
+        case SUSP_READY: return "SUSP. READY";
+        case SUSP_BLOCK: return "SUSP. BLOCK";
+        case EXIT: return "EXIT";
+        default: return "UNKNOWN";
+    }
+}
 
 
 t_cpu* obtener_cpu_libre() {
@@ -92,8 +101,8 @@ void* planificador_largo_plazo(void* arg){
 
 void* planificador_corto_plazo(void* arg){
     while (1) {
-        sem_wait(&sem_procesos_ready);
-        sem_wait(&sem_cpus_libres); // Espera que una CPU esté disponible
+        sem_wait(&sem_cpus_libres);
+        sem_wait(&sem_procesos_ready); // Espera que una CPU esté disponible
 
         pthread_mutex_lock(&mutex_ready);
         t_pcb* pcb = queue_pop(cola_ready);
@@ -101,14 +110,17 @@ void* planificador_corto_plazo(void* arg){
 
         t_cpu* cpu = obtener_cpu_libre();
 
-        if (cpu == NULL) {
+        /*if (cpu == NULL) {
+            log_error(logger, "No se encontró CPU libre aunque sem_cpus_libres indicó disponibilidad");
+
             pthread_mutex_lock(&mutex_ready);
             queue_push(cola_ready, pcb);
             pthread_mutex_unlock(&mutex_ready);
 
             sem_post(&sem_procesos_ready);
+            sem_post(&sem_cpus_libres);
             continue;
-        }
+        }*/
 
         estadoProceso estado_anterior = pcb->estado;
         pcb->estado = EXEC;
