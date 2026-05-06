@@ -39,8 +39,8 @@ pthread_mutex_t mutex_ready;
 pthread_mutex_t mutex_block;
 pthread_mutex_t mutex_exec;
 
-//pthread_mutex_t mutex_new = PTHREAD_MUTEX_INITIALIZER;
-//pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_cpus; //para protejer la lista de cpus_conectadas
+
 
 // SEMAFOROS - contador
 sem_t sem_procesos_new;
@@ -48,8 +48,25 @@ sem_t sem_procesos_ready;
 sem_t sem_cpus_libres;
 
 
+t_cpu* obtener_cpu_libre() {
+    pthread_mutex_lock(&mutex_cpus);
+
+    for (int i = 0; i < list_size(cpus_conectadas); i++) {
+        t_cpu* cpu = list_get(cpus_conectadas, i);
+
+        if (cpu->libre) {
+            cpu->libre = false;
+            pthread_mutex_unlock(&mutex_cpus);
+            return cpu;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_cpus);
+    return NULL;
+}
+
 //Planificacion LARGO Y CORTO PLAZO
-void planificador_largo_plazo(void* arg){ 
+void* planificador_largo_plazo(void* arg){ 
     while (1) {
         sem_wait(&sem_procesos_new); //cuando hay algo en la cola new "se despierta"
 
@@ -73,7 +90,7 @@ void planificador_largo_plazo(void* arg){
 
 }
 
-void planificador_corto_plazo(void* arg){
+void* planificador_corto_plazo(void* arg){
     while (1) {
         sem_wait(&sem_procesos_ready);
         sem_wait(&sem_cpus_libres); // Espera que una CPU esté disponible
@@ -82,20 +99,28 @@ void planificador_corto_plazo(void* arg){
         t_pcb* pcb = queue_pop(cola_ready);
         pthread_mutex_unlock(&mutex_ready);
 
+        t_cpu* cpu = obtener_cpu_libre();
+
+        if (cpu == NULL) {
+            pthread_mutex_lock(&mutex_ready);
+            queue_push(cola_ready, pcb);
+            pthread_mutex_unlock(&mutex_ready);
+
+            sem_post(&sem_procesos_ready);
+            continue;
+        }
+
         estadoProceso estado_anterior = pcb->estado;
         pcb->estado = EXEC;
-
-        pthread_mutex_lock(&mutex_exec);
-        proceso_Ejecutando = pcb;
-        pthread_mutex_unlock(&mutex_exec);
-
+             
         log_info(logger, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_a_string(estado_anterior), estado_a_string(pcb->estado));
-
+        
+        cpu->pcb_ejecutando = pcb;
         // TODO: enviar PCB a CPU 
         
         if (strcmp(algoritmo_planificacion, "RR") == 0) {
             pthread_t t_quantum;
-            pthread_create(&t_quantum, NULL, reloj_quantum, pcb); //espera segun el quantum e interrumpe a la cpu
+            pthread_create(&t_quantum, NULL, reloj_quantum, cpu); // le paso cpu pq necesita saber el socket_interrupt y pcb que esta ejecutando
             pthread_detach(t_quantum);
         }
 
@@ -104,14 +129,35 @@ void planificador_corto_plazo(void* arg){
     return NULL; 
 }
 
-void reloj_quantum(void* arg){
-    t_pcb* pcb = (t_pcb*) arg;
+void* reloj_quantum(void* arg){
+    t_cpu* cpu = (t_cpu*) arg;
 
-    usleep(rr_quantum * 1000); //en el .config estan en ms con eso quedaria en 1,5 segundos
+    usleep(rr_quantum * 1000);
 
-    pthread_mutex_lock(&mutex_exec);
+    pthread_mutex_lock(&mutex_cpus);
 
-    // log_info(logger, "## (%d) - Desalojado por fin de Quantum"....
+    t_pcb* pcb = cpu->pcb_ejecutando;
+
+    if (pcb == NULL) {
+        log_debug(logger, "RR: venció quantum en CPU %d, pero la CPU ya no tiene PCB ejecutando", cpu->id_cpu);
+        pthread_mutex_unlock(&mutex_cpus);
+        return NULL;
+    }
+
+    if (pcb->estado != EXEC) {
+        log_debug(logger, "RR: venció quantum para PID %d, pero ya no está en EXEC", pcb->pid);
+        pthread_mutex_unlock(&mutex_cpus);
+        return NULL;
+    }
+
+    if (pcb != NULL && pcb->estado == EXEC) {
+        log_info(logger, "## (%d) - Desalojado por fin de quantum", pcb->pid);
+
+        // TODO: enviar interrupción a CPU
+        // enviar_interrupcion(cpu->socket_interrupt, pcb->pid, FIN_QUANTUM);
+    }
+
+    pthread_mutex_unlock(&mutex_cpus);
     return NULL;
 }
 
@@ -178,15 +224,25 @@ int main(int argc, char* argv[]) {
     //# Creacion colas #
     cola_new = queue_create();
     cola_ready = queue_create();
+    cola_block = queue_create();
     cola_exit = queue_create();
+
+    cpus_conectadas = list_create();
 
     log_info(logger, "Colas inicializadas");
 
-    //Mutexs
+    // # Mutex #
     pthread_mutex_init(&mutex_new, NULL);
     pthread_mutex_init(&mutex_ready, NULL);
     pthread_mutex_init(&mutex_block, NULL);
     pthread_mutex_init(&mutex_exec, NULL);
+    pthread_mutex_init(&mutex_cpus, NULL);
+
+    //# Semáforos #
+    sem_init(&sem_procesos_new, 0, 0);
+    sem_init(&sem_procesos_ready, 0, 0);
+    sem_init(&sem_cpus_libres, 0, 0);
+
 
     //# Proceso inicial (PID 0) #
     char* path_inicial = argv[2];
@@ -194,15 +250,24 @@ int main(int argc, char* argv[]) {
 
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb_inicial->pid);
 
-    // agrego a new
+    //Agrego a new
     pthread_mutex_lock(&mutex_new);
-
     queue_push(cola_new, pcb_inicial);
-
     pthread_mutex_unlock(&mutex_new);
 
-    planificador_largo_plazo(); //NEW -> READY 
-    //Nota: Desp tendria que haber un hilo por planificador y usar semaforos
+    //Aviso que hay un proceso en NEW, para el planificador a largo plazo
+    sem_post(&sem_procesos_new);
+
+    //# Hilos de planificación #
+    pthread_t hilo_largo_plazo;
+    pthread_create(&hilo_largo_plazo, NULL, planificador_largo_plazo, NULL);
+    pthread_detach(hilo_largo_plazo);
+
+    pthread_t hilo_corto_plazo;
+    pthread_create(&hilo_corto_plazo, NULL, planificador_corto_plazo, NULL);
+    pthread_detach(hilo_corto_plazo);    
+
+
 
     //# Inicio servidor para CPU y IO #
     int servidor = iniciar_servidor(logger,"KERNEL SCHEDULER", NULL, puerto_kernel);
