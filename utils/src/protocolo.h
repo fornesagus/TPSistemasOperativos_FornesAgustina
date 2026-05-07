@@ -11,12 +11,11 @@
 #include <sys/socket.h>
 
 
-
-typedef enum
-{
+/*typedef enum {
     MENSAJE,
     PAQUETE
-} op_code;
+} op_code;*/
+
 
 typedef struct
 {
@@ -25,12 +24,55 @@ typedef struct
 } t_buffer;
 
 
+
+typedef enum {
+
+
+     MENSAJE,
+    PAQUETE,
+
+
+    // Pedido de instrucciones
+    OP_CPU_KM_GET_INSTR = 1,
+    OP_KM_CPU_INSTR_RESP,
+
+    // Pedido de Contexto
+    OP_CPU_KM_GET_CONTEXTO,
+    OP_KM_CPU_CONTEXTO_RESP,
+
+    OP_CPU_KM_SET_CONTEXTO,
+    OP_KM_CPU_SET_CONTEXTO_ACK,
+
+    // Para ver ESpacio libre
+    OP_CPU_KM_GET_FREE,
+    OP_KM_CPU_FREE_RESP,
+
+    // Lectura
+    OP_CPU_KM_READ,
+    OP_KM_CPU_READ_ACK,
+
+    // Escritura
+    OP_CPU_KM_WRITE,
+    OP_KM_CPU_WRITE_ACK,
+
+
+    // de KS a KM
+    OP_KS_KM_NEW_PROCESS,
+
+    // de MS a KM
+    OP_MS_KM_SIZE,
+
+
+    // Para manejar desconecion 
+    OP_MS_DISCONNECT
+
+} op_code;
+
 typedef struct
 {
     op_code codigo_operacion;
     t_buffer* buffer;
 } t_paquete;
-
 
 // ---------- funciones básicas ----------
 
