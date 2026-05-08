@@ -10,13 +10,6 @@
 #include "commons/string.h"
 #include <sys/socket.h>
 
-
-/*typedef enum {
-    MENSAJE,
-    PAQUETE
-} op_code;*/
-
-
 typedef struct
 {
     int size;
@@ -27,9 +20,27 @@ typedef struct
 
 typedef enum {
 
+/*   
+    1. Convención de nombres:
 
-     MENSAJE,
-    PAQUETE,
+        - KM → Kernel Memory
+        - KS → Kernel Scheduler
+        - SW → Swap
+        - MS → Memory Stick
+        - CPU → CPU
+        - IO → IO
+
+    2. Convencion de formato de opcodes:
+
+        - OP_<ORIGEN><DESTINO><ACCIÓN> 
+
+    3. Sufijos: 
+    
+        - _RESP → respuesta al pedido del usuario.
+        - _ACK → confirma recepcion.
+        - _DONE → confirma operación finalizada.
+        - _FAIL → la operacion fallo.
+*/ 
 
 
     // Pedido de instrucciones
