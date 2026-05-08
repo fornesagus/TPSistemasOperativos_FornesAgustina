@@ -1,5 +1,6 @@
 
 #include "kernel_scheduler.h"
+#include <stdbool.h>
 
 t_log* logger; //global para que los planificadores lo puedan usar
 
@@ -8,6 +9,7 @@ char** algoritmos_cmn;
 int rr_quantum;
 
 static int contador_pid = 0;
+static int contador_cpu = 0;
 t_list* cpus_conectadas;
 
 //COLAS
@@ -110,7 +112,7 @@ void* planificador_corto_plazo(void* arg){
 
         t_cpu* cpu = obtener_cpu_libre();
 
-        /*if (cpu == NULL) {
+        if (cpu == NULL) {
             log_error(logger, "No se encontró CPU libre aunque sem_cpus_libres indicó disponibilidad");
 
             pthread_mutex_lock(&mutex_ready);
@@ -120,7 +122,7 @@ void* planificador_corto_plazo(void* arg){
             sem_post(&sem_procesos_ready);
             sem_post(&sem_cpus_libres);
             continue;
-        }*/
+        }
 
         estadoProceso estado_anterior = pcb->estado;
         pcb->estado = EXEC;
@@ -177,7 +179,22 @@ void* reloj_quantum(void* arg){
 
 //Atender CPU y IO
 void* atender_cpu(void* arg) {
-    // TODO:
+    int socket_cpu = *(int*) arg;
+    free(arg);
+
+    t_cpu* cpu = malloc(sizeof(t_cpu));
+
+    cpu->id_cpu = contador_cpu++;
+    cpu->socket_dispatch = socket_cpu;
+    cpu->socket_interrupt = socket_cpu;
+    cpu->libre = true;
+    cpu->pcb_ejecutando = NULL;
+
+    pthread_mutex_lock(&mutex_cpus);
+    list_add(cpus_conectadas, cpu);
+    pthread_mutex_unlock(&mutex_cpus)
+
+
     return NULL;
 }
 
