@@ -40,8 +40,9 @@ void terminar_programa(int conexion, t_log *logger, t_config *config);
 int levantar_conexion_como_cliente(char* ip, char* puerto, t_log* logger);
 
 //Envia un handshake al servidor con su tipo de módulo y espera la respuesta de confirmación. Devuelve 1 si el handshake fue exitoso, 0 si fue rechazado por el servidor
-int handshake_cliente(module_type modulo, int conexion, t_log* logger);
+// int handshake_cliente(module_type modulo, int conexion, t_log* logger);
 
+int handshake_cliente(module_type modulo, int conexion, t_log* logger, char* nombre_servidor);
 // Recibe el handshake del cliente, valida conexion en base a la lista de permitidos, retorna el módulo si es válido o -1 si no lo es.
 int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitidos, int cantidad);
 
@@ -49,4 +50,5 @@ int handshake_servidor(int socket_cliente, t_log* logger, int* modulos_permitido
 
 char* get_nombre_modulo(int modulo);
 
+void liberar_conexion(int socket);
 #endif
