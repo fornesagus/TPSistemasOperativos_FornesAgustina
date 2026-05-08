@@ -2,6 +2,7 @@
 #define KERNEL_SCHEDULER_H
 
 #include <stdio.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <pthread.h>
 #include <semaphore.h>

@@ -130,6 +130,24 @@ void* planificador_corto_plazo(void* arg){
         log_info(logger, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_a_string(estado_anterior), estado_a_string(pcb->estado));
         
         cpu->pcb_ejecutando = pcb;
+
+        //PRUEBA FIFOOOO
+        /*
+        log_info(logger, "PID %d asignado a CPU %d",
+            pcb->pid,
+            cpu->id_cpu
+        );
+
+        sleep(3);
+
+        pthread_mutex_lock(&mutex_cpus);
+        cpu->libre = true;
+        cpu->pcb_ejecutando = NULL;
+        pthread_mutex_unlock(&mutex_cpus);
+
+        sem_post(&sem_cpus_libres);
+        */
+        //---------
         // TODO: enviar PCB a CPU 
         
         if (strcmp(algoritmo_planificacion, "RR") == 0) {
@@ -192,9 +210,24 @@ void* atender_cpu(void* arg) {
 
     pthread_mutex_lock(&mutex_cpus);
     list_add(cpus_conectadas, cpu);
-    pthread_mutex_unlock(&mutex_cpus)
+    pthread_mutex_unlock(&mutex_cpus);
 
+    log_info(logger, "## CPU %d Conectada", cpu->id_cpu);
 
+    sem_post(&sem_cpus_libres);
+
+    while(1){
+        int cod_op = recibir_operacion(socket_cpu);
+
+        if(cod_op == -1){
+            log_info(logger, "CPU %d Desconectada", cpu->id_cpu);
+            break;
+        }
+        // Poner respuestas de CPU
+        //Syscall, fin de proceso, bloquero por IO, etc
+    }
+
+    close(socket_cpu);
     return NULL;
 }
 
@@ -287,6 +320,25 @@ int main(int argc, char* argv[]) {
     //Aviso que hay un proceso en NEW, para el planificador a largo plazo
     sem_post(&sem_procesos_new);
 
+//PRUEBA FIFO
+/*
+    t_pcb* pcb2 = crear_pcb("proceso2");
+    t_pcb* pcb3 = crear_pcb("proceso3");
+
+    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb2->pid);
+    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb3->pid);
+
+    pthread_mutex_lock(&mutex_new);
+
+    queue_push(cola_new, pcb2);
+    queue_push(cola_new, pcb3);
+
+    pthread_mutex_unlock(&mutex_new);
+
+    sem_post(&sem_procesos_new);
+    sem_post(&sem_procesos_new);
+*/
+//------------------
     //# Hilos de planificación #
     pthread_t hilo_largo_plazo;
     pthread_create(&hilo_largo_plazo, NULL, planificador_largo_plazo, NULL);
@@ -329,8 +381,6 @@ int main(int argc, char* argv[]) {
 
         switch (tipo_modulo) {
             case MODULE_CPU:
-                log_info(logger, "## CPU conectada correctamente"); 
-
                 pthread_create(&hilo_cliente, NULL, atender_cpu, socket_cliente_hilo);
                 pthread_detach(hilo_cliente);
                 // Cuando sean varios el log obligatorio es ## CPU <ID CPU> Conectada
