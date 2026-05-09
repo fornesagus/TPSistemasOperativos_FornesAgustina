@@ -11,12 +11,11 @@
 #include "conexion.h"
 #include "protocolo.h"
 
-
 typedef struct {
-    int base;
-    int size;
-    int id_memoria; // id de la memoria a la que pertenece el segmento
-}t_segmento;
+    int socket_conexion;
+    int size_block;
+    int size_total;
+} t_swap;
 
 typedef struct {
     uint32_t PC;
@@ -31,6 +30,11 @@ typedef struct {
     uint32_t SI;
     uint32_t DI;
 } t_registros_cpu;
+typedef struct {
+    int id;
+    int base;//direccion fisica global.
+    int size;
+}t_segmento;
 
 typedef struct {
     //int PID; se supone que esta el la clave del diccionario, no hace falta que esté acá también, pero si se quiere poner no hay problema.
@@ -40,6 +44,7 @@ typedef struct {
 }t_pcb_memoria;
 
 
+
 typedef struct {
     t_list* instrucciones; // Lista de instrucciones (char*)
     int cantidad;
@@ -47,9 +52,13 @@ typedef struct {
 
 typedef struct {
     int id;
-    int cantidad_memoria;
     int socket_conexion; //socket de conexión con el memory stick.
+    int size_memoria; //cantidad de memoria total que tiene la memoria.
+    int base_global; //direccion global de la memoria, es donde comienza el stick.
+    
 } t_memory_stick;
+
+
 
 void agregar_instrucciones_a_diccionario(int pid, char* path, t_log* logger);
 char* obtener_instruccion(int pid, int pc, t_log* logger);
@@ -57,7 +66,6 @@ void enviar_intruccion_a_cpu(int socket, t_log* logger, char* instruccion);
 void enviar_contexto_a_cpu(int socket, t_log* logger, t_registros_cpu* registros);
 t_registros_cpu* obtener_contexto_ejecucion(int pid, t_log* logger);
 void actualizar_contexto_ejecucion(int pid, t_registros_cpu* registros, t_log* logger);
-void enviar_cod_op(int socket, int cod_op);
 void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_cliente);
 
 extern t_dictionary* diccionario_procesos; 

@@ -5,9 +5,12 @@ t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PCB" de l
 t_dictionary* diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
 t_dictionary* diccionario_instrucciones;
 
-
+//variables globales 
 char* PATH_BASE;
+t_swap* swap;
+int base_fisica_global = 0; // Variable global para asignar la dirección física global a cada memoria conectada, se va incrementando a medida que se conectan memorias nuevas.
 
+int siguiente_id_stick_memory = 0; // Variable global para asignar IDs únicos a las memorias conectadas.
 
 int main(int argc, char* argv[]) {
 
@@ -60,12 +63,20 @@ int main(int argc, char* argv[]) {
 void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_cliente) {
     int* cantidad_memoria= list_get(valores_paquete,0);
     t_memory_stick* memoria = malloc(sizeof(t_memory_stick));
-    memoria->cantidad_memoria = *cantidad_memoria;
+    //seccion critica
+    memoria->id = siguiente_id_stick_memory;
+    siguiente_id_stick_memory++; 
+    //seccion critica
+    memoria->size_memoria = *cantidad_memoria;
+    memoria->socket_conexion = socket_cliente;
+    memoria->base_global = base_fisica_global;
+    base_fisica_global += cantidad_memoria; // Actualizamos la dirección física global para la próxima memoria que se conecte.
+
     list_add(lista_memorias, memoria); 
-    log_info(logger, "Memoria agregada a la lista. Cantidad: %d", memoria->cantidad_memoria);
+    log_info(logger, "Memoria agregada a la lista. Cantidad: %d", memoria->size_memoria);
 
     //avisamos al kernel_scheduler que se agregó una memoria nueva, para que pueda actualizar su información.
-    t_paquete* paquete = crear_paquete(1, crear_buffer()); //Código de operación para nueva memoria agregada //Revisar
+    t_paquete* paquete = crear_paquete(OP_KM_KS_NEW_STICK_MEMORY, crear_buffer()); //Código de operación para nuevo stick memory.
     agregar_a_paquete(paquete, cantidad_memoria, sizeof(int));
     enviar_paquete(paquete, socket_cliente_scheduler);
     destruir_paquete(paquete);
@@ -125,14 +136,12 @@ void agregar_instrucciones_a_diccionario(int pid, char* path_instrucciones, t_lo
     }
     // FIN CREADO POR IA, REVISAR-------------------------
     fclose(archivo);
-   //  dictionary_put(diccionario_programas, string_itoa(pid), programa); Para que se usa
+    dictionary_put(diccionario_programas, string_itoa(pid), programa); //preguntar
     log_info(logger, "Se agregaron %d instrucciones del proceso %d al diccionario", programa->cantidad, pid);
 }
 
 
-void enviar_cod_op(int socket, int cod_op) {
-    send(socket, &cod_op, sizeof(int), 0);
-}
+
 
 
 void enviar_contexto_a_cpu(int socket_cliente, t_log* logger, t_registros_cpu* registros) {
@@ -166,3 +175,4 @@ void actualizar_contexto_ejecucion(int pid, t_registros_cpu* registros_actualiza
 
     log_info(logger, "Contexto actualizado para PID: %d", pid);
 }
+

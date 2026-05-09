@@ -32,10 +32,10 @@ typedef enum {
 
     2. Convencion de formato de opcodes:
 
-        - OP_<ORIGEN><DESTINO><ACCIÓN> 
+        - OP_<ORIGEN><DESTINO><ACCIÓN> // paquete=[dato1,dato2,...]
 
     3. Sufijos: 
-    
+
         - _RESP → respuesta al pedido del usuario.
         - _ACK → confirma recepcion.
         - _DONE → confirma operación finalizada.
@@ -52,7 +52,7 @@ typedef enum {
     OP_KM_CPU_CONTEXTO_RESP,
 
     OP_CPU_KM_SET_CONTEXTO,
-    OP_KM_CPU_SET_CONTEXTO_ACK,
+    OP_KM_CPU_SET_CONTEXTO_DONE,
 
     // Para ver ESpacio libre
     OP_CPU_KM_GET_FREE,
@@ -67,11 +67,16 @@ typedef enum {
     OP_KM_CPU_WRITE_ACK,
 
 
-    // de KS a KM
+    // KS <-> KM
+
     OP_KS_KM_NEW_PROCESS,
+    OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
+
+    //KS <-> SWAP
+    OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]
 
     // de MS a KM
-    OP_MS_KM_SIZE,
+    OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
 
 
     // Para manejar desconecion 
@@ -89,6 +94,9 @@ typedef struct
 
 // Lee el código de operación del socket.
 int recibir_operacion(int socket_cliente);
+
+//Envia un código de operación por el socket y retorna el resultado de la operación de envío (cantidad de bytes enviados o -1 en caso de error).
+int enviar_cod_op(int socket, int cod_op);
 
 // Crea un buffer vacío.
 t_buffer* crear_buffer();

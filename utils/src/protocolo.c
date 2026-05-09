@@ -18,6 +18,13 @@ int recibir_operacion(int socket_cliente)
 	}
 }
 
+int enviar_cod_op(int socket, int cod_op) {
+	int err;
+    err= send(socket, &cod_op, sizeof(int), 0);
+	return err;
+
+}
+
 // Libera la memoria de un buffer y su contenido.
 void destruir_buffer(t_buffer* buffer){
 	if(buffer->stream != NULL){
