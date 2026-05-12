@@ -102,7 +102,10 @@ typedef struct
 // ---------- funciones básicas ----------
 
 // Lee el código de operación del socket.
-int recibir_operacion(int socket_cliente);
+int recibir_cod_op(int socket_cliente);
+
+// Envía un código de operación por el socket.
+int enviar_cod_op(int socket_cliente, int cod_op);
 
 //Envia un código de operación por el socket y retorna el resultado de la operación de envío (cantidad de bytes enviados o -1 en caso de error).
 int enviar_cod_op(int socket, int cod_op);

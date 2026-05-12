@@ -6,7 +6,7 @@
 
 // Lee el código de operación enviado por el cliente/servidor.
 // Si la lectura falla, cierra la conexión y retorna -1.
-int recibir_operacion(int socket_cliente)
+int recibir_cod_op(int socket_cliente)
 {
 	int cod_op;
 	if(recv(socket_cliente, &cod_op, sizeof(int), MSG_WAITALL) > 0)
@@ -16,6 +16,10 @@ int recibir_operacion(int socket_cliente)
 		liberar_conexion(socket_cliente);
 		return -1;
 	}
+}
+
+int enviar_cod_op(int socket_cliente, int cod_op) {
+	return send(socket_cliente, &cod_op, sizeof(int), 0);
 }
 
 // Libera la memoria de un buffer y su contenido.
@@ -82,6 +86,14 @@ t_paquete* crear_paquete(op_code cod_op, t_buffer* un_buffer){
 	return un_paquete;
 }
 
+// Agrega un valor al paquete, reservando el espacio necesario y actualizando el tamaño del buffer.
+void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio) {
+    paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio + sizeof(int));
+    memcpy(paquete->buffer->stream + paquete->buffer->size, &tamanio, sizeof(int));
+    memcpy(paquete->buffer->stream + paquete->buffer->size + sizeof(int), valor, tamanio);
+    paquete->buffer->size += tamanio + sizeof(int);
+}
+
 // Libera la memoria del paquete y del buffer que contiene.
 void destruir_paquete(t_paquete* paquete){
 	destruir_buffer(paquete->buffer);
@@ -113,4 +125,24 @@ void enviar_paquete(t_paquete* paquete, int conexion){
 	free(stream_a_enviar);
 }
 
+t_list* recibir_paquete(int socket_cliente) {
+    t_list* valores = list_create();
+    t_buffer* buffer = recibir_buffer(socket_cliente);
+    if (!buffer || buffer->size <= 0 || !buffer->stream) {
+        if (buffer) destruir_buffer(buffer);
+        return valores;
+    }
+    int desplazamiento = 0;
+    while (desplazamiento < buffer->size) {
+        int tamanio;
+        memcpy(&tamanio, buffer->stream + desplazamiento, sizeof(int));
+        desplazamiento += sizeof(int);
+        char* valor = malloc(tamanio);
+        memcpy(valor, buffer->stream + desplazamiento, tamanio);
+        desplazamiento += tamanio;
+        list_add(valores, valor);
+    }
+    destruir_buffer(buffer);
+    return valores;
+}
 
