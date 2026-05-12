@@ -10,14 +10,6 @@
 #include "commons/string.h"
 #include <sys/socket.h>
 
-
-
-typedef enum
-{
-    MENSAJE,
-    PAQUETE
-} op_code;
-
 typedef struct
 {
     int size;
@@ -25,23 +17,105 @@ typedef struct
 } t_buffer;
 
 
+
+typedef enum {
+
+/*   
+    1. Convención de nombres:
+
+        - KM → Kernel Memory
+        - KS → Kernel Scheduler
+        - SW → Swap
+        - MS → Memory Stick
+        - CPU → CPU
+        - IO → IO
+
+    2. Convencion de formato de opcodes:
+
+        - OP_<ORIGEN><DESTINO><ACCIÓN> // paquete=[dato1,dato2,...]
+
+    3. Sufijos: 
+
+        - _RESP → respuesta al pedido del usuario.
+        - _ACK → confirma recepcion.
+        - _DONE → confirma operación finalizada.
+        - _FAIL → la operacion fallo.
+*/ 
+
+
+    // Pedido de instrucciones
+    OP_CPU_KM_GET_INSTR = 1,
+    OP_KM_CPU_INSTR_RESP,
+
+
+    OP_CPU_KM_SET_CONTEXTO,
+    OP_KM_CPU_SET_CONTEXTO_DONE,
+
+    // Para ver ESpacio libre
+    OP_CPU_KM_GET_FREE,
+    OP_KM_CPU_FREE_RESP,
+
+    // KM <-> CPU
+
+    //solicitud de contexto
+    OP_CPU_KM_CONTEXT_REQUEST,
+    OP_KM_CPU_CONTEXT_REQUEST_RESP,
+
+    //envio de contexto actualizado
+    OP_CPU_KM_CONTEXT_UPDATE, //paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
+
+    // Lectura
+    OP_CPU_KM_READ,
+    OP_KM_CPU_READ_ACK,
+
+    // Escritura
+    OP_CPU_KM_WRITE,
+    OP_KM_CPU_WRITE_ACK,
+
+    // KS <-> CPU
+    OP_KS_CPU_EXECUTE_PROCESS, // paquete = [pid]
+    OP_KS_CPU_INTERRUPT, // paquete = [pid]
+
+    // KS <-> KM
+
+    OP_KS_KM_NEW_PROCESS, // paquete = [pid, size_proceso]
+    OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
+
+    //KS <-> SWAP
+    OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]
+
+    // de MS a KM
+    OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
+
+
+    // Para manejar desconecion 
+    OP_MS_DISCONNECT
+
+} op_code;
+
 typedef struct
 {
     op_code codigo_operacion;
     t_buffer* buffer;
 } t_paquete;
 
-
 // ---------- funciones básicas ----------
 
 // Lee el código de operación del socket.
 int recibir_operacion(int socket_cliente);
+
+//Envia un código de operación por el socket y retorna el resultado de la operación de envío (cantidad de bytes enviados o -1 en caso de error).
+int enviar_cod_op(int socket, int cod_op);
 
 // Crea un buffer vacío.
 t_buffer* crear_buffer();
 
 // Crea un paquete con código y buffer.
 t_paquete* crear_paquete(op_code cod_op, t_buffer* buffer);
+
+// Agrega un valor al paquete.
+
+void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
 
 // Recibe un buffer completo desde el socket.
 t_buffer* recibir_buffer(int conexion);
@@ -57,5 +131,8 @@ void destruir_buffer(t_buffer* buffer);
 
 // Libera un paquete.
 void destruir_paquete(t_paquete* paquete);
+
+//Recibe un paquete completo desde el socket. Importante hacer despues de recibir el código de operación para saber qué tipo de paquete se espera recibir.
+t_list* recibir_paquete(int socket_cliente);
 
 #endif
