@@ -33,6 +33,8 @@ typedef enum {
     IO → IO 
     */
 
+
+
     // CPU <-> Memory Stick
     OP_CPU_MS_READ,
     OP_MS_CPU_READ_RESP,
@@ -42,9 +44,19 @@ typedef enum {
     
     // CPU <-> Kernel Scheduler
     OP_KS_CPU_DISPATCH,
+    OP_KS_CPU_INTERRUPT_CLOCK,  
+
     OP_CPU_KS_EXIT,
+    OP_CPU_KS_SLEEP,           
+    OP_CPU_KS_STDIN,           
+    OP_CPU_KS_STDOUT,
     OP_CPU_KS_IO,
     OP_CPU_KS_PAGE_FAULT,
+    OP_CPU_KS_INIT_PROC,       
+    OP_CPU_KS_MUTEX_CREATE,    
+    OP_CPU_KS_MUTEX_LOCK,      
+    OP_CPU_KS_MUTEX_UNLOCK,    
+    OP_CPU_KS_QUANTUM_DONE,    // CPU devuelve proceso por interrupción de quantum
 
     // CPU <-> kernel Memory
 
@@ -64,7 +76,7 @@ typedef enum {
     OP_IO_STDOUT_DONE,
     OP_KS_IO_SLEEP,
     OP_KS_IO_SLEEP_DONE,
-    
+    OP_KS_IO_SLEEP,
 
     // Swap <-> Kernel Memory
     OP_KM_SW_LECTURA_BLOQUE,

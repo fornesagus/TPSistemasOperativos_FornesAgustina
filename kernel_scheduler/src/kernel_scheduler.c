@@ -35,11 +35,12 @@ int generar_pid() {
     return contador_pid++;
 }
 
-t_pcb* crear_pcb(char* path) {
+t_pcb* crear_pcb(char* path, int prioridad) {
     t_pcb* pcb = malloc(sizeof(t_pcb));
 
     pcb->pid = generar_pid();
     pcb->pc = 0;
+    pcb->prioridad = prioridad;
     pcb->estado = NEW;
     pcb->path = strdup(path); // Duplicamos el string para que tenga su propia memoria
     return pcb;
@@ -217,7 +218,7 @@ void* atender_cpu(void* arg) {
     sem_post(&sem_cpus_libres);
 
     while(1){
-        int cod_op = recibir_operacion(socket_cpu);
+        int cod_op = recibir_cod_op(socket_cpu);//Chusmear esto
 
         if(cod_op == -1){
             log_info(logger, "CPU %d Desconectada", cpu->id_cpu);
@@ -279,7 +280,7 @@ int main(int argc, char* argv[]) {
 
     log_info(logger,"## Conectado a Kernel Memory");
 
-    handshake_cliente(MODULE_KERNEL_SCHEDULER, conexion_memoria, logger);
+    handshake_cliente(MODULE_KERNEL_SCHEDULER, conexion_memoria, logger, "KERNEL MEMORIA");
     //handshake_cliente(1, conexion_memoria, logger, "MEMORIA");
 
 
@@ -308,7 +309,7 @@ int main(int argc, char* argv[]) {
 
     //# Proceso inicial (PID 0) #
     char* path_inicial = argv[2];
-    t_pcb* pcb_inicial = crear_pcb(path_inicial);
+    t_pcb* pcb_inicial = crear_pcb(path_inicial, 0);
 
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb_inicial->pid);
 

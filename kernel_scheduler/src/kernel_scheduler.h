@@ -34,6 +34,7 @@ typedef enum {
 typedef struct {
     int pid;
     int pc;
+    int prioridad;
     estadoProceso estado;
     char* path;
 } t_pcb;
@@ -48,7 +49,7 @@ typedef struct {
 
 
 int generar_pid(void);
-t_pcb* crear_pcb(char* path);//habria que pasarle la prioridad tambien? AVERIGUAR!
+t_pcb* crear_pcb(char* path, int prioridaz);//habria que pasarle la prioridad tambien? AVERIGUAR!
 t_cpu* obtener_cpu_libre();
 char* estado_a_string(estadoProceso estado);
 
