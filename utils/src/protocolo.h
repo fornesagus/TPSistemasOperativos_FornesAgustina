@@ -42,10 +42,10 @@ typedef enum {
         - _FAIL → la operacion fallo.
 */ 
 
-
+    // KM <-> CPU
     // Pedido de instrucciones
-    OP_CPU_KM_GET_INSTR = 1,
-    OP_KM_CPU_INSTR_RESP,
+    OP_CPU_KM_INSTR_REQUEST, // paquete = [PID,PC]
+    OP_CPU_KM_INSTR_REQUEST_RESP, // paquete  = [instruccion]
 
 
     OP_CPU_KM_SET_CONTEXTO,
@@ -55,7 +55,7 @@ typedef enum {
     OP_CPU_KM_GET_FREE,
     OP_KM_CPU_FREE_RESP,
 
-    // KM <-> CPU
+    
 
     //solicitud de contexto
     OP_CPU_KM_CONTEXT_REQUEST,

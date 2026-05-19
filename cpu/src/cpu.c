@@ -40,7 +40,10 @@ t_log* logger;
 
 t_exec_context* g_contexto_ejecucion;// Contexto de ejecución global para el proceso actual.
 uint32_t g_pid_actual; 
+char* g_instruccion_actual;
+int g_interrupcion_flag;
 int socket_conexion_kernel_memory;
+
 
 int main(int argc, char* argv[]) {
 
@@ -58,196 +61,11 @@ int main(int argc, char* argv[]) {
 
     pthread_t hilo_kernel_memory, hilo_memory_stick, hilo_kernel_scheduler;
 
+    log_info(logger, "Iniciando CPU...");
     pthread_create(&hilo_kernel_memory, NULL, conexion_kernel_memory, NULL);
     pthread_create(&hilo_memorystick, NULL, conexion_memory_stick, NULL);
     pthread_create(&hilo_kernel_scheduler, NULL, conexion_kernel_scheduler, NULL);
 
-    
-
-    
-
-    log_info(logger, "Iniciando CPU...");
-    //--------------------------------------------------------------------
-    // conexión a memoria
-    
-    int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
-
-    if(conexion_memoria == -1){
-        log_error(logger, "No se pudo conectar a memoria");
-        return EXIT_FAILURE;
-    }
-
-    log_info(logger, "Conectado a Kernel Memory");
-
-    handshake_cliente(MODULE_CPU, conexion_memoria, logger, "Kernel Memory");
-    //--------------------------------------------------------------------
-    // conexión a kernel scheduler
-    int conexion_kernel = crear_conexion(ip_kernel, puerto_kernel, logger);
-
-    if(conexion_kernel == -1){
-        log_error(logger, "No se pudo conectar a Kernel Scheduler");
-        return EXIT_FAILURE;
-    }
-
-    log_info(logger, "Conectado a Kernel Scheduler");
-
-    handshake_cliente(MODULE_CPU, conexion_kernel, logger, "Kernel Scheduler");
-    //--------------------------------------------------------------------
-    // conexion a memory_stick
-
-    int conexion_memorystick = crear_conexion(ip_memorystick, puerto_memorystick, logger);
-
-if(conexion_memorystick == -1){
-    log_error(logger, "No se pudo conectar a Memory Stick");
-    return EXIT_FAILURE;
-}
-
-log_info(logger, "Conectado a Memory Stick");
-
-handshake_cliente(MODULE_CPU, conexion_memorystick, logger, "Memory Stick");
-    //--------------------------------------------------------------------
-    //FLUJO
-    //KS -> (PID) -> CPU
-    //CPU -> (PID) -> KM
-    //KM ->(CONTEXTO) -> CPU
-    //CPU LABUREEE
-    //INTERRUPCION??
-    //----------------------------------------------------------------------
-
-    //OBVIAMENTE EN ESTE BOCETO NOS HACE FALTA QUE CADA VEZ QUE ENVIAMOS TAMBIEN ENVIARLO CON UN CODIGO DE OPERACION
-
-
-
-
-    //OBTENCION DE PID (KS -> PID)
-    
-
-    int codOP;
-    int tam;
-    int pid;
-    void* buffer;
-    t_exec_context* registros;
-    instruction instruccionActual;
-    //[RECIBIR_PID][TAMAÑO][PID]
-    recv(conexion_kernel,&codOP, sizeof(int), MSG_WAITALL );
-
-    if(codOP!= RECIBIR_PID){
-        //ERRPR
-    }
-    
-    recv(conexion_kernel,&tam,sizeof(int),MSG_WAITALL);
-    //se obtuvo el pid
-    recv(conexion_kernel,&pid,tam,MSG_WAITALL);
-    //enviar pid a KM
-    send(conexion_memoria,&pid,sizeof(int),MSG_WAITALL);
-    //recivir CONTEXTO-----------------
-    //[codOP][TAMAÑO DEL FLUJO DE REGISTROS][FLUJO DE TODOS LOS REGISTROS]
-    recv(conexion_memoria,&codOP,sizeof(int),MSG_WAITALL);
-    recv(conexion_memoria,&tam,sizeof(int),MSG_WAITALL);
-    recv(conexion_memoria,&buffer,tam,MSG_WAITALL);
-
-    registros = desserealizacion(buffer);
-    //enviar el pc a km
-    send(conexion_memoria,&r(egistros->PC), sizeof(uint32_t),MSG_WAITALL);
-    //recivimos la instruccion---------------------------------------------------
-    //[codOP][tam][INSTRUCCION ej: SET AX 6]
-    recv(conexion_memoria,&codOP,sizeof(int),MSG_WAITALL);
-    recv(conexion_memoria,&tam,sizeof(int),MSG_WAITALL);
-    recv(conexion_memoria,&buffer,tam,MSG_WAITALL);
-    //desserealizacion de la instruccion
-    instruccionActual = desserealizacion(buffer);
-
-    //YA TENEMOS ALGO ASI
-//     typedef struct 
-// {
-//     INT = INSTRUCCION_SET;
-//     int var1 = 4;
-//     int var2 = 2;
-// }instruction;
-
-
-
-    //========DECODE================================================
-    //==============================================================
-    switch (instruccionActual.instruccion)
-    {
-    case INSTRUCCION_NOOP:
-        /* code */
-        break;
-    case INSTRUCCION_SET:
-        /* code */
-        break;
-    case INSTRUCCION_MOV_IN:
-        /* code */
-        break;
-    case INSTRUCCION_MOV_OUT:
-        /* code */
-        break;
-    case INSTRUCCION_SUM:
-        /* code */
-        break;
-    case INSTRUCCION_SUB:
-        /* code */
-        break;
-    case INSTRUCCION_JNZ:
-        /* code */
-        break;
-    case INSTRUCCION_COPY_MEM:
-        /* code */
-        break;
-    case INSTRUCCION_MUTEX_CREATE:
-        /* code */
-        break;
-    case INSTRUCCION_MUTEX_LOCK:
-        /* code */
-        break;
-    case :<INSTRUCCION_MUTEX_UNLOCK
-        /* code */
-        break;
-    case INSTRUCCION_MEM_ALLOC:
-        /* code */
-        break;
-    case INSTRUCCION_MEM_FREE:
-        /* code */
-        break;
-    case INSTRUCCION_SLEEP:
-        /* code */
-        break;
-    case INSTRUCCION_STDOUT:
-        /* code */
-        break;
-    case INSTRUCCION_STDIN:
-        /* code */
-        break;
-    case INSTRUCCION_INIT_PROC:
-        /* code */
-        break;
-    case INSTRUCCION_EXIT:
-        /* code */
-        break;
-    
-    
-    default:
-        break;
-    }
-
-    
-    
-
-
-    
-
-
-
-
-    
-    
-    
-
-    config_destroy(config);
-    log_destroy(logger);
-
-    return EXIT_SUCCESS;
 }
 
 void* conexion_kernel_memory (void* args) {
@@ -292,6 +110,13 @@ void* conexion_kernel_memory (void* args) {
                 list_destroy_and_destroy_elements(valores, free);
                 //damos paso a ejecutar ciclo de instruccion.// con un semaforo.
                 //
+            }
+            case OP_CPU_KM_INSTR_REQUEST_RESP :{
+                t_list* valores_paquete= recibir_paquete(socket_conexion_kernel_memory);
+                g_instruccion_actual=(char*)list_get(valores,0);
+                list_destroy(valores_paquete);
+                //signal(sem2)
+               
             }    
             default:
                 log_warning(logger, "Código de operación desconocido recibido: %d", cod_op);
@@ -352,9 +177,12 @@ void* conexion_kernel_scheduler (void* args) {
                 break;
             }
             
-            default:
+            default: {
                 log_warning(logger, "Código de operación desconocido recibido: %d", cod_op);
+               
                 break;
+            }
+                
         }
     }
 }
@@ -399,7 +227,7 @@ void* ejecutar_ciclo_intruccion(void* args) {
     //wait(sem1) nos habilita check_interrupt() cuando no hay interrupciones.
     fetch();
 
-    
+    //wait(sem2) //nos habilita cunado KM nos envia la instruccion.
     decode();
     execute();
     check_interrupt();
@@ -410,16 +238,26 @@ void* ejecutar_ciclo_intruccion(void* args) {
 
 void fetch () {
     uint32_t pc= g_contexto_ejecucion->PC;
-    t_paquete* paquete = crear_paquete(OP_CPU_KM_GET_INSTR, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_CPU_KM_INSTR_REQUEST, crear_buffer());
     agregar_a_paquete(paquete, &g_pid_actual, sizeof(uint32_t));
     agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
     enviar_paquete(paquete, socket_conexion_kernel_memory);
     destruir_paquete(paquete);
-    //wait(sem2) //nos habilita cunado KM nos envia la instruccion.
+    
 
 
 }
 
 void decode () {
+
+}
+
+void check_interrupt() {
+
+    if(g_interrupcion_flag) {
+        //interrupciion detectada
+        //
+    }
+    //signal (sem1)
 
 }
