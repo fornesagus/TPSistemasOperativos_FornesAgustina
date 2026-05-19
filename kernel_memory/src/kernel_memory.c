@@ -70,7 +70,7 @@ void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_
     memoria->size_memoria = *cantidad_memoria;
     memoria->socket_conexion = socket_cliente;
     memoria->base_global = base_fisica_global;
-    base_fisica_global += cantidad_memoria; // Actualizamos la dirección física global para la próxima memoria que se conecte.
+    base_fisica_global += *cantidad_memoria; // Actualizamos la dirección física global para la próxima memoria que se conecte.
 
     list_add(lista_memorias, memoria); 
     log_info(logger, "Memoria agregada a la lista. Cantidad: %d", memoria->size_memoria);

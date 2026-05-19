@@ -6,7 +6,7 @@
 
 // Lee el código de operación enviado por el cliente/servidor.
 // Si la lectura falla, cierra la conexión y retorna -1.
-int recibir_operacion(int socket_cliente)
+int recibir_cod_op(int socket_cliente)
 {
 	int cod_op;
 	if(recv(socket_cliente, &cod_op, sizeof(int), MSG_WAITALL) > 0)
@@ -18,11 +18,8 @@ int recibir_operacion(int socket_cliente)
 	}
 }
 
-int enviar_cod_op(int socket, int cod_op) {
-	int err;
-    err= send(socket, &cod_op, sizeof(int), 0);
-	return err;
-
+int enviar_cod_op(int socket_cliente, int cod_op) {
+	return send(socket_cliente, &cod_op, sizeof(int), 0);
 }
 
 // Libera la memoria de un buffer y su contenido.
@@ -53,6 +50,24 @@ t_buffer* recibir_buffer(int conexion){
 
 	return buffer;
 }
+/* t_paquete* recibir_paquete(int conexion){
+	t_paquete* paquete = malloc(sizeof(t_paquete));
+
+	if(recv(conexion, &(paquete->codigo_operacion), sizeof(int), MSG_WAITALL) <= 0){
+		printf("Error al recibir el codigo de operacion\n");
+		free(paquete);
+		return NULL;
+	}
+
+	paquete->buffer = recibir_buffer(conexion);
+
+	if(paquete->buffer == NULL){
+		free(paquete);
+		return NULL;
+	}
+
+	return paquete;
+} */
 
 // Crea un buffer vacío listo para ser llenado.
 t_buffer* crear_buffer(){

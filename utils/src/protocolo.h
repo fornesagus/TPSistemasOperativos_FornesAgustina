@@ -42,14 +42,11 @@ typedef enum {
         - _FAIL → la operacion fallo.
 */ 
 
-
+    // KM <-> CPU
     // Pedido de instrucciones
-    OP_CPU_KM_GET_INSTR = 1,
-    OP_KM_CPU_INSTR_RESP,
+    OP_CPU_KM_INSTR_REQUEST, // paquete = [PID,PC]
+    OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
 
-    // Pedido de Contexto
-    OP_CPU_KM_GET_CONTEXTO,
-    OP_KM_CPU_CONTEXTO_RESP,
 
     OP_CPU_KM_SET_CONTEXTO,
     OP_KM_CPU_SET_CONTEXTO_DONE,
@@ -58,18 +55,33 @@ typedef enum {
     OP_CPU_KM_GET_FREE,
     OP_KM_CPU_FREE_RESP,
 
-    // Lectura
-    OP_CPU_KM_READ,
-    OP_KM_CPU_READ_ACK,
+    
 
-    // Escritura
-    OP_CPU_KM_WRITE,
-    OP_KM_CPU_WRITE_ACK,
+    //solicitud de contexto
+    OP_CPU_KM_CONTEXT_REQUEST,
+    OP_KM_CPU_CONTEXT_REQUEST_RESP,
 
+    //envio de contexto actualizado
+    OP_CPU_KM_CONTEXT_UPDATE, //paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
+
+
+
+    // KS <-> CPU
+    OP_KS_CPU_EXECUTE_PROCESS, // paquete = [pid]
+    OP_KS_CPU_INTERRUPT, // paquete = [pid]
 
     // KS <-> KM
 
-    OP_KS_KM_NEW_PROCESS,
+    // Lectura
+    OP_KS_KM_READ,
+    OP_KM_KS_READ_RESP,
+
+    // Escritura
+    OP_KS_KM_WRITE,
+    OP_KM_KS_WRITE_DONE,
+
+    //
+    OP_KS_KM_NEW_PROCESS, // paquete = [pid, size_proceso]
     OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
 
     //KS <-> SWAP
@@ -93,7 +105,13 @@ typedef struct
 // ---------- funciones básicas ----------
 
 // Lee el código de operación del socket.
-int recibir_operacion(int socket_cliente);
+int recibir_cod_op(int socket_cliente);
+
+// Envía un código de operación por el socket.
+int enviar_cod_op(int socket_cliente, int cod_op);
+
+//Envia un código de operación por el socket y retorna el resultado de la operación de envío (cantidad de bytes enviados o -1 en caso de error).
+int enviar_cod_op(int socket, int cod_op);
 
 //Envia un código de operación por el socket y retorna el resultado de la operación de envío (cantidad de bytes enviados o -1 en caso de error).
 int enviar_cod_op(int socket, int cod_op);

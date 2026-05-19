@@ -1,70 +1,277 @@
 #include "cpu.h"
+typedef enum {
+    RECIBIR_PID
+} module_process;
+
+typedef struct 
+{
+    int instruccion;
+    int var1;
+    int var2;
+}instruction;
+
+typedef enum
+{
+    INSTRUCCION_NOOP,
+    INSTRUCCION_SET,
+    INSTRUCCION_MOV_IN,
+    INSTRUCCION_MOV_OUT,
+    INSTRUCCION_SUM,
+    INSTRUCCION_SUB,
+    INSTRUCCION_JNZ,
+    INSTRUCCION_COPY_MEM
+} instruccionCPU_code;
+typedef enum
+{
+    INSTRUCCION_MUTEX_CREATE,
+    INSTRUCCION_MUTEX_LOCK,
+    INSTRUCCION_MUTEX_UNLOCK,
+    INSTRUCCION_MEM_ALLOC,
+    INSTRUCCION_MEM_FREE,
+    INSTRUCCION_SLEEP,
+    INSTRUCCION_STDOUT,
+    INSTRUCCION_STDIN,
+    INSTRUCCION_INIT_PROC,
+    INSTRUCCION_EXIT
+} instruccionSycall_code;
+
+t_config* config;
+t_log* logger;
+
+t_exec_context* g_contexto_ejecucion;// Contexto de ejecución global para el proceso actual.
+uint32_t g_pid_actual; 
+char* g_instruccion_actual;
+int g_interrupcion_flag;
+int socket_conexion_kernel_memory;
+
 
 int main(int argc, char* argv[]) {
 
     if(argc < 2){
-        printf("Uso: ./cpu [config]\n");
+        printf("Uso: ./cpu [config] [id_proceso]\n");
         return EXIT_FAILURE;
     }
 
-    t_log* logger = log_create("cpu.log", "CPU", 1, LOG_LEVEL_INFO);
-    t_config* config = config_create(argv[1]);
+    int id_cpu = atoi(argv[2]);
+    char nombre_cpu_log[32];
+    snprintf(nombre_cpu_log, sizeof(nombre_cpu_log), "CPU-id[%d].log", id_cpu);
 
-    char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
-    char* puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
+    logger = log_create(nombre_cpu_log, "CPU", 1, LOG_LEVEL_INFO);
+    config = config_create(argv[1]);
 
-    char* ip_kernel = config_get_string_value(config, "IP_KERNEL");
-    char* puerto_kernel = config_get_string_value(config, "PUERTO_KERNEL");
-
-    char* ip_memorystick = config_get_string_value(config, "IP_MEMORY_STICK");
-    char* puerto_memorystick = config_get_string_value(config, "PUERTO_MEMORY_STICK");
+    pthread_t hilo_kernel_memory, hilo_memory_stick, hilo_kernel_scheduler;
 
     log_info(logger, "Iniciando CPU...");
+    pthread_create(&hilo_kernel_memory, NULL, conexion_kernel_memory, NULL);
+    pthread_create(&hilo_memory_stick, NULL, conexion_memory_stick, NULL);
+    pthread_create(&hilo_kernel_scheduler, NULL, conexion_kernel_scheduler, NULL);
 
-    // conexión a memoria
-    int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
-
-    if(conexion_memoria == -1){
-        log_error(logger, "No se pudo conectar a memoria");
-        return EXIT_FAILURE;
-    }
-
-    log_info(logger, "Conectado a Kernel Memory");
-
-    handshake_cliente(MODULE_CPU, conexion_memoria, logger, "Kernel Memory");
-
-    // conexión a kernel scheduler
-    int conexion_kernel = crear_conexion(ip_kernel, puerto_kernel, logger);
-
-    if(conexion_kernel == -1){
-        log_error(logger, "No se pudo conectar a Kernel Scheduler");
-        return EXIT_FAILURE;
-    }
-
-    log_info(logger, "Conectado a Kernel Scheduler");
-
-    handshake_cliente(MODULE_CPU, conexion_kernel, logger, "Kernel Scheduler");
-    
-    // conexion a memory_stick
-
-    int conexion_memorystick = crear_conexion(ip_memorystick, puerto_memorystick, logger);
-
-if(conexion_memorystick == -1){
-    log_error(logger, "No se pudo conectar a Memory Stick");
-    return EXIT_FAILURE;
 }
 
-log_info(logger, "Conectado a Memory Stick");
+void* conexion_kernel_memory (void* args) {
+    char* ip_kernel_memory = config_get_string_value(config, "IP_KERNEL_MEMORY");
+    char* puerto_kernel_memory = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
 
-handshake_cliente(MODULE_CPU, conexion_memorystick, logger, "Memory Stick");
-
-
-    while(1){
-        sleep(5);
+    int socket_conexion= crear_conexion(ip_kernel_memory, puerto_kernel_memory, logger);
+    if(socket_conexion == -1){
+        log_error(logger, "No se pudo conectar a Kernel Memory");
+        return NULL;
+    }
+    if(handshake_cliente(MODULE_CPU, socket_conexion, logger, "Kernel Memory") == -1){
+        log_error(logger, "No se pudo realizar el handshake con Kernel Memory");
+        return NULL;
     }
 
-    config_destroy(config);
-    log_destroy(logger);
+    socket_conexion_kernel_memory = socket_conexion;
+    return NULL;
 
-    return EXIT_SUCCESS;
+    while (1) {
+        int cod_op = recibir_cod_op(socket_conexion);
+        if (cod_op <= 0) { 
+            log_error(logger, "El servidor (kernel_scheduler) se ha desconectado o ha ocurrido un error al recibir la operación.");
+            close(socket_conexion);
+
+            return NULL;
+        }
+
+        switch (cod_op) {
+            
+            case OP_KM_CPU_CONTEXT_REQUEST_RESP: {
+                t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
+                int pid = *(int*)list_get(valores, 0);
+                if (pid != g_pid_actual) {
+                    log_warning(logger, "El PID recibido en la respuesta de contexto no coincide con el PID actual. Se ignorará esta respuesta.");
+                    list_destroy_and_destroy_elements(valores, free);
+                    break;
+                }
+                g_pid_actual = pid;
+                list_remove_and_destroy_element(valores,0,free); //para quitar el pid de la lista de valores y quedarnos solo con los registros.
+                actualizar_contexto_ejecucion(valores); //actualiza el contexto de ejecución global con los registros recibidos de kernel memory.
+                list_destroy_and_destroy_elements(valores, free);
+                //damos paso a ejecutar ciclo de instruccion.// con un semaforo.
+                //
+            }
+            case OP_CPU_KM_INSTR_REQUEST_RESP :{
+                t_list* valores_paquete= recibir_paquete(socket_conexion_kernel_memory);
+                g_instruccion_actual=(char*)list_get(valores_paquete,0);
+                list_destroy(valores_paquete);
+                //signal(sem2)
+               
+            }    
+            default:
+                log_warning(logger, "Código de operación desconocido recibido: %d", cod_op);
+                break;
+        }
+
+
+
+    }
+    
+
+}
+
+void* conexion_memory_stick (void* args) {
+    char* ip_memory_stick = config_get_string_value(config, "IP_MEMORY_STICK");
+    char* puerto_memory_stick = config_get_string_value(config, "PUERTO_MEMORY_STICK");
+
+    int socket_conexion= crear_conexion(ip_memory_stick, puerto_memory_stick, logger);
+    if(socket_conexion == -1){
+        log_error(logger, "No se pudo conectar a Memory Stick");
+        return NULL;
+    }
+    if(handshake_cliente(MODULE_CPU, socket_conexion, logger, "Memory Stick") == -1){
+        log_error(logger, "No se pudo realizar el handshake con Memory Stick");
+        return NULL;
+    }
+
+    return NULL;
+}
+
+void* conexion_kernel_scheduler (void* args) {
+    char* ip_kernel_scheduler = config_get_string_value(config, "IP_KERNEL_SCHEDULER");
+    char* puerto_kernel_scheduler = config_get_string_value(config, "PUERTO_KERNEL_SCHEDULER");
+
+    int socket_conexion= crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler, logger);
+    if(socket_conexion == -1){
+        log_error(logger, "No se pudo conectar a Kernel Scheduler");
+        return NULL;
+    }
+    if(handshake_cliente(MODULE_CPU, socket_conexion, logger, "Kernel Scheduler") == -1){
+        log_error(logger, "No se pudo realizar el handshake con Kernel Scheduler");
+        return NULL;
+    }
+    int pid_actual;//variable necesaria para manejar en caso de que se pida contexto, sucedda interrupcion, se cambie de procesos, llega contexto viejo.
+    while (1) {
+        int cod_op = recibir_cod_op(socket_conexion);
+        if (cod_op <= 0) { 
+            log_error(logger, "El servidor (kernel_scheduler) se ha desconectado o ha ocurrido un error al recibir la operación.");
+            close(socket_conexion);
+
+            return NULL;
+        }
+
+        switch (cod_op) {
+            case OP_KS_CPU_EXECUTE_PROCESS: {
+                t_list* valores = recibir_paquete(socket_conexion);
+                pid_actual = *(int*)list_get(valores, 0);
+                log_info(logger, "PID a ejecutar: %d", pid_actual);
+                list_destroy_and_destroy_elements(valores, free);
+
+                t_paquete* request = crear_paquete(OP_CPU_KM_CONTEXT_REQUEST, crear_buffer());
+                agregar_a_paquete(request, &pid_actual, sizeof(int));
+                enviar_paquete(request, socket_conexion_kernel_memory); //avisamos a kernel memory que el cpu necesita el contexto de ejecución del proceso.
+                destruir_paquete(request);
+                break;
+            }
+            case OP_KS_CPU_INTERRUPT: {
+                //marcar_interrupcion();//modifica una var global int interrupcion;
+                //enviar_contexto_a_kernel_memory();cod op = OP_CPU_KM_CONTEXT_UPDATE.
+
+                break;
+            }
+            
+            default: {
+                log_warning(logger, "Código de operación desconocido recibido: %d", cod_op);
+               
+                break;
+            }
+                
+        }
+    }
+}
+
+int enviar_contexto_a_kernel_memory() {
+    t_paquete* paquete = crear_paquete(OP_CPU_KM_CONTEXT_UPDATE, crear_buffer());
+    agregar_a_paquete(paquete, &g_pid_actual, sizeof(int));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->PC, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->AX, sizeof(uint8_t));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->BX, sizeof(uint8_t));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->CX, sizeof(uint8_t));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->DX, sizeof(uint8_t));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->EAX, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->EBX, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->ECX, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->EDX, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->SI, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &g_contexto_ejecucion->DI, sizeof(uint32_t));
+
+    enviar_paquete(paquete, socket_conexion_kernel_memory);
+    destruir_paquete(paquete);
+    return 1;
+}
+
+void actualizar_contexto_ejecucion(t_list* valores) {
+    // Aquí iría la lógica para actualizar el contexto de ejecución global del CPU con los registros recibidos en la lista de valores.
+    // Se asume que los valores están en un orden específico, por ejemplo: [PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
+    g_contexto_ejecucion->PC = *(uint32_t*)list_get(valores, 0);
+    g_contexto_ejecucion->AX = *(uint8_t*)list_get(valores, 1);
+    g_contexto_ejecucion->BX = *(uint8_t*)list_get(valores, 2);
+    g_contexto_ejecucion->CX = *(uint8_t*)list_get(valores, 3);
+    g_contexto_ejecucion->DX = *(uint8_t*)list_get(valores, 4);
+    g_contexto_ejecucion->EAX = *(uint32_t*)list_get(valores, 5);
+    g_contexto_ejecucion->EBX = *(uint32_t*)list_get(valores, 6);
+    g_contexto_ejecucion->ECX = *(uint32_t*)list_get(valores, 7);
+    g_contexto_ejecucion->EDX = *(uint32_t*)list_get(valores, 8);
+    g_contexto_ejecucion->SI = *(uint32_t*)list_get(valores, 9);
+    g_contexto_ejecucion->DI = *(uint32_t*)list_get(valores, 10);
+}
+
+void* ejecutar_ciclo_intruccion(void* args) {
+
+    //wait(sem1) nos habilita check_interrupt() cuando no hay interrupciones.
+    fetch();
+
+    //wait(sem2) //nos habilita cunado KM nos envia la instruccion.
+    decode();
+    execute();
+    check_interrupt();
+    return NULL;
+}
+
+void fetch () {
+    uint32_t pc= g_contexto_ejecucion->PC;
+    t_paquete* paquete = crear_paquete(OP_CPU_KM_INSTR_REQUEST, crear_buffer());
+    agregar_a_paquete(paquete, &g_pid_actual, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
+    enviar_paquete(paquete, socket_conexion_kernel_memory);
+    destruir_paquete(paquete);
+
+}
+
+void decode () {
+
+}
+
+void execute() {
+
+}
+
+void check_interrupt() {
+
+    if(g_interrupcion_flag) {
+        //interrupciion detectada
+        //
+    }
+    //signal (sem1)
+
 }
