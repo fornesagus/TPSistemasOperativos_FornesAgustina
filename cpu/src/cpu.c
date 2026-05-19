@@ -63,7 +63,7 @@ int main(int argc, char* argv[]) {
 
     log_info(logger, "Iniciando CPU...");
     pthread_create(&hilo_kernel_memory, NULL, conexion_kernel_memory, NULL);
-    pthread_create(&hilo_memorystick, NULL, conexion_memory_stick, NULL);
+    pthread_create(&hilo_memory_stick, NULL, conexion_memory_stick, NULL);
     pthread_create(&hilo_kernel_scheduler, NULL, conexion_kernel_scheduler, NULL);
 
 }
@@ -86,7 +86,7 @@ void* conexion_kernel_memory (void* args) {
     return NULL;
 
     while (1) {
-        int cod_op = recibir_operacion(socket_conexion);
+        int cod_op = recibir_cod_op(socket_conexion);
         if (cod_op <= 0) { 
             log_error(logger, "El servidor (kernel_scheduler) se ha desconectado o ha ocurrido un error al recibir la operación.");
             close(socket_conexion);
@@ -99,12 +99,12 @@ void* conexion_kernel_memory (void* args) {
             case OP_KM_CPU_CONTEXT_REQUEST_RESP: {
                 t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
                 int pid = *(int*)list_get(valores, 0);
-                if (pid != pid_actual) {
+                if (pid != g_pid_actual) {
                     log_warning(logger, "El PID recibido en la respuesta de contexto no coincide con el PID actual. Se ignorará esta respuesta.");
                     list_destroy_and_destroy_elements(valores, free);
                     break;
                 }
-                pid_actual = pid;
+                g_pid_actual = pid;
                 list_remove_and_destroy_element(valores,0,free); //para quitar el pid de la lista de valores y quedarnos solo con los registros.
                 actualizar_contexto_ejecucion(valores); //actualiza el contexto de ejecución global con los registros recibidos de kernel memory.
                 list_destroy_and_destroy_elements(valores, free);
@@ -113,7 +113,7 @@ void* conexion_kernel_memory (void* args) {
             }
             case OP_CPU_KM_INSTR_REQUEST_RESP :{
                 t_list* valores_paquete= recibir_paquete(socket_conexion_kernel_memory);
-                g_instruccion_actual=(char*)list_get(valores,0);
+                g_instruccion_actual=(char*)list_get(valores_paquete,0);
                 list_destroy(valores_paquete);
                 //signal(sem2)
                
@@ -131,7 +131,20 @@ void* conexion_kernel_memory (void* args) {
 }
 
 void* conexion_memory_stick (void* args) {
+    char* ip_memory_stick = config_get_string_value(config, "IP_MEMORY_STICK");
+    char* puerto_memory_stick = config_get_string_value(config, "PUERTO_MEMORY_STICK");
 
+    int socket_conexion= crear_conexion(ip_memory_stick, puerto_memory_stick, logger);
+    if(socket_conexion == -1){
+        log_error(logger, "No se pudo conectar a Memory Stick");
+        return NULL;
+    }
+    if(handshake_cliente(MODULE_CPU, socket_conexion, logger, "Memory Stick") == -1){
+        log_error(logger, "No se pudo realizar el handshake con Memory Stick");
+        return NULL;
+    }
+
+    return NULL;
 }
 
 void* conexion_kernel_scheduler (void* args) {
@@ -149,7 +162,7 @@ void* conexion_kernel_scheduler (void* args) {
     }
     int pid_actual;//variable necesaria para manejar en caso de que se pida contexto, sucedda interrupcion, se cambie de procesos, llega contexto viejo.
     while (1) {
-        int cod_op = recibir_operacion(socket_conexion);
+        int cod_op = recibir_cod_op(socket_conexion);
         if (cod_op <= 0) { 
             log_error(logger, "El servidor (kernel_scheduler) se ha desconectado o ha ocurrido un error al recibir la operación.");
             close(socket_conexion);
@@ -204,6 +217,7 @@ int enviar_contexto_a_kernel_memory() {
 
     enviar_paquete(paquete, socket_conexion_kernel_memory);
     destruir_paquete(paquete);
+    return 1;
 }
 
 void actualizar_contexto_ejecucion(t_list* valores) {
@@ -231,9 +245,7 @@ void* ejecutar_ciclo_intruccion(void* args) {
     decode();
     execute();
     check_interrupt();
-
-    
-
+    return NULL;
 }
 
 void fetch () {
@@ -243,12 +255,14 @@ void fetch () {
     agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
     enviar_paquete(paquete, socket_conexion_kernel_memory);
     destruir_paquete(paquete);
-    
-
 
 }
 
 void decode () {
+
+}
+
+void execute() {
 
 }
 

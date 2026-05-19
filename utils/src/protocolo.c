@@ -50,7 +50,7 @@ t_buffer* recibir_buffer(int conexion){
 
 	return buffer;
 }
-t_paquete* recibir_paquete(int conexion){
+/* t_paquete* recibir_paquete(int conexion){
 	t_paquete* paquete = malloc(sizeof(t_paquete));
 
 	if(recv(conexion, &(paquete->codigo_operacion), sizeof(int), MSG_WAITALL) <= 0){
@@ -67,7 +67,7 @@ t_paquete* recibir_paquete(int conexion){
 	}
 
 	return paquete;
-}
+} */
 
 // Crea un buffer vacío listo para ser llenado.
 t_buffer* crear_buffer(){
