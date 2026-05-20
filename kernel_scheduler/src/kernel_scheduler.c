@@ -77,6 +77,7 @@ t_cpu* obtener_cpu_libre() {
     return NULL;
 }
 
+
 //Planificacion LARGO Y CORTO PLAZO
 void* planificador_largo_plazo(void* arg){ 
     while (1) {
@@ -85,16 +86,13 @@ void* planificador_largo_plazo(void* arg){
         pthread_mutex_lock(&mutex_new);
         t_pcb* pcb = queue_pop(cola_new);
         pthread_mutex_unlock(&mutex_new);
-       
 
-        estadoProceso estado_anterior = pcb->estado;
-        pcb->estado = READY;
+        cambiar_estado(pcb, READY);
 
         pthread_mutex_lock(&mutex_ready);
         queue_push(cola_ready, pcb); 
         pthread_mutex_unlock(&mutex_ready);
 
-        log_info(logger, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_a_string(estado_anterior), estado_a_string(pcb->estado));
         sem_post(&sem_procesos_ready); //para el de corto plazo
     }
 
@@ -125,11 +123,8 @@ void* planificador_corto_plazo(void* arg){
             continue;
         }
 
-        estadoProceso estado_anterior = pcb->estado;
-        pcb->estado = EXEC;
-             
-        log_info(logger, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_a_string(estado_anterior), estado_a_string(pcb->estado));
-        
+        cambiar_estado(pcb, EXEC);
+
         cpu->pcb_ejecutando = pcb;
 
         //PRUEBA FIFOOOO
@@ -149,8 +144,10 @@ void* planificador_corto_plazo(void* arg){
         sem_post(&sem_cpus_libres);
         */
         //---------
-        // TODO: enviar PCB a CPU 
-        
+
+        // Enviar PCB a CPU 
+        enviar_dispatch_a_cpu(cpu, pcb);  
+
         if (strcmp(algoritmo_planificacion, "RR") == 0) {
             pthread_t t_quantum;
             pthread_create(&t_quantum, NULL, reloj_quantum, cpu); // le paso cpu pq necesita saber el socket_interrupt y pcb que esta ejecutando
@@ -161,6 +158,8 @@ void* planificador_corto_plazo(void* arg){
 
     return NULL; 
 }
+
+
 
 void* reloj_quantum(void* arg){
     t_cpu* cpu = (t_cpu*) arg;
@@ -186,15 +185,59 @@ void* reloj_quantum(void* arg){
     if (pcb != NULL && pcb->estado == EXEC) {
         log_info(logger, "## (%d) - Desalojado por fin de quantum", pcb->pid);
 
-        // TODO: enviar interrupción a CPU
-        // enviar_interrupcion(cpu->socket_interrupt, pcb->pid, FIN_QUANTUM);
+        //Enviar interrupción a CPU
+        interrumpir_cpu_por_quantum(cpu, pcb->pid);
     }
 
     pthread_mutex_unlock(&mutex_cpus);
     return NULL;
 }
 
+void cambiar_estado(t_pcb* pcb, estadoProceso nuevo_estado) {
+    estadoProceso anterior = pcb->estado;
+    pcb->estado = nuevo_estado;
 
+    log_info(logger,
+        "## (%d) Pasa del estado %s al estado %s",
+        pcb->pid,
+        estado_a_string(anterior),
+        estado_a_string(nuevo_estado)
+    );
+}
+
+void interrumpir_cpu_por_quantum(t_cpu* cpu, int pid) {
+    t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT_CLOCK, crear_buffer());
+
+    agregar_a_paquete(paquete, &pid, sizeof(int));
+
+    enviar_paquete(paquete, cpu->socket_interrupt);
+    destruir_paquete(paquete);
+}
+/*
+
+void manejar_quantum_done(t_cpu* cpu) {}
+*/
+
+void enviar_dispatch_a_cpu(t_cpu* cpu, t_pcb* pcb) {
+    t_paquete* paquete = crear_paquete(OP_KS_CPU_DISPATCH, crear_buffer());
+
+    agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
+    agregar_a_paquete(paquete, &(pcb->pc), sizeof(int));
+
+    enviar_paquete(paquete, cpu->socket_dispatch);
+    destruir_paquete(paquete);
+}
+
+void liberar_cpu(t_cpu* cpu) { //Cuando este ejecutando y vaya a EXIT, BLOCK o corte por quantum
+    pthread_mutex_lock(&mutex_cpus);
+
+    cpu->libre = true;
+    cpu->pcb_ejecutando = NULL;
+
+    pthread_mutex_unlock(&mutex_cpus);
+
+    sem_post(&sem_cpus_libres);
+}
 
 //Atender CPU y IO
 void* atender_cpu(void* arg) {
@@ -218,7 +261,7 @@ void* atender_cpu(void* arg) {
     sem_post(&sem_cpus_libres);
 
     while(1){
-        int cod_op = recibir_cod_op(socket_cpu);//Chusmear esto
+        int cod_op = recibir_cod_op(socket_cpu);
 
         if(cod_op == -1){
             log_info(logger, "CPU %d Desconectada", cpu->id_cpu);
@@ -226,6 +269,39 @@ void* atender_cpu(void* arg) {
         }
         // Poner respuestas de CPU
         //Syscall, fin de proceso, bloquero por IO, etc
+        switch (cod_op) {
+        case OP_CPU_KS_EXIT:
+            //manejar_exit(cpu);
+            break;
+
+        case OP_CPU_KS_IO:
+            //manejar_io_desde_cpu(cpu);
+            break;
+
+        case OP_CPU_KS_INIT_PROC:
+            //manejar_init_proc(cpu);
+            break;
+
+        case OP_CPU_KS_MUTEX_CREATE:
+            //manejar_mutex_create(cpu);
+            break;
+
+        case OP_CPU_KS_MUTEX_LOCK:
+            //manejar_mutex_lock(cpu);
+            break;
+
+        case OP_CPU_KS_MUTEX_UNLOCK:
+            //manejar_mutex_unlock(cpu);
+            break;
+
+        case OP_CPU_KS_QUANTUM:
+            //manejar_quantum_completo(cpu);
+            break;
+
+        default:
+            log_error(logger, "Opcode no reconocido desde CPU: %d", cod_op);
+            break;
+    }
     }
 
     close(socket_cpu);

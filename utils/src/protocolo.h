@@ -56,7 +56,7 @@ typedef enum {
     OP_CPU_KS_MUTEX_CREATE,    
     OP_CPU_KS_MUTEX_LOCK,      
     OP_CPU_KS_MUTEX_UNLOCK,    
-    OP_CPU_KS_QUANTUM_DONE,    // CPU devuelve proceso por interrupción de quantum
+    OP_CPU_KS_QUANTUM,    // CPU devuelve proceso por interrupción de quantum
 
     // CPU <-> kernel Memory
 
@@ -67,6 +67,8 @@ typedef enum {
     OP_KM_KS_ALLOC_RESP,
     OP_KS_KM_FREE,
     OP_KM_KS_FREE_RESP,  
+    OP_KS_KM_CREATE_PROCESS,
+    OP_KM_KS_CREATE_PROCESS_ACK,
     
     
     // IO <-> Kernel Scheduler
@@ -76,7 +78,6 @@ typedef enum {
     OP_IO_STDOUT_DONE,
     OP_KS_IO_SLEEP,
     OP_KS_IO_SLEEP_DONE,
-    OP_KS_IO_SLEEP,
 
     // Swap <-> Kernel Memory
     OP_KM_SW_LECTURA_BLOQUE,

@@ -61,5 +61,9 @@ void* planificador_largo_plazo(void* arg);
 void* planificador_corto_plazo(void* arg);
 void* reloj_quantum(void* arg);
 
+void cambiar_estado(t_pcb* pcb, estadoProceso nuevo_estado);
+void interrumpir_cpu_por_quantum(t_cpu* cpu, int pid);
+void enviar_dispatch_a_cpu(t_cpu* cpu, t_pcb* pcb);
+void liberar_cpu(t_cpu* cpu);
 
 #endif
