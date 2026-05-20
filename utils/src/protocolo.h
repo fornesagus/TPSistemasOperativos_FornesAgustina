@@ -90,6 +90,20 @@ typedef enum {
     // de MS a KM
     OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
 
+    // IO <-> Kernel Scheduler
+    OP_KS_IO_STDIN,
+    OP_KS_IO_STDIN_RESP,
+    OP_KS_IO_STDOUT,
+    OP_IO_STDOUT_DONE,
+    OP_KS_IO_SLEEP,
+    OP_KS_IO_SLEEP_DONE,
+
+    // SWAP <-> KM
+    OP_SW_KM_SWAP_INIT, // paquete = [size_total_swap, size_block_swap]
+    OP_KM_SW_LECTURA_BLOQUE, // paquete = [nro_bloque]
+    OP_SW_KM_LECTURA_BLOQUE_RESP, // paquete = [datos_bloque]
+    OP_KM_SW_ESCRITURA_BLOQUE, // paquete = [nro_bloque, datos_bloque]
+    OP_SW_KM_ESCRITURA_BLOQUE_ACK, // paquete = [nro_bloque]
 
     // Para manejar desconecion 
     OP_MS_DISCONNECT
