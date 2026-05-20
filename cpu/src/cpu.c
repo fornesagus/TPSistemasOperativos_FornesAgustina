@@ -3,14 +3,14 @@ typedef enum {
     RECIBIR_PID
 } module_process;
 
-typedef struct 
+/* typedef struct 
 {
     int instruccion;
     int var1;
     int var2;
-}instruction;
+}instruction; */
 
-typedef enum
+/* typedef enum
 {
     INSTRUCCION_NOOP,
     INSTRUCCION_SET,
@@ -33,14 +33,14 @@ typedef enum
     INSTRUCCION_STDIN,
     INSTRUCCION_INIT_PROC,
     INSTRUCCION_EXIT
-} instruccionSycall_code;
+} instruccionSycall_code; */
 
 t_config* config;
 t_log* logger;
 
 t_exec_context* g_contexto_ejecucion;// Contexto de ejecución global para el proceso actual.
 uint32_t g_pid_actual; 
-char* g_instruccion_actual;
+t_instruccion* g_instruccion_actual;
 int g_interrupcion_flag;
 int socket_conexion_kernel_memory;
 
@@ -113,7 +113,7 @@ void* conexion_kernel_memory (void* args) {
             }
             case OP_CPU_KM_INSTR_REQUEST_RESP :{
                 t_list* valores_paquete= recibir_paquete(socket_conexion_kernel_memory);
-                g_instruccion_actual=(char*)list_get(valores_paquete,0);
+                g_instruccion_actual->nombre=(t_instruccion*)list_get(valores_paquete,0);
                 list_destroy(valores_paquete);
                 //signal(sem2)
                
@@ -243,7 +243,10 @@ void* ejecutar_ciclo_intruccion(void* args) {
 
     //wait(sem2) //nos habilita cunado KM nos envia la instruccion.
     decode();
+    //“## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”
+    log_info(logger, "## PID: <%d> - Ejecutando: <%s> - <>", g_pid_actual, g_instruccion_actual->nombre);
     execute();
+
     check_interrupt();
     return NULL;
 }
@@ -256,10 +259,84 @@ void fetch () {
     enviar_paquete(paquete, socket_conexion_kernel_memory);
     destruir_paquete(paquete);
 
+    // “## PID: <PID> - FETCH - Program Counter: <PROGRAM_COUNTER>”
+    logger_log(logger, LOG_LEVEL_INFO, "## PID: <%d> - FETCH - Program Counter: <%u>", g_pid_actual, pc);
+
 }
 
 void decode () {
+    if (g_instruccion_actual == NULL || g_instruccion_actual->nombre == NULL) {
+        log_error(logger, "Decode error: instruccion actual no inicializada");
+        return -1;
+    }
 
+    int codigo_instruccion = instruccion_a_codigo(g_instruccion_actual);
+    g_instruccion_actual->opcode = codigo_instruccion;
+    g_instruccion_actual->funcion = NULL;
+
+    switch (codigo_instruccion) {
+        case INSTRUCCION_NOOP:
+            g_instruccion_actual->funcion = fn_instruccion_noop;
+            break;
+        case INSTRUCCION_SET:
+            g_instruccion_actual->funcion = fn_instruccion_set;
+            
+            log_info(logger, "Decode: SET");
+            break;
+        case INSTRUCCION_MOV_IN:
+            log_info(logger, "Decode: MOV_IN");
+            break;
+        case INSTRUCCION_MOV_OUT:
+            log_info(logger, "Decode: MOV_OUT");
+            break;
+        case INSTRUCCION_SUM:
+            log_info(logger, "Decode: SUM");
+            break;
+        case INSTRUCCION_SUB:
+            log_info(logger, "Decode: SUB");
+            break;
+        case INSTRUCCION_JNZ:
+            log_info(logger, "Decode: JNZ");
+            break;
+        case INSTRUCCION_COPY_MEM:
+            log_info(logger, "Decode: COPY_MEM");
+            break;
+        case INSTRUCCION_MUTEX_CREATE:
+            log_info(logger, "Decode: MUTEX_CREATE");
+            break;
+        case INSTRUCCION_MUTEX_LOCK:
+            log_info(logger, "Decode: MUTEX_LOCK");
+            break;
+        case INSTRUCCION_MUTEX_UNLOCK:
+            log_info(logger, "Decode: MUTEX_UNLOCK");
+            break;
+        case INSTRUCCION_MEM_ALLOC:
+            log_info(logger, "Decode: MEM_ALLOC");
+            break;
+        case INSTRUCCION_MEM_FREE:
+            log_info(logger, "Decode: MEM_FREE");
+            break;
+        case INSTRUCCION_SLEEP:
+            log_info(logger, "Decode: SLEEP");
+            break;
+        case INSTRUCCION_STDOUT:
+            log_info(logger, "Decode: STDOUT");
+            break;
+        case INSTRUCCION_STDIN:
+            log_info(logger, "Decode: STDIN");
+            break;
+        case INSTRUCCION_INIT_PROC:
+            log_info(logger, "Decode: INIT_PROC");
+            break;
+        case INSTRUCCION_EXIT:
+            log_info(logger, "Decode: EXIT");
+            break;
+        default:
+            log_warning(logger, "Decode: instruccion desconocida '%s'", g_instruccion_actual->nombre);
+            codigo_instruccion = -1;
+            break;
+    }
+    
 }
 
 void execute() {
@@ -269,9 +346,76 @@ void execute() {
 void check_interrupt() {
 
     if(g_interrupcion_flag) {
-        //interrupciion detectada
+         logger_log(logger, LOG_LEVEL_INFO, "## Interrupción recibida");
         //
     }
     //signal (sem1)
 
+}
+
+int instruccion_a_codigo(t_instruccion* instruccion) {
+    if (instruccion == NULL || instruccion->nombre == NULL) {
+        return -1;
+    }
+
+    char* instruccion_texto = strdup(instruccion->nombre);
+    if (instruccion_texto == NULL) {
+        return -1;
+    }
+
+    char* token = strtok(instruccion_texto, " \t\r\n");
+    if (token == NULL) {
+        free(instruccion_texto);
+        return -1;
+    }
+
+    // La primera palabra es el opcode, el resto se parsea en decode o execute.
+    int resultado = -1;
+    if (strcmp(token, "NOOP") == 0) {
+        resultado = INSTRUCCION_NOOP;
+    } else if (strcmp(token, "SET") == 0) {
+        resultado = INSTRUCCION_SET;
+    } else if (strcmp(token, "MOV_IN") == 0) {
+        resultado = INSTRUCCION_MOV_IN;
+    } else if (strcmp(token, "MOV_OUT") == 0) {
+        resultado = INSTRUCCION_MOV_OUT;
+    } else if (strcmp(token, "SUM") == 0) {
+        resultado = INSTRUCCION_SUM;
+    } else if (strcmp(token, "SUB") == 0) {
+        resultado = INSTRUCCION_SUB;
+    } else if (strcmp(token, "JNZ") == 0) {
+        resultado = INSTRUCCION_JNZ;
+    } else if (strcmp(token, "COPY_MEM") == 0) {
+        resultado = INSTRUCCION_COPY_MEM;
+    } else if (strcmp(token, "MUTEX_CREATE") == 0) {
+        resultado = INSTRUCCION_MUTEX_CREATE;
+    } else if (strcmp(token, "MUTEX_LOCK") == 0) {
+        resultado = INSTRUCCION_MUTEX_LOCK;
+    } else if (strcmp(token, "MUTEX_UNLOCK") == 0) {
+        resultado = INSTRUCCION_MUTEX_UNLOCK;
+    } else if (strcmp(token, "MEM_ALLOC") == 0) {
+        resultado = INSTRUCCION_MEM_ALLOC;
+    } else if (strcmp(token, "MEM_FREE") == 0) {
+        resultado = INSTRUCCION_MEM_FREE;
+    } else if (strcmp(token, "SLEEP") == 0) {
+        resultado = INSTRUCCION_SLEEP;
+    } else if (strcmp(token, "STDOUT") == 0) {
+        resultado = INSTRUCCION_STDOUT;
+    } else if (strcmp(token, "STDIN") == 0) {
+        resultado = INSTRUCCION_STDIN;
+    } else if (strcmp(token, "INIT_PROC") == 0) {
+        resultado = INSTRUCCION_INIT_PROC;
+    } else if (strcmp(token, "EXIT") == 0) {
+        resultado = INSTRUCCION_EXIT;
+    }
+    free(instruccion_texto);
+    return resultado;
+}
+
+void fn_instruccion_noop(t_instruccion* instruccion) {
+    // No hace nada
+}
+
+void fn_instruccion_set(t_instruccion* instruccion) {
+    // Implementación de la instrucción SET
 }

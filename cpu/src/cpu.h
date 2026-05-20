@@ -16,6 +16,43 @@
 #include "conexion.h"
 #include "protocolo.h"
 
+typedef void (*t_exec_fn)(t_instruccion*);
+typedef enum
+{
+    INSTRUCCION_NOOP,
+    INSTRUCCION_SET,
+    INSTRUCCION_MOV_IN,
+    INSTRUCCION_MOV_OUT,
+    INSTRUCCION_SUM,
+    INSTRUCCION_SUB,
+    INSTRUCCION_JNZ,
+    INSTRUCCION_COPY_MEM,
+    INSTRUCCION_MUTEX_CREATE,
+    INSTRUCCION_MUTEX_LOCK,
+    INSTRUCCION_MUTEX_UNLOCK,
+    INSTRUCCION_MEM_ALLOC,
+    INSTRUCCION_MEM_FREE,
+    INSTRUCCION_SLEEP,
+    INSTRUCCION_STDOUT,
+    INSTRUCCION_STDIN,
+    INSTRUCCION_INIT_PROC,
+    INSTRUCCION_EXIT
+} instruccionCPU_code;
+
+
+typedef union {
+    uint32_t entero;
+    char* str;
+} t_operando;
+
+typedef struct {
+    char* nombre;
+    instruccionCPU_code opcode;
+    t_operando operandos[2];
+    t_exec_fn funcion;
+
+
+} t_instruccion;
 
 typedef struct 
 {
