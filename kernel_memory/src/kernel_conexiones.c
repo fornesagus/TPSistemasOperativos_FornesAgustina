@@ -156,6 +156,7 @@ void* atender_kernel_scheduler(void* args) {
                 break;
             }
 
+        }
     }
 
     log_info(logger, "Finalizando atención al Kernel Scheduler.");
@@ -336,16 +337,14 @@ void* atender_cpu(void* args) {
                 destruir_paquete(resp);
 
                 break;
-                }
-
-            
-    }
-            default:
+            }
+        
+            default:{
                 log_warning(logger, "Opcode desconocido: %d", cod_op);
                 break;
+            }
         }
     }
-    
 
     log_info(logger, "Finalizando atención al cpu.");
     close(socket_cliente);
