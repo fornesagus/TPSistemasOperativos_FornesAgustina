@@ -66,4 +66,7 @@ void interrumpir_cpu_por_quantum(t_cpu* cpu, int pid);
 void enviar_dispatch_a_cpu(t_cpu* cpu, t_pcb* pcb);
 void liberar_cpu(t_cpu* cpu);
 
+void manejar_exit(t_cpu* cpu);
+void manejar_quantum_completo(t_cpu* cpu);
+
 #endif

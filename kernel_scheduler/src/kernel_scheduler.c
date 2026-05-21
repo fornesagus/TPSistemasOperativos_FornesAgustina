@@ -218,6 +218,31 @@ void interrumpir_cpu_por_quantum(t_cpu* cpu, int pid) {
 void manejar_quantum_done(t_cpu* cpu) {}
 */
 
+void manejar_exit(t_cpu* cpu) {
+    t_pcb* pcb = cpu->pcb_ejecutando;
+
+    cambiar_estado(pcb, EXIT);
+    queue_push(cola_exit, pcb);
+
+    cpu->libre = true;
+    cpu->pcb_ejecutando = NULL;
+
+    sem_post(&sem_cpus_libres);
+}
+
+void manejar_quantum_completo(t_cpu* cpu) {
+    t_pcb* pcb = cpu->pcb_ejecutando;
+
+    cambiar_estado(pcb, READY);
+    queue_push(cola_ready, pcb);
+
+    cpu->libre = true;
+    cpu->pcb_ejecutando = NULL;
+
+    sem_post(&sem_procesos_ready);
+    sem_post(&sem_cpus_libres);
+}
+
 void enviar_dispatch_a_cpu(t_cpu* cpu, t_pcb* pcb) {
     t_paquete* paquete = crear_paquete(OP_KS_CPU_DISPATCH, crear_buffer());
 
@@ -270,38 +295,38 @@ void* atender_cpu(void* arg) {
         // Poner respuestas de CPU
         //Syscall, fin de proceso, bloquero por IO, etc
         switch (cod_op) {
-        case OP_CPU_KS_EXIT:
-            //manejar_exit(cpu);
-            break;
+            case OP_CPU_KS_EXIT:
+                manejar_exit(cpu);
+                break;
 
-        case OP_CPU_KS_IO:
-            //manejar_io_desde_cpu(cpu);
-            break;
+            case OP_CPU_KS_IO:
+                manejar_io_desde_cpu(cpu);
+                break;
 
-        case OP_CPU_KS_INIT_PROC:
-            //manejar_init_proc(cpu);
-            break;
+            case OP_CPU_KS_INIT_PROC:
+                manejar_init_proc(cpu);
+                break;
 
-        case OP_CPU_KS_MUTEX_CREATE:
-            //manejar_mutex_create(cpu);
-            break;
+            case OP_CPU_KS_QUANTUM:
+                manejar_quantum_completo(cpu);
+                break;
 
-        case OP_CPU_KS_MUTEX_LOCK:
-            //manejar_mutex_lock(cpu);
-            break;
+            case OP_CPU_KS_MUTEX_CREATE:
+                //manejar_mutex_create(cpu);
+                break;
 
-        case OP_CPU_KS_MUTEX_UNLOCK:
-            //manejar_mutex_unlock(cpu);
-            break;
+            case OP_CPU_KS_MUTEX_LOCK:
+                //manejar_mutex_lock(cpu);
+                break;
 
-        case OP_CPU_KS_QUANTUM:
-            //manejar_quantum_completo(cpu);
-            break;
+            case OP_CPU_KS_MUTEX_UNLOCK:
+                //manejar_mutex_unlock(cpu);
+                break;
 
-        default:
-            log_error(logger, "Opcode no reconocido desde CPU: %d", cod_op);
-            break;
-    }
+            default:
+                log_error(logger, "Opcode no reconocido desde CPU: %d", cod_op);
+                break;
+        }
     }
 
     close(socket_cpu);
