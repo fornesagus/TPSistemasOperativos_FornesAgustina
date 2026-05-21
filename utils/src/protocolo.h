@@ -8,31 +8,56 @@
 #include "commons/collections/list.h"
 #include "commons/log.h"
 #include "commons/string.h"
-#include "conexion.h"
+#include <sys/socket.h>
 
-
-
+typedef struct
+{
+    int size;
+    void* stream;
+} t_buffer;
 
 typedef enum {
 
-    /*
-    OP_<ORIGEN><DESTINO><ACCIÓN>   
-    Se diferencian operaciones y respuestas mediante sufijos estándar:
+/*   
+    1. Convención de nombres:
 
-    _RESP → respuesta
-    _ACK → confirmación
-    _DONE → operación finalizada
-    _FAIL → error
+        - KM → Kernel Memory
+        - KS → Kernel Scheduler
+        - SW → Swap
+        - MS → Memory Stick
+        - CPU → CPU
+        - IO → IO
 
+    2. Convencion de formato de opcodes:
 
-    KM → Kernel Memory
-    KS → Kernel Scheduler
-    SW → Swap
-    MS → Memory Stick
-    CPU → CPU
-    IO → IO 
-    */
+        - OP_<ORIGEN><DESTINO><ACCIÓN> // paquete=[dato1,dato2,...]
 
+    3. Sufijos: 
+
+        - _RESP → respuesta al pedido del usuario.
+        - _ACK → confirma recepcion.
+        - _DONE → confirma operación finalizada.
+        - _FAIL → la operacion fallo.
+*/ 
+
+    // KM <-> CPU
+    // Pedido de instrucciones
+    OP_CPU_KM_INSTR_REQUEST, // paquete = [PID,PC]
+    OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
+
+    OP_CPU_KM_SET_CONTEXTO,
+    OP_KM_CPU_SET_CONTEXTO_DONE,
+
+    // Para ver ESpacio libre
+    OP_CPU_KM_GET_FREE,
+    OP_KM_CPU_FREE_RESP,
+
+    //solicitud de contexto
+    OP_CPU_KM_CONTEXT_REQUEST,
+    OP_KM_CPU_CONTEXT_REQUEST_RESP,
+
+    //envio de contexto actualizado
+    OP_CPU_KM_CONTEXT_UPDATE, //paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
 
 
     // CPU <-> Memory Stick
@@ -40,37 +65,57 @@ typedef enum {
     OP_MS_CPU_READ_RESP,
     OP_CPU_MS_WRITE,
     OP_MS_CPU_WRITE_RESP,
-    
-    
-    // CPU <-> Kernel Scheduler
+
+
+    // KS <-> CPU
+    OP_KS_CPU_EXECUTE_PROCESS, // paquete = [pid]
+    OP_KS_CPU_INTERRUPT, // paquete = [pid]
+
     OP_KS_CPU_DISPATCH,
-    OP_KS_CPU_INTERRUPT_CLOCK,  
+    OP_KS_CPU_INTERRUPT_CLOCK,
 
     OP_CPU_KS_EXIT,
-    OP_CPU_KS_SLEEP,           
-    OP_CPU_KS_STDIN,           
+    OP_CPU_KS_SLEEP,
+    OP_CPU_KS_STDIN,
     OP_CPU_KS_STDOUT,
     OP_CPU_KS_IO,
     OP_CPU_KS_PAGE_FAULT,
-    OP_CPU_KS_INIT_PROC,       
-    OP_CPU_KS_MUTEX_CREATE,    
-    OP_CPU_KS_MUTEX_LOCK,      
-    OP_CPU_KS_MUTEX_UNLOCK,    
-    OP_CPU_KS_QUANTUM,    // CPU devuelve proceso por interrupción de quantum
+    OP_CPU_KS_INIT_PROC,
+    OP_CPU_KS_MUTEX_CREATE,
+    OP_CPU_KS_MUTEX_LOCK,
+    OP_CPU_KS_MUTEX_UNLOCK,
+    OP_CPU_KS_QUANTUM, // CPU devuelve proceso por interrupción de quantum
 
-    // CPU <-> kernel Memory
+
+    // KS <-> KM
+
+    // Lectura
+    OP_KS_KM_READ,
+    OP_KM_KS_READ_RESP,
+
+    // Escritura
+    OP_KS_KM_WRITE,
+    OP_KM_KS_WRITE_DONE,
 
     //
+    OP_KS_KM_NEW_PROCESS, // paquete = [pid, size_proceso]
+    OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
 
-    // Kernel Scheduler <-> Kernel Memory
+    // Agregados desde tu rama
     OP_KS_KM_ALLOC,
     OP_KM_KS_ALLOC_RESP,
     OP_KS_KM_FREE,
-    OP_KM_KS_FREE_RESP,  
+    OP_KM_KS_FREE_RESP,
     OP_KS_KM_CREATE_PROCESS,
     OP_KM_KS_CREATE_PROCESS_ACK,
-    
-    
+
+
+    //KS <-> SWAP
+    OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]
+
+    // de MS a KM
+    OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
+
     // IO <-> Kernel Scheduler
     OP_KS_IO_STDIN,
     OP_KS_IO_STDIN_RESP,
@@ -79,32 +124,23 @@ typedef enum {
     OP_KS_IO_SLEEP,
     OP_KS_IO_SLEEP_DONE,
 
-    // Swap <-> Kernel Memory
-    OP_KM_SW_LECTURA_BLOQUE,
-    OP_SW_KM_ESCRITURA_BLOQUE_ACK,
-    OP_SW_KM_LECTURA_BLOQUE_RESP,
-    OP_KM_SW_ESCRITURA_BLOQUE,
+    // SWAP <-> KM
+    OP_SW_KM_SWAP_INIT, // paquete = [size_total_swap, size_block_swap]
+    OP_KM_SW_LECTURA_BLOQUE, // paquete = [nro_bloque]
+    OP_SW_KM_LECTURA_BLOQUE_RESP, // paquete = [datos_bloque]
+    OP_KM_SW_ESCRITURA_BLOQUE, // paquete = [nro_bloque, datos_bloque]
+    OP_SW_KM_ESCRITURA_BLOQUE_ACK, // paquete = [nro_bloque]
 
-    
-    //Memory stick <-> Kernel Memory
-  
-
+    // Para manejar desconecion 
+    OP_MS_DISCONNECT
 
 } op_code;
-
-typedef struct
-{
-    int size;
-    void* stream;
-} t_buffer;
-
 
 typedef struct
 {
     op_code codigo_operacion;
     t_buffer* buffer;
 } t_paquete;
-
 
 // ---------- funciones básicas ----------
 
@@ -121,7 +157,6 @@ t_buffer* crear_buffer();
 t_paquete* crear_paquete(op_code cod_op, t_buffer* buffer);
 
 // Agrega un valor al paquete.
-
 void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
 
 // Recibe un buffer completo desde el socket.
