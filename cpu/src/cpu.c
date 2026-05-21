@@ -6,7 +6,7 @@ typedef enum {
 t_config* config;
 t_log* logger;
 
-t_exec_context* g_contexto_ejecucion;// Contexto de ejecución global para el proceso actual.
+t_exec_context* g_contexto_ejecucion = malloc(sizeof(t_exec_context));// Contexto de ejecución global para el proceso actual.
 uint32_t g_pid_actual; 
 t_instruccion* g_instruccion_actual;
 int g_interrupcion_flag;
@@ -87,7 +87,7 @@ void* conexion_kernel_memory (void* args) {
                 g_instruccion_actual->nombre=(char*)list_get(valores_paquete,0);
 
 
-                g_instruccion_actual->tokens = separarEnTokens(g_instruccion_actual);
+                g_instruccion_actual->tokens = separarEnTokens(g_instruccion_actual->nombre);
                 list_destroy(valores_paquete);
                 decode();
                 execute();
@@ -251,8 +251,8 @@ void decode () {
         log_error(logger, "Decode error: instruccion actual no inicializada");
         return -1;
     }
-
-    int codigo_instruccion = instruccion_a_codigo(g_instruccion_actual); // AQUI SE HACE EL PRIMER STRTOK, LAS SIGUIENTES TOCARAN LOS PARAMETROS
+    char* instruccionSTR = list_get(g_instruccion_actual->tokens,0);
+    int codigo_instruccion = instruccion_a_codigo(instruccionSTR); 
                                                                          // SET -> *AX* *6*
     g_instruccion_actual->opcode = codigo_instruccion;
     g_instruccion_actual->funcion = NULL;
@@ -337,72 +337,62 @@ void check_interrupt() {
 
 }
 
-int instruccion_a_codigo(t_instruccion* instruccion) {
-    if (instruccion == NULL || instruccion->nombre == NULL) {
-        return -1;
-    }
-
-    char* instruccion_texto = strdup(instruccion->nombre);
-    if (instruccion_texto == NULL) {
-        return -1;
-    }
-
-    char* token = strtok(instruccion_texto, " \t\r\n");
-    if (token == NULL) {
-        free(instruccion_texto);
-        return -1;
-    }
-
+int instruccion_a_codigoc(char* instruccion) {
+    
     // La primera palabra es el opcode, el resto se parsea en decode o execute.
     int resultado = -1;
-    if (strcmp(token, "NOOP") == 0) {
+    if (strcmp(instruccion, "NOOP") == 0) {
         resultado = INSTRUCCION_NOOP;
-    } else if (strcmp(token, "SET") == 0) {
+    } else if (strcmp(instruccion, "SET") == 0) {
         resultado = INSTRUCCION_SET;
-    } else if (strcmp(token, "MOV_IN") == 0) {
+    } else if (strcmp(instruccion, "MOV_IN") == 0) {
         resultado = INSTRUCCION_MOV_IN;
-    } else if (strcmp(token, "MOV_OUT") == 0) {
+    } else if (strcmp(instruccion, "MOV_OUT") == 0) {
         resultado = INSTRUCCION_MOV_OUT;
-    } else if (strcmp(token, "SUM") == 0) {
+    } else if (strcmp(instruccion, "SUM") == 0) {
         resultado = INSTRUCCION_SUM;
-    } else if (strcmp(token, "SUB") == 0) {
+    } else if (strcmp(instruccion, "SUB") == 0) {
         resultado = INSTRUCCION_SUB;
-    } else if (strcmp(token, "JNZ") == 0) {
+    } else if (strcmp(instruccion, "JNZ") == 0) {
         resultado = INSTRUCCION_JNZ;
-    } else if (strcmp(token, "COPY_MEM") == 0) {
+    } else if (strcmp(instruccion, "COPY_MEM") == 0) {
         resultado = INSTRUCCION_COPY_MEM;
-    } else if (strcmp(token, "MUTEX_CREATE") == 0) {
+    } else if (strcmp(instruccion, "MUTEX_CREATE") == 0) {
         resultado = INSTRUCCION_MUTEX_CREATE;
-    } else if (strcmp(token, "MUTEX_LOCK") == 0) {
+    } else if (strcmp(instruccion, "MUTEX_LOCK") == 0) {
         resultado = INSTRUCCION_MUTEX_LOCK;
-    } else if (strcmp(token, "MUTEX_UNLOCK") == 0) {
+    } else if (strcmp(instruccion, "MUTEX_UNLOCK") == 0) {
         resultado = INSTRUCCION_MUTEX_UNLOCK;
-    } else if (strcmp(token, "MEM_ALLOC") == 0) {
+    } else if (strcmp(instruccion, "MEM_ALLOC") == 0) {
         resultado = INSTRUCCION_MEM_ALLOC;
-    } else if (strcmp(token, "MEM_FREE") == 0) {
+    } else if (strcmp(instruccion, "MEM_FREE") == 0) {
         resultado = INSTRUCCION_MEM_FREE;
-    } else if (strcmp(token, "SLEEP") == 0) {
+    } else if (strcmp(instruccion, "SLEEP") == 0) {
         resultado = INSTRUCCION_SLEEP;
-    } else if (strcmp(token, "STDOUT") == 0) {
+    } else if (strcmp(instruccion, "STDOUT") == 0) {
         resultado = INSTRUCCION_STDOUT;
-    } else if (strcmp(token, "STDIN") == 0) {
+    } else if (strcmp(instruccion, "STDIN") == 0) {
         resultado = INSTRUCCION_STDIN;
-    } else if (strcmp(token, "INIT_PROC") == 0) {
+    } else if (strcmp(instruccion, "INIT_PROC") == 0) {
         resultado = INSTRUCCION_INIT_PROC;
-    } else if (strcmp(token, "EXIT") == 0) {
+    } else if (strcmp(instruccion, "EXIT") == 0) {
         resultado = INSTRUCCION_EXIT;
     }
     free(instruccion_texto);
     return resultado;
 }
 
+//==========================================================
+//===============FUNCIONES DE EJECUCION===========================
+//==========================================================
 void fn_instruccion_noop(t_instruccion* instruccion) {
     // No hace nada
 }
 
 void fn_instruccion_set(t_instruccion* instruccion) {
     // Implementación de la instrucción SET
-    instruccion->operandos[0].str = strtok(NULL, " ");
+    //CONEXTO DE EJECUCION TIENE TODOS LOS REGISTROS
+    
 }
 
 t_list* separarEnTokens (char* palabra){
@@ -412,5 +402,50 @@ t_list* separarEnTokens (char* palabra){
     while(sentinela != NULL){
         list_add(lista, sentinela);
         sentinela = strtok(NULL, " ");
+    }
+}
+
+uint8_t* registro_16bits_involucrado(char*registro){
+    uint8_t* registroApuntado;
+    if(strcmp(palabra, "AX")==0){
+        registroApuntado = &(g_contexto_ejecucion->AX);
+        return registroApuntado;
+    }
+    else if(strcmp(palabra, "BX")==0){
+        registroApuntado = &(g_contexto_ejecucion->BX);
+        return registroApuntado;
+    }
+    else if(strcmp(palabra, "CX")==0){
+        registroApuntado = &(g_contexto_ejecucion->CX);
+        return registroApuntado;
+    }
+    else if(strcmp(palabra, "DX")==0){
+        registroApuntado = &(g_contexto_ejecucion->DX);
+        return registroApuntado;
+    }
+    else {
+        log_error(logger,"No se reconocio el registro de 16bits");
+    }
+}
+uint32_t* registro_32bits_involucrado(char*registro){
+    uint32_t* registroApuntado;
+    if(strcmp(palabra, "EAX")==0){
+        registroApuntado = &(g_contexto_ejecucion->EAX);
+        return registroApuntado;
+    }
+    else if(strcmp(palabra, "EBX")==0){
+        registroApuntado = &(g_contexto_ejecucion->EBX);
+        return registroApuntado;
+    }
+    else if(strcmp(palabra, "ECX")==0){
+        registroApuntado = &(g_contexto_ejecucion->ECX);
+        return registroApuntado;
+    }
+    else if(strcmp(palabra, "EDX")==0){
+        registroApuntado = &(g_contexto_ejecucion->EDX);
+        return registroApuntado;
+    }
+    else {
+        log_error(logger,"no se reconocio el registro de 32bits");
     }
 }
