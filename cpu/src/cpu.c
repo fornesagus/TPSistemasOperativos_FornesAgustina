@@ -390,8 +390,12 @@ void fn_instruccion_noop(t_instruccion* instruccion) {
 }
 
 void fn_instruccion_set(t_instruccion* instruccion) {
-    // Implementación de la instrucción SET
-    //CONEXTO DE EJECUCION TIENE TODOS LOS REGISTROS
+
+    char* registroInvolucrado = list_get(instruccion->tokens,1);
+    uint8_t* registro = registro_16bits_involucrado(registroInvolucrado); //RETORNA UN PUNTERO PARA MODIFICAR EL VALOR DEL MISMO YA SEA AX,BX... etc
+
+    *registro = atoi(list_get(instruccion->tokens, 2)); //ACTUALIZAMOS EL VALOR DEL REGISTRO EN CUESTION
+    registro = NULL;
     
 }
 
