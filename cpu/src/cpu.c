@@ -398,6 +398,36 @@ void fn_instruccion_set(t_instruccion* instruccion) {
     registro = NULL;
     
 }
+void fn_instruccion_sum(t_instruccion* instruccion){
+    char* registroInvolucradoA = list_get(instruccion->tokens,1);
+    char* registroInvolucradoB = list_get(instruccion->tokens,2);
+    uint8_t* registroA = registro_16bits_involucrado(registroInvolucradoA);
+    uint8_t* registroB = registro_16bits_involucrado(registroInvolucradoB);
+
+    *registroB = *registroB + *registroA;
+    registroA = NULL;
+    registroB = NULL;
+}
+
+void fn_instruccion_sum(t_instruccion* instruccion){
+    char* registroInvolucrado = list_get(instruccion->tokens,1);
+    uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+}
+
+void fn_instruccion_sum(t_instruccion* instruccion){
+    char* registroInvolucrado = list_get(instruccion->tokens,1);
+    uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+}
+
+void fn_instruccion_sum(t_instruccion* instruccion){
+    char* registroInvolucrado = list_get(instruccion->tokens,1);
+    uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+}
+
+void fn_instruccion_sum(t_instruccion* instruccion){
+    char* registroInvolucrado = list_get(instruccion->tokens,1);
+    uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+}
 
 t_list* separarEnTokens (char* palabra){
     t_list* lista = list_create();
