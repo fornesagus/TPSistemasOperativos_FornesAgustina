@@ -385,20 +385,20 @@ int instruccion_a_codigoc(char* instruccion) {
 //==========================================================
 //===============FUNCIONES DE EJECUCION===========================
 //==========================================================
-void fn_instruccion_noop(t_instruccion* instruccion) {
+void fn_instruccion_NOOP(t_instruccion* instruccion) {
     // No hace nada
 }
 
-void fn_instruccion_set(t_instruccion* instruccion) {
+void fn_instruccion_SET(t_instruccion* instruccion) {
 
     char* registroInvolucrado = list_get(instruccion->tokens,1);
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado); //RETORNA UN PUNTERO PARA MODIFICAR EL VALOR DEL MISMO YA SEA AX,BX... etc
-
-    *registro = atoi(list_get(instruccion->tokens, 2)); //ACTUALIZAMOS EL VALOR DEL REGISTRO EN CUESTION
+    int valor = atoi(list_get(instruccion->tokens, 2));
+    *registro = valor; //ACTUALIZAMOS EL VALOR DEL REGISTRO EN CUESTION
     registro = NULL;
     
 }
-void fn_instruccion_sum(t_instruccion* instruccion){
+void fn_instruccion_SUM(t_instruccion* instruccion){
     char* registroInvolucradoA = list_get(instruccion->tokens,1);
     char* registroInvolucradoB = list_get(instruccion->tokens,2);
     uint8_t* registroA = registro_16bits_involucrado(registroInvolucradoA);
@@ -409,14 +409,30 @@ void fn_instruccion_sum(t_instruccion* instruccion){
     registroB = NULL;
 }
 
-void fn_instruccion_sum(t_instruccion* instruccion){
-    char* registroInvolucrado = list_get(instruccion->tokens,1);
-    uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+void fn_instruccion_SUB(t_instruccion* instruccion){
+    char* registroInvolucradoA = list_get(instruccion->tokens,1);
+    char* registroInvolucradoB = list_get(instruccion->tokens,2);
+    uint8_t* registroA = registro_16bits_involucrado(registroInvolucradoA);
+    uint8_t* registroB = registro_16bits_involucrado(registroInvolucradoB);
+
+    *registroB = *registroA - *registroB;
+    registroA = NULL;
+    registroB = NULL;
 }
 
-void fn_instruccion_sum(t_instruccion* instruccion){
+
+
+void fn_instruccion_JZN(t_instruccion* instruccion){
     char* registroInvolucrado = list_get(instruccion->tokens,1);
+    int valor = atoi(list_get(instruccion->tokens,2));
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+    uint32_t* programCounter = registro_32bits_involucrado("PC");
+
+    if(*registro != 0){
+        *programCounter = valor;
+    }
+    registro = NULL;
+    programCounter = NULL;
 }
 
 void fn_instruccion_sum(t_instruccion* instruccion){
