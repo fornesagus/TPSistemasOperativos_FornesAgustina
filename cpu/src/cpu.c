@@ -13,6 +13,8 @@ int g_interrupcion_flag;
 int socket_conexion_kernel_memory;
 
 
+uint8_t memeoriaCheckpoint2[1024];
+
 int main(int argc, char* argv[]) {
 
     if(argc < 2){
@@ -435,14 +437,35 @@ void fn_instruccion_JZN(t_instruccion* instruccion){
     programCounter = NULL;
 }
 
-void fn_instruccion_sum(t_instruccion* instruccion){
+void fn_instruccion_COPY_MEM(t_instruccion* instruccion){
     char* registroInvolucrado = list_get(instruccion->tokens,1);
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+    uint32_t* registroSI = registro_32bits_involucrado("SI");
+    uint32_t* registroDI = registro_32bits_involucrado("DI");
+
+    //NO HAY TRADUCCION DE DIRECCION LOGICA
+    //=======STEPS==============
+    //1) SI -> traducir direccion a dir,fisica
+    //2) pararnos ahi y copiar n bytes que numericamente se encuentra en registroInvolucrado
+    //3) una vez copiado en una variable auxiliar
+    //4) DI -> traducir direccion a dir.fisica
+    //5) nos paramos en esa direccion y pegamos lo que hayamos copiado en "auxiliar"
+    void* aux;
+    memcpy(aux,memeoriaCheckpoint2 + (*registroSI),(*registro);
+    memcpy(memeoriaCheckpoint2 + *registroDI,aux,sizeof(aux));
+
 }
 
-void fn_instruccion_sum(t_instruccion* instruccion){
+void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     char* registroInvolucrado = list_get(instruccion->tokens,1);
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+    uint32_t* registroSI = registro_32bits_involucrado("SI");
+
+    memccpy(registro, memeoriaCheckpoint2 + (*registroSI), sizeof(uint8_t));
+
+    registro = NULL;
+    registroSI = NULL;
+
 }
 
 t_list* separarEnTokens (char* palabra){
