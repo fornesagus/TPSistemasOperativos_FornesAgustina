@@ -129,9 +129,32 @@ void* atender_kernel_scheduler(void* args) {
                 list_destroy_and_destroy_elements(valores_paquete, free);
                 break;
             }
-            default:
+            // Lectura (MOCK → solo OK)
+            case OP_KS_KM_READ: {
+                t_list* valores = recibir_paquete(socket_cliente);
+                list_destroy_and_destroy_elements(valores, free);
+
+                t_paquete* resp = crear_paquete(OP_KM_KS_READ_RESP, crear_buffer());
+                enviar_paquete(resp, socket_cliente);
+                destruir_paquete(resp);
+
                 break;
-        }
+            }
+
+              // Escritura (MOCK → solo OK)
+            case OP_KS_KM_WRITE: {
+                t_list* valores = recibir_paquete(socket_cliente);
+                list_destroy_and_destroy_elements(valores, free);
+
+                t_paquete* resp = crear_paquete(OP_KM_KS_WRITE_DONE, crear_buffer());
+                enviar_paquete(resp, socket_cliente);
+                destruir_paquete(resp);
+
+                break;
+            }
+            default:{
+                break;
+            }
 
     }
 
@@ -315,28 +338,7 @@ void* atender_cpu(void* args) {
                 break;
                 }
 
-            // Lectura (MOCK → solo OK)
-            case OP_KS_KM_READ: {
-                t_list* valores = recibir_paquete(socket_cliente);
-                list_destroy_and_destroy_elements(valores, free);
-
-                t_paquete* resp = crear_paquete(OP_KM_KS_READ_RESP, crear_buffer());
-                enviar_paquete(resp, socket_cliente);
-                destruir_paquete(resp);
-
-                break;
-    }
-
-              // Escritura (MOCK → solo OK)
-            case OP_KS_KM_WRITE: {
-                t_list* valores = recibir_paquete(socket_cliente);
-                list_destroy_and_destroy_elements(valores, free);
-
-                t_paquete* resp = crear_paquete(OP_KM_KS_WRITE_DONE, crear_buffer());
-                enviar_paquete(resp, socket_cliente);
-                destruir_paquete(resp);
-
-             break;
+            
     }
             default:
                 log_warning(logger, "Opcode desconocido: %d", cod_op);
