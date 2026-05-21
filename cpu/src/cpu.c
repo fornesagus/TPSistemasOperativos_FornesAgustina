@@ -468,6 +468,19 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
 
 }
 
+void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
+    char* registroInvolucrado = list_get(instruccion->tokens,1);
+    uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+    uint32_t* registroDI = registro_32bits_involucrado("DI");
+
+    memccpy(memeoriaCheckpoint2 + (*registroDI), registro , sizeof(uint8_t));
+
+    registro = NULL;
+    registroDI = NULL;
+
+}
+
+
 t_list* separarEnTokens (char* palabra){
     t_list* lista = list_create();
     char* sentinela = strtok(palabra, " ");
