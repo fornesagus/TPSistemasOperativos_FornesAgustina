@@ -5,7 +5,6 @@
 t_list* lista_memorias; // Lista para almacenar las memorias conectadas
 t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
 t_dictionary* diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
-t_dictionary* diccionario_instrucciones;
 
 //variables globales 
 char* PATH_BASE;
@@ -43,7 +42,6 @@ int main(int argc, char* argv[]) {
 
     diccionario_procesos = dictionary_create();
     diccionario_programas = dictionary_create();
-    diccionario_instrucciones = dictionary_create();
 
     while(1){
 
@@ -130,7 +128,7 @@ void agregar_instrucciones_a_diccionario(int pid, char* path_instrucciones, t_lo
         if (instruccion == NULL) {
             log_error(logger, "No se pudo asignar memoria para una instrucción del proceso %d", pid);
             fclose(archivo);
-            dictionary_put(diccionario_instrucciones, string_itoa(pid), programa);
+            dictionary_put(diccionario_programas, string_itoa(pid), programa);
             return;
         }
         list_add(programa->instrucciones, instruccion);
