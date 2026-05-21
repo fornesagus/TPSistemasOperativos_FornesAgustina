@@ -3,38 +3,6 @@ typedef enum {
     RECIBIR_PID
 } module_process;
 
-/* typedef struct 
-{
-    int instruccion;
-    int var1;
-    int var2;
-}instruction; */
-
-/* typedef enum
-{
-    INSTRUCCION_NOOP,
-    INSTRUCCION_SET,
-    INSTRUCCION_MOV_IN,
-    INSTRUCCION_MOV_OUT,
-    INSTRUCCION_SUM,
-    INSTRUCCION_SUB,
-    INSTRUCCION_JNZ,
-    INSTRUCCION_COPY_MEM
-} instruccionCPU_code;
-typedef enum
-{
-    INSTRUCCION_MUTEX_CREATE,
-    INSTRUCCION_MUTEX_LOCK,
-    INSTRUCCION_MUTEX_UNLOCK,
-    INSTRUCCION_MEM_ALLOC,
-    INSTRUCCION_MEM_FREE,
-    INSTRUCCION_SLEEP,
-    INSTRUCCION_STDOUT,
-    INSTRUCCION_STDIN,
-    INSTRUCCION_INIT_PROC,
-    INSTRUCCION_EXIT
-} instruccionSycall_code; */
-
 t_config* config;
 t_log* logger;
 
@@ -97,6 +65,7 @@ void* conexion_kernel_memory (void* args) {
         switch (cod_op) {
             
             case OP_KM_CPU_CONTEXT_REQUEST_RESP: {
+                //ME LLEGA EL CONTEXTO DE PROCESO (TODOS LOS REGISTROS) 
                 t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
                 int pid = *(int*)list_get(valores, 0);
                 if (pid != g_pid_actual) {
@@ -108,13 +77,25 @@ void* conexion_kernel_memory (void* args) {
                 list_remove_and_destroy_element(valores,0,free); //para quitar el pid de la lista de valores y quedarnos solo con los registros.
                 actualizar_contexto_ejecucion(valores); //actualiza el contexto de ejecución global con los registros recibidos de kernel memory.
                 list_destroy_and_destroy_elements(valores, free);
+                fetch();
                 //damos paso a ejecutar ciclo de instruccion.// con un semaforo.
-                //
+                
             }
             case OP_CPU_KM_INSTR_REQUEST_RESP :{
+                //ACA ME LLEGA EL STRING DE LA INSTRUCCION EJ; "SET AX 6"
                 t_list* valores_paquete= recibir_paquete(socket_conexion_kernel_memory);
-                g_instruccion_actual->nombre=(t_instruccion*)list_get(valores_paquete,0);
+                g_instruccion_actual->nombre=(char*)list_get(valores_paquete,0);
+
+
+                g_instruccion_actual->tokens = separarEnTokens(g_instruccion_actual);
                 list_destroy(valores_paquete);
+                decode();
+                execute();
+                //“## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”
+                log_info(logger, "## PID: <%d> - Ejecutando: <%s> - <>", g_pid_actual, g_instruccion_actual->nombre);
+                execute();
+
+                check_interrupt();
                 //signal(sem2)
                
             }    
@@ -143,6 +124,7 @@ void* conexion_memory_stick (void* args) {
         log_error(logger, "No se pudo realizar el handshake con Memory Stick");
         return NULL;
     }
+    
 
     return NULL;
 }
@@ -270,7 +252,8 @@ void decode () {
         return -1;
     }
 
-    int codigo_instruccion = instruccion_a_codigo(g_instruccion_actual);
+    int codigo_instruccion = instruccion_a_codigo(g_instruccion_actual); // AQUI SE HACE EL PRIMER STRTOK, LAS SIGUIENTES TOCARAN LOS PARAMETROS
+                                                                         // SET -> *AX* *6*
     g_instruccion_actual->opcode = codigo_instruccion;
     g_instruccion_actual->funcion = NULL;
 
@@ -279,6 +262,7 @@ void decode () {
             g_instruccion_actual->funcion = fn_instruccion_noop;
             break;
         case INSTRUCCION_SET:
+            
             g_instruccion_actual->funcion = fn_instruccion_set;
             
             log_info(logger, "Decode: SET");
@@ -340,7 +324,7 @@ void decode () {
 }
 
 void execute() {
-
+    g_instruccion_actual->funcion(g_instruccion_actual);
 }
 
 void check_interrupt() {
@@ -418,4 +402,15 @@ void fn_instruccion_noop(t_instruccion* instruccion) {
 
 void fn_instruccion_set(t_instruccion* instruccion) {
     // Implementación de la instrucción SET
+    instruccion->operandos[0].str = strtok(NULL, " ");
+}
+
+t_list* separarEnTokens (char* palabra){
+    t_list* lista = list_create();
+    char* sentinela = strtok(palabra, " ");
+
+    while(sentinela != NULL){
+        list_add(lista, sentinela);
+        sentinela = strtok(NULL, " ");
+    }
 }

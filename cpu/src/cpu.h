@@ -47,6 +47,7 @@ typedef union {
 
 typedef struct {
     char* nombre;
+    t_list* tokens;
     instruccionCPU_code opcode;
     t_operando operandos[2];
     t_exec_fn funcion;
