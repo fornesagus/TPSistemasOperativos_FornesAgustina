@@ -78,7 +78,7 @@ typedef enum {
 
     // KS <-> CPU
     OP_KS_CPU_EXECUTE_PROCESS, // paquete = [pid]
-    OP_KS_CPU_INTERRUPT, // paquete = [pid]
+    OP_KS_CPU_INTERRUPT, // paquete = [pid][motivo de interrpcion]
 
     // KS <-> KM
 

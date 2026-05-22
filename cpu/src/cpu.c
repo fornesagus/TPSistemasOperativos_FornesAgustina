@@ -103,7 +103,8 @@ void* conexion_kernel_memory (void* args) {
                 execute();
                 actualizarPC();//PC+1; ACTUALIZAR PC
                 check_interrupt(); //SI NO HAY INTERRUPCION SE EJECUTA FETCH NUEVAMENTE CON EL PC NUEVO
-                
+                //SI HAY INTERRUPCION NO SE REALIZA FETCH
+                //VIENE OTRO PROCESO              
                
             }    
             default:
@@ -209,6 +210,7 @@ int enviar_contexto_a_kernel_memory() {
     destruir_paquete(paquete);
     return 1;
 }
+
 
 void actualizar_contexto_ejecucion(t_list* valores) {
     // Aquí iría la lógica para actualizar el contexto de ejecución global del CPU con los registros recibidos en la lista de valores.
@@ -354,11 +356,12 @@ void check_interrupt() {
     if(motivo_de_interrupcion >= 0) { //HAY INTERRUPCION
         logger_log(logger, LOG_LEVEL_INFO, "## Interrupción recibida");
         // COPIAR Y ENVIAR TODOS LOS REGISTROS ACTUALIZADOS --> KERNEL MEMORY
-
-
+        enviar_contexto_a_kernel_memory();
         // ENVIAR PID & MOTIVO DE LA INTERRUPCION --> KERNEL SHCEDULER
+        devolver_motivo_interrupcion_a_ks();
+        //CORTAR FLUJO
 
-        
+
     }
     else{ //NO HAY INTERRUPCIONES 
         //PROCEDEMOS A HACER FETCH
@@ -747,4 +750,12 @@ void* recibir_interrupcion(void* args){
         }
 
     }
+}
+
+void devolver_motivo_interrupcion_a_ks(){
+    t_paquete paquete = crear_paquete(OP_KS_CPU_INTERRUPT, crear_buffer());
+    agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
+    agregar_a_paquete(paquete, &motivo_de_interrupcion,sizeof(t_motivo_interrupcion));
+    enviar_paquete(paquete, socket_conexion_kernel_scheduler);
+    destruir_paquete(paquete);
 }
