@@ -17,6 +17,12 @@
 #include "protocolo.h"
 
 typedef void (*t_exec_fn)(t_instruccion*);
+
+typedef enum{
+    FIN_QUANTUM,
+    DESALOJO_PRIORIDAD,
+    COMPACTACION
+} t_motivo_interrupcion;
 typedef enum
 {
     INSTRUCCION_NOOP,
@@ -71,17 +77,6 @@ typedef struct
 } t_exec_context;
 
 
-//=====registros a pasar en sycall STDIN y STDOUT
-typedef enum{
-    AX,
-    BX,
-    CX,
-    DX,
-    EAX,
-    EBX,
-    ECX,
-    EDX
-}registro
 
 void* conexion_kernel_memory(void* args);
 void* conexion_memory_stick(void* args);

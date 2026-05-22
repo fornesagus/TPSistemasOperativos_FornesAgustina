@@ -13,6 +13,7 @@ int g_interrupcion_flag;
 int socket_conexion_kernel_memory;
 int socket_conexion_kernel_scheduler;
 bool pc_se_a_modificado_por_instruccion_jnz = false;
+t_motivo_interrupcion motivo_de_interrupcion = -1;
 
 
 uint8_t memeoriaCheckpoint2[1024];
@@ -32,11 +33,13 @@ int main(int argc, char* argv[]) {
     config = config_create(argv[1]);
 
     pthread_t hilo_kernel_memory, hilo_memory_stick, hilo_kernel_scheduler;
+    pthread_t hilo_interrupcion;
 
     log_info(logger, "Iniciando CPU...");
     pthread_create(&hilo_kernel_memory, NULL, conexion_kernel_memory, NULL);
     pthread_create(&hilo_memory_stick, NULL, conexion_memory_stick, NULL);
     pthread_create(&hilo_kernel_scheduler, NULL, conexion_kernel_scheduler, NULL);
+    pthread_create(&hilo_interrupcion,NULL, recibir_interrupcion,NULL);
 
 }
 
@@ -98,14 +101,9 @@ void* conexion_kernel_memory (void* args) {
                 //“## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”
                 log_info(logger, "## PID: <%d> - Ejecutando: <%s> - <>", g_pid_actual, g_instruccion_actual->nombre);
                 execute();
-                actualizarPC();
-
-                check_interrupt();
-                //PC+1; ACTUALIZAR PC
-                fetch(); 
+                actualizarPC();//PC+1; ACTUALIZAR PC
+                check_interrupt(); //SI NO HAY INTERRUPCION SE EJECUTA FETCH NUEVAMENTE CON EL PC NUEVO
                 
-                
-                //signal(sem2)
                
             }    
             default:
@@ -353,11 +351,19 @@ void execute() {
 
 void check_interrupt() {
 
-    if(g_interrupcion_flag) {
-         logger_log(logger, LOG_LEVEL_INFO, "## Interrupción recibida");
-        //
+    if(motivo_de_interrupcion >= 0) { //HAY INTERRUPCION
+        logger_log(logger, LOG_LEVEL_INFO, "## Interrupción recibida");
+        // COPIAR Y ENVIAR TODOS LOS REGISTROS ACTUALIZADOS --> KERNEL MEMORY
+
+
+        // ENVIAR PID & MOTIVO DE LA INTERRUPCION --> KERNEL SHCEDULER
+
+        
     }
-    //signal (sem1)
+    else{ //NO HAY INTERRUPCIONES 
+        //PROCEDEMOS A HACER FETCH
+        fetch();
+    }
 
 }
 
@@ -715,4 +721,30 @@ void actualizarPC(){
         g_contexto_ejecucion->PC++;
     }
     else return NULL;
+}
+
+void* recibir_interrupcion(void* args){
+    while(1){
+        int cod_op = recibir_cod_op(socket_conexion_kernel_scheduler);
+        if (cod_op <= 0) { 
+            log_error(logger, "error al intentar recibir el motivo de la interrupcion de parte del kernel_scheduler");
+            close(socket_conexion);
+
+            return NULL;
+        }
+        switch (cod_op)
+        {
+        case INTERRUPCION:
+            t_list* lista = recibir_paquete(socket_conexion_kernel_scheduler);
+            motivo_de_interrupcion = atoi(list_get(lista,0));
+
+            break;
+        case -1:
+            log_error(logger,"error al recibir la interrupcion");
+            break;
+        default:
+            break;
+        }
+
+    }
 }

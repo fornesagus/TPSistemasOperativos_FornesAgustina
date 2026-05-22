@@ -16,7 +16,11 @@ typedef struct
     void* stream;
 } t_buffer;
 
-
+typedef enum{
+    FIN_QUANTUM,
+    DESALOJO_PRIORIDAD,
+    COMPACTACION
+} t_motivo_interrupcion;
 
 typedef enum {
 
