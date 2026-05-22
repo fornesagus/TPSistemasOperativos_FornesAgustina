@@ -70,6 +70,19 @@ typedef struct
     uint32_t DI;
 } t_exec_context;
 
+
+//=====registros a pasar en sycall STDIN y STDOUT
+typedef enum{
+    AX,
+    BX,
+    CX,
+    DX,
+    EAX,
+    EBX,
+    ECX,
+    EDX
+}registro
+
 void* conexion_kernel_memory(void* args);
 void* conexion_memory_stick(void* args);
 void* conexion_kernel_scheduler(void* args);

@@ -549,7 +549,18 @@ void fn_SYCALL(t_instruccion* instruccion){
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
         break;
-    case INSTRUCCION_MEM_ALLOC:
+    case INSTRUCCION_STDOUT:
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_STDOUT_REQUEST,crear_buffer());
+        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        char* regA = list_get(instruccion->tokens,1);
+        char* regB = list_get(instruccion->tokens,2);
+        sycall_registro registroA = convertir_registro_a_enum(regA);
+        sycall_registro registroB = convertir_registro_a_enum(regB);
+
+        agregar_a_paquete(paquete,&registroA,sizeof(sycall_registro));
+        agregar_a_paquete(paquete,&registroB,sizeof(sycall_registro));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
         break;
     case INSTRUCCION_MEM_ALLOC:
         break;
@@ -602,6 +613,7 @@ uint8_t* registro_16bits_involucrado(char*registro){
         log_error(logger,"No se reconocio el registro de 16bits");
     }
 }
+
 uint32_t* registro_32bits_involucrado(char*registro){
     uint32_t* registroApuntado;
     if(strcmp(palabra, "EAX")==0){
@@ -622,5 +634,35 @@ uint32_t* registro_32bits_involucrado(char*registro){
     }
     else {
         log_error(logger,"no se reconocio el registro de 32bits");
+    }
+}
+
+sycall_registro convertir_registro_a_enum(char* registro){
+    if(strcmp(registro,"AX")){
+        return reg_AX;
+    }
+    else if(strcmp(registro,"BX")){
+        return reg_BX;
+    }
+    else if(strcmp(registro,"CX")){
+        return reg_CX;
+    }
+    else if(strcmp(registro,"DX")){
+        return reg_DX;
+    }
+    else if(strcmp(registro,"EAX")){
+        return reg_EAX;
+    }
+    else if(strcmp(registro,"EBX")){
+        return reg_EBX;
+    }
+    else if(strcmp(registro,"ECX")){
+        return reg_ECX;
+    }
+    else if(strcmp(registro,"EDX")){
+        return reg_EDX;
+    }else {
+        log_error(logger,"NO SE RECONOCIO EL REGISTRO");
+        return NULL;
     }
 }

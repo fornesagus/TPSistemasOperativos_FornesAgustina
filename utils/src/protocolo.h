@@ -106,6 +106,18 @@ typedef enum {
 
 } op_code;
 
+//=====registros a pasar en sycall STDIN y STDOUT
+typedef enum{
+    reg_AX,
+    reg_BX,
+    reg_CX,
+    reg_DX,
+    reg_EAX,
+    reg_EBX,
+    reg_ECX,
+    reg_EDX
+}sycall_registro
+
 typedef struct
 {
     op_code codigo_operacion;
