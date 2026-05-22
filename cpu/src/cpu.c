@@ -48,6 +48,7 @@ void devolver_motivo_interrupcion_a_ks();
 
 int main(int argc, char* argv[]) {
     g_contexto_ejecucion = malloc(sizeof(t_exec_context));
+    g_instruccion_actual = malloc(sizeof(t_instruccion));
 
     if(argc < 2){
         printf("Uso: ./cpu [config] [id_proceso]\n");
@@ -70,6 +71,13 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_kernel_scheduler, NULL, conexion_kernel_scheduler, NULL);
     pthread_create(&hilo_interrupcion,NULL, recibir_interrupcion,NULL);
 
+    pthread_join(hilo_kernel_memory, NULL);
+    pthread_join(hilo_memory_stick, NULL);
+    pthread_join(hilo_kernel_scheduler, NULL);
+    pthread_join(hilo_interrupcion, NULL);
+
+    return 0;
+
 }
 
 void* conexion_kernel_memory (void* args) {
@@ -87,7 +95,7 @@ void* conexion_kernel_memory (void* args) {
     }
 
     socket_conexion_kernel_memory = socket_conexion;
-    return NULL;
+    
 
     while (1) {
         int cod_op = recibir_cod_op(socket_conexion);
@@ -115,6 +123,7 @@ void* conexion_kernel_memory (void* args) {
                 list_destroy_and_destroy_elements(valores, free);
                 fetch();
                 //damos paso a ejecutar ciclo de instruccion.// con un semaforo.
+                break;
                 
             }
             case OP_CPU_KM_INSTR_REQUEST_RESP :{
@@ -390,11 +399,13 @@ void check_interrupt() {
         // ENVIAR PID & MOTIVO DE LA INTERRUPCION --> KERNEL SHCEDULER
         devolver_motivo_interrupcion_a_ks();
         //CORTAR FLUJO
+        list_destroy(g_instruccion_actual->tokens);
 
 
     }
     else{ //NO HAY INTERRUPCIONES 
         //PROCEDEMOS A HACER FETCH
+        list_destroy(g_instruccion_actual->tokens);
         fetch();
     }
 
@@ -441,7 +452,7 @@ int instruccion_a_codigo(char* instruccion) {
     } else if (strcmp(instruccion, "EXIT") == 0) {
         resultado = INSTRUCCION_EXIT;
     }
-    return resultado;
+    return resultado -1;
     
 }
 //==========================================================
@@ -715,6 +726,10 @@ uint32_t* registro_32bits_involucrado(char*registro){
         registroApuntado = &(g_contexto_ejecucion->EDX);
         return registroApuntado;
     }
+    else if(strcmp(registro, "PC")==0){
+        registroApuntado = &(g_contexto_ejecucion->PC);
+        return registroApuntado;
+    }
     else {
         log_error(logger,"no se reconocio el registro de 32bits");
         return NULL;
@@ -725,25 +740,25 @@ sycall_registro convertir_registro_a_enum(char* registro){
     if(strcmp(registro,"AX")){
         return reg_AX;
     }
-    else if(strcmp(registro,"BX")){
+    else if(strcmp(registro,"BX")==0){
         return reg_BX;
     }
-    else if(strcmp(registro,"CX")){
+    else if(strcmp(registro,"CX")==0){
         return reg_CX;
     }
-    else if(strcmp(registro,"DX")){
+    else if(strcmp(registro,"DX")==0){
         return reg_DX;
     }
-    else if(strcmp(registro,"EAX")){
+    else if(strcmp(registro,"EAX")==0){
         return reg_EAX;
     }
-    else if(strcmp(registro,"EBX")){
+    else if(strcmp(registro,"EBX")==0){
         return reg_EBX;
     }
-    else if(strcmp(registro,"ECX")){
+    else if(strcmp(registro,"ECX")==0){
         return reg_ECX;
     }
-    else if(strcmp(registro,"EDX")){
+    else if(strcmp(registro,"EDX")==0){
         return reg_EDX;
     }else {
         log_error(logger,"NO SE RECONOCIO EL REGISTRO");
@@ -756,6 +771,8 @@ void actualizarPC(){
     if(pc_se_a_modificado_por_instruccion_jnz == false){
         g_contexto_ejecucion->PC++;
     }
+    //SI EJECUTO UNA INSTRUCCION JNZ RESETEAMOS EL FLAG NUEVAMENTE DE TRUE -> FALSE
+    else pc_se_a_modificado_por_instruccion_jnz = false;
     
 }
 
