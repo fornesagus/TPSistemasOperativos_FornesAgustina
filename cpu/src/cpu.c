@@ -267,60 +267,74 @@ void decode () {
 
     switch (codigo_instruccion) {
         case INSTRUCCION_NOOP:
-            g_instruccion_actual->funcion = fn_instruccion_noop;
+            g_instruccion_actual->funcion = fn_instruccion_NOOP;
             break;
         case INSTRUCCION_SET:
-            
-            g_instruccion_actual->funcion = fn_instruccion_set;
-            
+            g_instruccion_actual->funcion = fn_instruccion_SET;
             log_info(logger, "Decode: SET");
             break;
         case INSTRUCCION_MOV_IN:
+            g_instruccion_actual->funcion = fn_instruccion_MOVE_IN;
             log_info(logger, "Decode: MOV_IN");
             break;
         case INSTRUCCION_MOV_OUT:
+            g_instruccion_actual->funcion = fn_instruccion_MOVE_OUT;
             log_info(logger, "Decode: MOV_OUT");
             break;
         case INSTRUCCION_SUM:
+            g_instruccion_actual->funcion = fn_instruccion_SUM;
             log_info(logger, "Decode: SUM");
             break;
         case INSTRUCCION_SUB:
+            g_instruccion_actual->funcion = fn_instruccion_SUB;
             log_info(logger, "Decode: SUB");
             break;
         case INSTRUCCION_JNZ:
+            g_instruccion_actual->funcion = fn_instruccion_JNZ;
             log_info(logger, "Decode: JNZ");
             break;
         case INSTRUCCION_COPY_MEM:
+            g_instruccion_actual->funcion = fn_instruccion_COPY_MEM;
             log_info(logger, "Decode: COPY_MEM");
             break;
         case INSTRUCCION_MUTEX_CREATE:
+            g_instruccion_actual->funcion = fn_SYCALL;
             log_info(logger, "Decode: MUTEX_CREATE");
             break;
         case INSTRUCCION_MUTEX_LOCK:
+            g_instruccion_actual->funcion = fn_SYCALL;
             log_info(logger, "Decode: MUTEX_LOCK");
             break;
         case INSTRUCCION_MUTEX_UNLOCK:
+            g_instruccion_actual->funcion = fn_SYCALL;
             log_info(logger, "Decode: MUTEX_UNLOCK");
             break;
         case INSTRUCCION_MEM_ALLOC:
+            g_instruccion_actual->funcion = fn_SYCALL;
             log_info(logger, "Decode: MEM_ALLOC");
             break;
         case INSTRUCCION_MEM_FREE:
+            g_instruccion_actual->funcion = fn_SYCALL;
             log_info(logger, "Decode: MEM_FREE");
             break;
         case INSTRUCCION_SLEEP:
+            g_instruccion_actual->funcion = fn_SYCALL;
             log_info(logger, "Decode: SLEEP");
             break;
         case INSTRUCCION_STDOUT:
+            g_instruccion_actual->funcion = fn_SYCALL;
             log_info(logger, "Decode: STDOUT");
             break;
         case INSTRUCCION_STDIN:
+            g_instruccion_actual->funcion = fn_SYCALL;
             log_info(logger, "Decode: STDIN");
             break;
         case INSTRUCCION_INIT_PROC:
+            g_instruccion_actual->funcion = fn_SYCALL;
             log_info(logger, "Decode: INIT_PROC");
             break;
         case INSTRUCCION_EXIT:
+            g_instruccion_actual->funcion = fn_SYCALL;
             log_info(logger, "Decode: EXIT");
             break;
         default:
@@ -430,7 +444,7 @@ void fn_instruccion_SUB(t_instruccion* instruccion){
 
 
 
-void fn_instruccion_JZN(t_instruccion* instruccion){
+void fn_instruccion_JNZ(t_instruccion* instruccion){
     char* registroInvolucrado = list_get(instruccion->tokens,1);
     int valor = atoi(list_get(instruccion->tokens,2));
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
@@ -474,7 +488,7 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
 
 }
 
-void fn_instruccion_MOVE_ON(t_instruccion* instruccion){
+void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
     char* registroInvolucrado = list_get(instruccion->tokens,1);
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
     uint32_t* registroDI = registro_32bits_involucrado("DI");
@@ -562,16 +576,42 @@ void fn_SYCALL(t_instruccion* instruccion){
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
         break;
-    case INSTRUCCION_MEM_ALLOC:
+    case INSTRUCCION_STDIN:
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_STDIN_REQUEST,crear_buffer());
+        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        char* regA = list_get(instruccion->tokens,1);
+        char* regB = list_get(instruccion->tokens,2);
+        sycall_registro registroA = convertir_registro_a_enum(regA);
+        sycall_registro registroB = convertir_registro_a_enum(regB);
+
+        agregar_a_paquete(paquete,&registroA,sizeof(sycall_registro));
+        agregar_a_paquete(paquete,&registroB,sizeof(sycall_registro));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
         break;
-    case INSTRUCCION_MEM_ALLOC:
+    case INSTRUCCION_INIT_PROC:
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_INIT_PROC_REQUEST,crear_buffer());
+        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        char* nombre_del_archivo_de_instrucciones = list_get(instruccion->tokens,1);
+        int tam = strlen(nombre_del_archivo_de_instrucciones)+1;
+
+        int prioridad = atoi(list_get(instruccion->tokens,2));
+
+        agregar_a_paquete(paquete,nombre_del_archivo_de_instrucciones,tam);
+        agregar_a_paquete(paquete,&prioridad,sizeof(int));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
         break;
-    case INSTRUCCION_MEM_ALLOC:
+    case EXIT:
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_EXIT_REQUEST,crear_buffer());
+        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
         break;
 
     
     default:
-        log_error(logeer,"ERROR CON LA LLAMADA AL SYCALL");
+        log_error(logeer,"ERROR CON SYCALL");
         break;
     }
 }
