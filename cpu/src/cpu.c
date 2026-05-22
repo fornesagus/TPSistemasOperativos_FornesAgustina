@@ -12,6 +12,7 @@ t_instruccion* g_instruccion_actual;
 int g_interrupcion_flag;
 int socket_conexion_kernel_memory;
 int socket_conexion_kernel_scheduler;
+bool pc_se_a_modificado_por_instruccion_jnz = false;
 
 
 uint8_t memeoriaCheckpoint2[1024];
@@ -97,6 +98,7 @@ void* conexion_kernel_memory (void* args) {
                 //“## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”
                 log_info(logger, "## PID: <%d> - Ejecutando: <%s> - <>", g_pid_actual, g_instruccion_actual->nombre);
                 execute();
+                actualizarPC();
 
                 check_interrupt();
                 //PC+1; ACTUALIZAR PC
@@ -452,6 +454,7 @@ void fn_instruccion_JNZ(t_instruccion* instruccion){
 
     if(*registro != 0){
         *programCounter = valor;
+        pc_se_a_modificado_por_instruccion_jnz = true;
     }
     registro = NULL;
     programCounter = NULL;
@@ -616,7 +619,7 @@ void fn_SYCALL(t_instruccion* instruccion){
     }
 }
 
-
+//=======================================================
 
 
 
@@ -705,4 +708,11 @@ sycall_registro convertir_registro_a_enum(char* registro){
         log_error(logger,"NO SE RECONOCIO EL REGISTRO");
         return NULL;
     }
+}
+
+void actualizarPC(){
+    if(pc_se_a_modificado_por_instruccion_jnz == false){
+        g_contexto_ejecucion->PC++;
+    }
+    else return NULL;
 }
