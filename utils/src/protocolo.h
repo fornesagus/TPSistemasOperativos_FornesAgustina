@@ -120,7 +120,7 @@ typedef enum{
     reg_EBX,
     reg_ECX,
     reg_EDX
-}sycall_registro
+}sycall_registro;
 
 typedef struct
 {

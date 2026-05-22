@@ -6,7 +6,7 @@ typedef enum {
 t_config* config;
 t_log* logger;
 
-t_exec_context* g_contexto_ejecucion = malloc(sizeof(t_exec_context));// Contexto de ejecución global para el proceso actual.
+t_exec_context* g_contexto_ejecucion;// Contexto de ejecución global para el proceso actual.
 uint32_t g_pid_actual; 
 t_instruccion* g_instruccion_actual;
 int g_interrupcion_flag;
@@ -18,7 +18,36 @@ t_motivo_interrupcion motivo_de_interrupcion = -1;
 
 uint8_t memeoriaCheckpoint2[1024];
 
+void* conexion_kernel_memory (void* args);
+void* conexion_memory_stick (void* args);
+void* conexion_kernel_scheduler (void* args);
+int enviar_contexto_a_kernel_memory();
+void actualizar_contexto_ejecucion(t_list* valores);
+void* ejecutar_ciclo_intruccion(void* args);
+void fetch ();
+void decode ();
+void execute();
+void check_interrupt();
+int instruccion_a_codigo(char* instruccion);
+void fn_instruccion_NOOP(t_instruccion* instruccion);
+void fn_instruccion_SET(t_instruccion* instruccion);
+void fn_instruccion_SUM(t_instruccion* instruccion);
+void fn_instruccion_SUB(t_instruccion* instruccion);
+void fn_instruccion_JNZ(t_instruccion* instruccion);
+void fn_instruccion_COPY_MEM(t_instruccion* instruccion);
+void fn_instruccion_MOVE_IN(t_instruccion* instruccion);
+void fn_instruccion_MOVE_OUT(t_instruccion* instruccion);
+void fn_SYCALL(t_instruccion* instruccion);
+t_list* separarEnTokens (char* palabra);
+uint8_t* registro_16bits_involucrado(char*registro);
+uint32_t* registro_32bits_involucrado(char*registro);
+sycall_registro convertir_registro_a_enum(char* registro);
+void actualizarPC();
+void* recibir_interrupcion(void* args);
+void devolver_motivo_interrupcion_a_ks();
+
 int main(int argc, char* argv[]) {
+    g_contexto_ejecucion = malloc(sizeof(t_exec_context));
 
     if(argc < 2){
         printf("Uso: ./cpu [config] [id_proceso]\n");
@@ -252,14 +281,15 @@ void fetch () {
     destruir_paquete(paquete);
 
     // “## PID: <PID> - FETCH - Program Counter: <PROGRAM_COUNTER>”
-    logger_log(logger, LOG_LEVEL_INFO, "## PID: <%d> - FETCH - Program Counter: <%u>", g_pid_actual, pc);
+    log_info(logger,"## PID: <%d> - FETCH - Program Counter: <%u>", g_pid_actual, pc);
+    
 
 }
 
 void decode () {
     if (g_instruccion_actual == NULL || g_instruccion_actual->nombre == NULL) {
         log_error(logger, "Decode error: instruccion actual no inicializada");
-        return -1;
+        
     }
     char* instruccionSTR = list_get(g_instruccion_actual->tokens,0);
     int codigo_instruccion = instruccion_a_codigo(instruccionSTR); 
@@ -354,7 +384,7 @@ void execute() {
 void check_interrupt() {
 
     if(motivo_de_interrupcion >= 0) { //HAY INTERRUPCION
-        logger_log(logger, LOG_LEVEL_INFO, "## Interrupción recibida");
+        log_info(logger, "## Interrupción recibida");
         // COPIAR Y ENVIAR TODOS LOS REGISTROS ACTUALIZADOS --> KERNEL MEMORY
         enviar_contexto_a_kernel_memory();
         // ENVIAR PID & MOTIVO DE LA INTERRUPCION --> KERNEL SHCEDULER
@@ -370,10 +400,10 @@ void check_interrupt() {
 
 }
 
-int instruccion_a_codigoc(char* instruccion) {
+int instruccion_a_codigo(char* instruccion) {
     
     // La primera palabra es el opcode, el resto se parsea en decode o execute.
-    int resultado = -1;
+    int resultado;
     if (strcmp(instruccion, "NOOP") == 0) {
         resultado = INSTRUCCION_NOOP;
     } else if (strcmp(instruccion, "SET") == 0) {
@@ -411,10 +441,9 @@ int instruccion_a_codigoc(char* instruccion) {
     } else if (strcmp(instruccion, "EXIT") == 0) {
         resultado = INSTRUCCION_EXIT;
     }
-    free(instruccion_texto);
     return resultado;
+    
 }
-
 //==========================================================
 //===============FUNCIONES DE EJECUCION=====================
 //==========================================================
@@ -482,10 +511,10 @@ void fn_instruccion_COPY_MEM(t_instruccion* instruccion){
     //3) una vez copiado en una variable auxiliar
     //4) DI -> traducir direccion a dir.fisica
     //5) nos paramos en esa direccion y pegamos lo que hayamos copiado en "auxiliar"
-    void* aux;
-    memcpy(aux,memeoriaCheckpoint2 + (*registroSI),(*registro);
-    memcpy(memeoriaCheckpoint2 + *registroDI,aux,sizeof(aux));
-
+    void* aux = malloc(*registro);
+    memcpy(aux,memeoriaCheckpoint2 + (*registroSI),(*registro));
+    memcpy(memeoriaCheckpoint2 + *registroDI,aux,(*registro));
+    free(aux);
 }
 
 void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
@@ -493,7 +522,7 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
     uint32_t* registroSI = registro_32bits_involucrado("SI");
 
-    memccpy(registro, memeoriaCheckpoint2 + (*registroSI), sizeof(uint8_t));
+    memcpy(registro, memeoriaCheckpoint2 + (*registroSI), sizeof(uint8_t));
 
     registro = NULL;
     registroSI = NULL;
@@ -505,7 +534,7 @@ void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
     uint32_t* registroDI = registro_32bits_involucrado("DI");
 
-    memccpy(memeoriaCheckpoint2 + (*registroDI), registro , sizeof(uint8_t));
+    memcpy(memeoriaCheckpoint2 + (*registroDI), registro , sizeof(uint8_t));
 
     registro = NULL;
     registroDI = NULL;
@@ -519,36 +548,36 @@ void fn_SYCALL(t_instruccion* instruccion){
 
     switch (instruccion->opcode)
     {
-    case INSTRUCCION_MUTEX_CREATE:
+    case INSTRUCCION_MUTEX_CREATE:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_MUTEX_CREATE_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         char* parametro = list_get(instruccion->tokens,1);
         int tamParametro = strlen(parametro)+1;
         agregar_a_paquete(paquete,parametro,tamParametro);
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
-        break;     
-    case INSTRUCCION_MUTEX_LOCK:
+        break;}
+    case INSTRUCCION_MUTEX_LOCK:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_MUTEX_LOCK_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         char* parametro = list_get(instruccion->tokens,1);
         int tamParametro = strlen(parametro)+1;
         agregar_a_paquete(paquete,parametro,tamParametro);
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
-        break;
-    case INSTRUCCION_MUTEX_UNLOCK:
+        break;}
+    case INSTRUCCION_MUTEX_UNLOCK:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_MUTEX_UNLOCK_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         char* parametro = list_get(instruccion->tokens,1);
         int tamParametro = strlen(parametro)+1;
         agregar_a_paquete(paquete,parametro,tamParametro);
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
-        break;
-    case INSTRUCCION_MEM_ALLOC:
+        break;}
+    case INSTRUCCION_MEM_ALLOC:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_MEM_ALLOC_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         int parametroA = atoi(list_get(instruccion->tokens,1));
         int parametroB = atoi(list_get(instruccion->tokens,2));
 
@@ -556,28 +585,28 @@ void fn_SYCALL(t_instruccion* instruccion){
         agregar_a_paquete(paquete,&parametroB,sizeof(int));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
-        break;
-    case INSTRUCCION_MEM_FREE:
+        break;}
+    case INSTRUCCION_MEM_FREE:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_MEM_FREE_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         int parametro = atoi(list_get(instruccion->tokens,1));
 
         agregar_a_paquete(paquete,&parametro,sizeof(int));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
-        break;
-    case INSTRUCCION_SLEEP:
+        break;}
+    case INSTRUCCION_SLEEP:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_SLEEP_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         int parametro = atoi(list_get(instruccion->tokens,1));
 
         agregar_a_paquete(paquete,&parametro,sizeof(int));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
-        break;
-    case INSTRUCCION_STDOUT:
+        break;}
+    case INSTRUCCION_STDOUT:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_STDOUT_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         char* regA = list_get(instruccion->tokens,1);
         char* regB = list_get(instruccion->tokens,2);
         sycall_registro registroA = convertir_registro_a_enum(regA);
@@ -587,10 +616,10 @@ void fn_SYCALL(t_instruccion* instruccion){
         agregar_a_paquete(paquete,&registroB,sizeof(sycall_registro));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
-        break;
-    case INSTRUCCION_STDIN:
+        break;}
+    case INSTRUCCION_STDIN:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_STDIN_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         char* regA = list_get(instruccion->tokens,1);
         char* regB = list_get(instruccion->tokens,2);
         sycall_registro registroA = convertir_registro_a_enum(regA);
@@ -600,10 +629,10 @@ void fn_SYCALL(t_instruccion* instruccion){
         agregar_a_paquete(paquete,&registroB,sizeof(sycall_registro));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
-        break;
-    case INSTRUCCION_INIT_PROC:
+        break;}
+    case INSTRUCCION_INIT_PROC:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_INIT_PROC_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         char* nombre_del_archivo_de_instrucciones = list_get(instruccion->tokens,1);
         int tam = strlen(nombre_del_archivo_de_instrucciones)+1;
 
@@ -613,17 +642,17 @@ void fn_SYCALL(t_instruccion* instruccion){
         agregar_a_paquete(paquete,&prioridad,sizeof(int));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
-        break;
-    case EXIT:
+        break;}
+    case INSTRUCCION_EXIT:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_EXIT_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
-        break;
+        break;}
 
     
     default:
-        log_error(logeer,"ERROR CON SYCALL");
+        log_error(logger,"ERROR CON SYCALL");
         break;
     }
 }
@@ -641,51 +670,54 @@ t_list* separarEnTokens (char* palabra){
         list_add(lista, sentinela);
         sentinela = strtok(NULL, " ");
     }
+    return lista;
 }
 
 uint8_t* registro_16bits_involucrado(char*registro){
     uint8_t* registroApuntado;
-    if(strcmp(palabra, "AX")==0){
+    if(strcmp(registro, "AX")==0){
         registroApuntado = &(g_contexto_ejecucion->AX);
         return registroApuntado;
     }
-    else if(strcmp(palabra, "BX")==0){
+    else if(strcmp(registro, "BX")==0){
         registroApuntado = &(g_contexto_ejecucion->BX);
         return registroApuntado;
     }
-    else if(strcmp(palabra, "CX")==0){
+    else if(strcmp(registro, "CX")==0){
         registroApuntado = &(g_contexto_ejecucion->CX);
         return registroApuntado;
     }
-    else if(strcmp(palabra, "DX")==0){
+    else if(strcmp(registro, "DX")==0){
         registroApuntado = &(g_contexto_ejecucion->DX);
         return registroApuntado;
     }
     else {
         log_error(logger,"No se reconocio el registro de 16bits");
+        return NULL;
     }
 }
 
 uint32_t* registro_32bits_involucrado(char*registro){
     uint32_t* registroApuntado;
-    if(strcmp(palabra, "EAX")==0){
+    if(strcmp(registro, "EAX")==0){
         registroApuntado = &(g_contexto_ejecucion->EAX);
         return registroApuntado;
     }
-    else if(strcmp(palabra, "EBX")==0){
+    else if(strcmp(registro, "EBX")==0){
         registroApuntado = &(g_contexto_ejecucion->EBX);
         return registroApuntado;
     }
-    else if(strcmp(palabra, "ECX")==0){
+    else if(strcmp(registro, "ECX")==0){
         registroApuntado = &(g_contexto_ejecucion->ECX);
         return registroApuntado;
     }
-    else if(strcmp(palabra, "EDX")==0){
+    else if(strcmp(registro, "EDX")==0){
         registroApuntado = &(g_contexto_ejecucion->EDX);
         return registroApuntado;
     }
     else {
         log_error(logger,"no se reconocio el registro de 32bits");
+        return NULL;
     }
 }
 
@@ -715,7 +747,8 @@ sycall_registro convertir_registro_a_enum(char* registro){
         return reg_EDX;
     }else {
         log_error(logger,"NO SE RECONOCIO EL REGISTRO");
-        return NULL;
+        return -1;
+        
     }
 }
 
@@ -723,7 +756,7 @@ void actualizarPC(){
     if(pc_se_a_modificado_por_instruccion_jnz == false){
         g_contexto_ejecucion->PC++;
     }
-    else return NULL;
+    
 }
 
 void* recibir_interrupcion(void* args){
@@ -731,13 +764,13 @@ void* recibir_interrupcion(void* args){
         int cod_op = recibir_cod_op(socket_conexion_kernel_scheduler);
         if (cod_op <= 0) { 
             log_error(logger, "error al intentar recibir el motivo de la interrupcion de parte del kernel_scheduler");
-            close(socket_conexion);
+            close(socket_conexion_kernel_scheduler);
 
             return NULL;
         }
         switch (cod_op)
         {
-        case INTERRUPCION:
+        case OP_KS_CPU_INTERRUPT:
             t_list* lista = recibir_paquete(socket_conexion_kernel_scheduler);
             motivo_de_interrupcion = atoi(list_get(lista,0));
 
@@ -753,7 +786,7 @@ void* recibir_interrupcion(void* args){
 }
 
 void devolver_motivo_interrupcion_a_ks(){
-    t_paquete paquete = crear_paquete(OP_KS_CPU_INTERRUPT, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT, crear_buffer());
     agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
     agregar_a_paquete(paquete, &motivo_de_interrupcion,sizeof(t_motivo_interrupcion));
     enviar_paquete(paquete, socket_conexion_kernel_scheduler);

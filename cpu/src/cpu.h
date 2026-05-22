@@ -16,13 +16,9 @@
 #include "conexion.h"
 #include "protocolo.h"
 
-typedef void (*t_exec_fn)(t_instruccion*);
 
-typedef enum{
-    FIN_QUANTUM,
-    DESALOJO_PRIORIDAD,
-    COMPACTACION
-} t_motivo_interrupcion;
+
+
 typedef enum
 {
     INSTRUCCION_NOOP,
@@ -51,16 +47,29 @@ typedef union {
     char* str;
 } t_operando;
 
-typedef struct {
+//==============================================
+// typedef struct {
+//     char* nombre;
+//     t_list* tokens;
+//     instruccionCPU_code opcode;
+//     t_operando operandos[2];
+//     t_exec_fn funcion;
+
+
+// } t_instruccion;
+// typedef void (*t_exec_fn)(t_instruccion*);
+typedef struct t_instruccion t_instruccion;
+
+typedef void (*t_exec_fn)(t_instruccion*);
+
+struct t_instruccion {
     char* nombre;
     t_list* tokens;
     instruccionCPU_code opcode;
     t_operando operandos[2];
     t_exec_fn funcion;
-
-
-} t_instruccion;
-
+};
+//================================================
 typedef struct 
 {
     uint32_t PC;
@@ -75,6 +84,7 @@ typedef struct
     uint32_t SI;
     uint32_t DI;
 } t_exec_context;
+
 
 
 
