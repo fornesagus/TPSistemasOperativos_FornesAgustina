@@ -11,6 +11,7 @@ uint32_t g_pid_actual;
 t_instruccion* g_instruccion_actual;
 int g_interrupcion_flag;
 int socket_conexion_kernel_memory;
+int socket_conexion_kernel_scheduler;
 
 
 uint8_t memeoriaCheckpoint2[1024];
@@ -92,12 +93,16 @@ void* conexion_kernel_memory (void* args) {
                 g_instruccion_actual->tokens = separarEnTokens(g_instruccion_actual->nombre);
                 list_destroy(valores_paquete);
                 decode();
-                execute();
+               
                 //“## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”
                 log_info(logger, "## PID: <%d> - Ejecutando: <%s> - <>", g_pid_actual, g_instruccion_actual->nombre);
                 execute();
 
                 check_interrupt();
+                //PC+1; ACTUALIZAR PC
+                fetch(); 
+                
+                
                 //signal(sem2)
                
             }    
@@ -385,7 +390,7 @@ int instruccion_a_codigoc(char* instruccion) {
 }
 
 //==========================================================
-//===============FUNCIONES DE EJECUCION===========================
+//===============FUNCIONES DE EJECUCION=====================
 //==========================================================
 void fn_instruccion_NOOP(t_instruccion* instruccion) {
     // No hace nada
@@ -468,7 +473,7 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
 
 }
 
-void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
+void fn_instruccion_MOVE_ON(t_instruccion* instruccion){
     char* registroInvolucrado = list_get(instruccion->tokens,1);
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
     uint32_t* registroDI = registro_32bits_involucrado("DI");
@@ -478,6 +483,14 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     registro = NULL;
     registroDI = NULL;
 
+}
+
+//====================SYCALL=============================
+//=======================================================
+
+void fn_instruccion_MUTEX_CREATE(t_instruccion* instruccion){
+    t_paquete* paquete = crear_paquete(MUTEX_CREATE, )
+    
 }
 
 

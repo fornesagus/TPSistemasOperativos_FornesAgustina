@@ -89,7 +89,20 @@ typedef enum {
 
 
     // Para manejar desconecion 
-    OP_MS_DISCONNECT
+    OP_MS_DISCONNECT,
+
+    // Para mandar sycall al KS /// CPU <-> KS
+    OP_CPU_KS_MUTEX_CREATE_REQUEST,
+    OP_CPU_KS_MUTEX_LOCK_REQUEST,
+    OP_CPU_KS_MUTEX_UNLOCK_REQUEST,
+    OP_CPU_KS_MEM_ALLOC_REQUEST,
+    OP_CPU_KS_MEM_FREE_REQUEST,
+    OP_CPU_KS_SLEEP_REQUEST,
+    OP_CPU_KS_STDOUT_REQUEST,
+    OP_CPU_KS_STDIN_REQUEST,
+    OP_CPU_KS_INIT_PROC,
+    OP_CPU_KS_EXIT_REQUEST
+
 
 } op_code;
 
