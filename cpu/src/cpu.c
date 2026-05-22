@@ -521,10 +521,33 @@ void fn_SYCALL(t_instruccion* instruccion){
         destruir_paquete(paquete);
         break;
     case INSTRUCCION_MEM_ALLOC:
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_MEM_ALLOC_REQUEST,crear_buffer());
+        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        int parametroA = atoi(list_get(instruccion->tokens,1));
+        int parametroB = atoi(list_get(instruccion->tokens,2));
+
+        agregar_a_paquete(paquete,&parametroA,sizeof(int));
+        agregar_a_paquete(paquete,&parametroB,sizeof(int));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
         break;
-    case INSTRUCCION_MEM_ALLOC:
+    case INSTRUCCION_MEM_FREE:
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_MEM_FREE_REQUEST,crear_buffer());
+        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        int parametro = atoi(list_get(instruccion->tokens,1));
+
+        agregar_a_paquete(paquete,&parametro,sizeof(int));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
         break;
-    case INSTRUCCION_MEM_ALLOC:
+    case INSTRUCCION_SLEEP:
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_SLEEP_REQUEST,crear_buffer());
+        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        int parametro = atoi(list_get(instruccion->tokens,1));
+
+        agregar_a_paquete(paquete,&parametro,sizeof(int));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
         break;
     case INSTRUCCION_MEM_ALLOC:
         break;
