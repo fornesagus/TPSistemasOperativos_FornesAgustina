@@ -149,6 +149,7 @@ void* conexion_kernel_scheduler (void* args) {
         log_error(logger, "No se pudo realizar el handshake con Kernel Scheduler");
         return NULL;
     }
+    socket_conexion_kernel_scheduler = socket_conexion;
     int pid_actual;//variable necesaria para manejar en caso de que se pida contexto, sucedda interrupcion, se cambie de procesos, llega contexto viejo.
     while (1) {
         int cod_op = recibir_cod_op(socket_conexion);
@@ -488,10 +489,62 @@ void fn_instruccion_MOVE_ON(t_instruccion* instruccion){
 //====================SYCALL=============================
 //=======================================================
 
-void fn_instruccion_MUTEX_CREATE(t_instruccion* instruccion){
-    t_paquete* paquete = crear_paquete(MUTEX_CREATE, )
+void fn_SYCALL(t_instruccion* instruccion){
+
+    switch (instruccion->opcode)
+    {
+    case INSTRUCCION_MUTEX_CREATE:
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_MUTEX_CREATE_REQUEST,crear_buffer());
+        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        char* parametro = list_get(instruccion->tokens,1);
+        int tamParametro = strlen(parametro)+1;
+        agregar_a_paquete(paquete,parametro,tamParametro);
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
+        break;     
+    case INSTRUCCION_MUTEX_LOCK:
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_MUTEX_LOCK_REQUEST,crear_buffer());
+        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        char* parametro = list_get(instruccion->tokens,1);
+        int tamParametro = strlen(parametro)+1;
+        agregar_a_paquete(paquete,parametro,tamParametro);
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
+        break;
+    case INSTRUCCION_MUTEX_UNLOCK:
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_MUTEX_UNLOCK_REQUEST,crear_buffer());
+        agregar_a_paquete(paquete,instruccion->opcode,sizeof(int));
+        char* parametro = list_get(instruccion->tokens,1);
+        int tamParametro = strlen(parametro)+1;
+        agregar_a_paquete(paquete,parametro,tamParametro);
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
+        break;
+    case INSTRUCCION_MEM_ALLOC:
+        break;
+    case INSTRUCCION_MEM_ALLOC:
+        break;
+    case INSTRUCCION_MEM_ALLOC:
+        break;
+    case INSTRUCCION_MEM_ALLOC:
+        break;
+    case INSTRUCCION_MEM_ALLOC:
+        break;
+    case INSTRUCCION_MEM_ALLOC:
+        break;
+    case INSTRUCCION_MEM_ALLOC:
+        break;
+
     
+    default:
+        log_error(logeer,"ERROR CON LA LLAMADA AL SYCALL");
+        break;
+    }
 }
+
+
+
+
 
 
 t_list* separarEnTokens (char* palabra){
