@@ -11,7 +11,7 @@
 #include <commons/config.h>
 #include <commons/collections/queue.h>
 #include <commons/collections/list.h>
-
+#include <commons/collections/dictionary.h>
 
 #include "conexion.h"
 #include "protocolo.h"
@@ -68,5 +68,7 @@ void liberar_cpu(t_cpu* cpu);
 
 void manejar_exit(t_cpu* cpu);
 void manejar_quantum_completo(t_cpu* cpu);
+void manejar_io_desde_cpu(t_cpu* cpu);
+void manejar_init_proc(t_cpu* cpu);
 
 #endif
