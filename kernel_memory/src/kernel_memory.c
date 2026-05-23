@@ -152,13 +152,14 @@ void enviar_contexto_a_cpu(int socket_cliente, t_log* logger, t_registros_cpu* r
 }
 
 t_registros_cpu* obtener_contexto_ejecucion(int pid, t_log* logger) {
+
     t_pcb_memoria* pcb = dictionary_get(diccionario_procesos, string_itoa(pid));
 
     if (pcb == NULL) {
         log_error(logger, "No se encontró el contexto para PID: %d", pid);
         return NULL;
     }
-
+    log_info(logger, "Contexto de ejecución obtenido para PID: %d", pid);
     return &(pcb->registros);
 }
 

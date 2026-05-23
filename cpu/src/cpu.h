@@ -101,7 +101,7 @@ void decode(void);
 void execute(void);
 void check_interrupt(void);
 
-
+t_exec_context* deserializar_t_exec_context (void* stream);
 
 
 

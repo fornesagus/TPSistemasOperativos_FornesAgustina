@@ -304,6 +304,7 @@ void* atender_cpu(void* args) {
             }
    
             case OP_CPU_KM_CONTEXT_REQUEST: { // CPU pide contexto de ejecucion, nos pasa como valor el PID, y le respondemos con los registros.
+                
                 t_list* valores = recibir_paquete(socket_cliente);
                 int pid = *(int*)list_get(valores, 0);
                 t_registros_cpu* registros = obtener_contexto_ejecucion(pid, logger);

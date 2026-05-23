@@ -97,7 +97,7 @@ void* conexion_kernel_memory (void* args) {
     while (1) {
         int cod_op = recibir_cod_op(socket_conexion);
         if (cod_op <= 0) { 
-            log_error(logger, "El servidor (kernel_scheduler) se ha desconectado o ha ocurrido un error al recibir la operación.");
+            log_error(logger, "El servidor (kernel_Memory) se ha desconectado o ha ocurrido un error al recibir la operación.");
             close(socket_conexion);
 
             return NULL;
@@ -107,8 +107,10 @@ void* conexion_kernel_memory (void* args) {
             
             case OP_KM_CPU_CONTEXT_REQUEST_RESP: {
                 //ME LLEGA EL CONTEXTO DE PROCESO (TODOS LOS REGISTROS) 
+                log_info(logger, "Contexto de ejecución recibido desde Kernel Memory");
                 t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
-                int pid = *(int*)list_get(valores, 0);
+                uint32_t pid = *(int*)list_get(valores, 0);
+                t_exec_context* contexto_recibido = deserializar_t_exec_context(list_get(valores, 1));
                 if (pid != g_pid_actual) {
                     log_warning(logger, "El PID recibido en la respuesta de contexto no coincide con el PID actual. Se ignorará esta respuesta.");
                     list_destroy_and_destroy_elements(valores, free);
@@ -214,6 +216,7 @@ void* conexion_kernel_scheduler (void* args) {
                 motivo_de_interrupcion = *(int*)list_get(lista,0);
                 break;
             }
+            
             
             default: {
                 log_warning(logger, "Código de operación desconocido recibido: %d", cod_op);
@@ -791,4 +794,24 @@ void devolver_motivo_interrupcion_a_ks(){
     agregar_a_paquete(paquete, &motivo_de_interrupcion,sizeof(t_motivo_interrupcion));
     enviar_paquete(paquete, socket_conexion_kernel_scheduler);
     destruir_paquete(paquete);
+}
+
+
+
+t_exec_context* deserializar_t_exec_context (void* stream) {
+    t_exec_context* registros = malloc(sizeof(t_exec_context));
+    memcpy(&registros->PC, stream, sizeof(uint32_t));
+    memcpy(&registros->AX, stream + sizeof(uint32_t), sizeof(uint8_t));
+    memcpy(&registros->BX, stream + sizeof(uint32_t) + sizeof(uint8_t), sizeof(uint8_t));
+    memcpy(&registros->CX, stream + sizeof(uint32_t) + 2*sizeof(uint8_t), sizeof(uint8_t));
+    memcpy(&registros->DX, stream + sizeof(uint32_t) + 3*sizeof(uint8_t), sizeof(uint8_t));
+    memcpy(&registros->EAX, stream + sizeof(uint32_t) + 4*sizeof(uint8_t), sizeof(uint32_t));
+    memcpy(&registros->EBX, stream + sizeof(uint32_t)*2 + 4*sizeof(uint8_t), sizeof(uint32_t));
+    memcpy(&registros->ECX, stream + sizeof(uint32_t)*3 + 4*sizeof(uint8_t), sizeof(uint32_t));
+    memcpy(&registros->EDX, stream + sizeof(uint32_t)*4 + 4*sizeof(uint8_t), sizeof(uint32_t));
+    memcpy(&registros->SI, stream + sizeof(uint32_t)*5 + 4*sizeof(uint8_t), sizeof(uint32_t));
+    memcpy(&registros->DI, stream + sizeof(uint32_t)*6 + 4*sizeof(uint8_t), sizeof(uint32_t));
+
+    return registros;
+
 }
