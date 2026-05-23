@@ -45,11 +45,6 @@ typedef struct {
     int cantidad;
 } t_programa;
 
-typedef struct {
-    int id;
-    int cantidad_memoria;
-    int socket_conexion; //socket de conexión con el memory stick.
-} t_memory_stick;
 
 void agregar_instrucciones_a_diccionario(int pid, char* path, t_log* logger);
 char* obtener_instruccion(int pid, int pc, t_log* logger);
@@ -57,11 +52,14 @@ void enviar_intruccion_a_cpu(int socket, t_log* logger, char* instruccion);
 void enviar_contexto_a_cpu(int socket, t_log* logger, t_registros_cpu* registros);
 t_registros_cpu* obtener_contexto_ejecucion(int pid, t_log* logger);
 void actualizar_contexto_ejecucion(int pid, t_registros_cpu* registros, t_log* logger);
-void enviar_cod_op(int socket, int cod_op);
 void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_cliente);
 
 extern t_dictionary* diccionario_procesos; 
 extern t_dictionary* diccionario_instrucciones;
+extern t_dictionary* diccionario_procesos;
+extern t_dictionary* diccionario_programas;
+extern t_list* lista_memorias;
+
 
 //estructura para mandar argumentos al hilo de atención a clientes, que incluye el socket del cliente y el logger.
 typedef struct {
