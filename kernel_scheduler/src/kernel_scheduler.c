@@ -203,8 +203,6 @@ void *reloj_quantum(void *arg)
 
     if (pcb != NULL && pcb->estado == EXEC)
     {
-        log_info(logger, "## (%d) - Desalojado por fin de quantum", pcb->pid);
-
         // Enviar interrupción a CPU
         interrumpir_cpu_por_quantum(cpu, pcb->pid);
     }
@@ -592,7 +590,7 @@ t_io_kernel* io_libre(tipo_io_KS tipo) {
     pthread_mutex_unlock(&mutex_IOs);
     return NULL;
 }
-// ## READY -> BLOCK
+// ## EXEC → BLOCK
 void bloqueado_io(t_cpu* cpu) {
     t_pcb* pcb = cpu->pcb_ejecutando;
 

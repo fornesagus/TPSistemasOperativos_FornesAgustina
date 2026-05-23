@@ -42,6 +42,10 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Handshake rechazado");
         return EXIT_FAILURE;
     }
+    t_paquete* paquete = crear_paquete(OP_IO_KS_REGISTER, crear_buffer());
+    agregar_a_paquete(paquete, TIPO_IO, strlen(TIPO_IO) + 1);
+    enviar_paquete(paquete, SOCKET_CONEXION_KERNEL_SCHEDULER);
+    destruir_paquete(paquete);
 
     switch (tipo_io()) {
         case TIPO_IO_STDIN:
