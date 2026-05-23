@@ -17,7 +17,11 @@ typedef struct
     void* stream;
 } t_buffer;
 
-
+typedef enum{
+    FIN_QUANTUM,
+    DESALOJO_PRIORIDAD,
+    COMPACTACION
+} t_motivo_interrupcion;
 
 typedef enum {
 
@@ -83,7 +87,7 @@ typedef enum {
     OP_CPU_KS_QUANTUM,    // CPU devuelve proceso por interrupción de quantum
 
     OP_KS_CPU_EXECUTE_PROCESS, // paquete = [pid]
-    OP_KS_CPU_INTERRUPT, // paquete = [pid]
+    OP_KS_CPU_INTERRUPT, // paquete = [pid][motivo de interrpcion]
 
     // KS <-> KM
 
@@ -121,9 +125,34 @@ typedef enum {
     OP_SW_KM_ESCRITURA_BLOQUE_ACK, // paquete = [nro_bloque]
 
     // Para manejar desconecion 
-    OP_MS_DISCONNECT
+    OP_MS_DISCONNECT,
+
+    // Para mandar sycall al KS /// CPU <-> KS
+    OP_CPU_KS_MUTEX_CREATE_REQUEST,
+    OP_CPU_KS_MUTEX_LOCK_REQUEST,
+    OP_CPU_KS_MUTEX_UNLOCK_REQUEST,
+    OP_CPU_KS_MEM_ALLOC_REQUEST,
+    OP_CPU_KS_MEM_FREE_REQUEST,
+    OP_CPU_KS_SLEEP_REQUEST,
+    OP_CPU_KS_STDOUT_REQUEST,
+    OP_CPU_KS_STDIN_REQUEST,
+    OP_CPU_KS_INIT_PROC_REQUEST,
+    OP_CPU_KS_EXIT_REQUEST
+
 
 } op_code;
+
+//=====registros a pasar en sycall STDIN y STDOUT
+typedef enum{
+    reg_AX,
+    reg_BX,
+    reg_CX,
+    reg_DX,
+    reg_EAX,
+    reg_EBX,
+    reg_ECX,
+    reg_EDX
+}sycall_registro;
 
 typedef struct
 {
