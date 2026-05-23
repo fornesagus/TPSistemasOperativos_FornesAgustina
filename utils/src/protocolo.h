@@ -51,6 +51,7 @@ typedef enum {
     // Pedido de instrucciones
     OP_CPU_KM_INSTR_REQUEST, // paquete = [PID,PC]
     OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
+    OP_CPU_KM_INSTR_REQUEST_RESP,
 
 
     OP_CPU_KM_SET_CONTEXTO, // paquete = [pid, [PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ]
