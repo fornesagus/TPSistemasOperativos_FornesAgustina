@@ -208,7 +208,8 @@ void funcion_io_sleep() {
             log_info(logger, "## PID: <%d> - Inicio de IO", pid);
             log_info(logger, "## PID: <%d> - Haciendo sleep por <%d> milisegundos.", pid, tiempo);
 
-            sleep(tiempo);
+            //sleep(tiempo);
+            usleep(tiempo * 1000);
 
             // avisar al kernel que terminó
             enviar_cod_op(SOCKET_CONEXION_KERNEL_SCHEDULER, OP_KS_IO_SLEEP_DONE);

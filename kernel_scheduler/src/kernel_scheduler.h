@@ -47,11 +47,25 @@ typedef struct {
     t_pcb* pcb_ejecutando;
 } t_cpu;
 
+typedef enum {
+    IO_STDIN,
+    IO_STDOUT,
+    IO_SLEEP
+} tipo_io_KS;
+
+typedef struct {
+    tipo_io_KS tipo;
+    int socket;
+    bool libre;
+    t_pcb* pcb_bloqueado;
+} t_io_kernel;
+
 
 int generar_pid(void);
-t_pcb* crear_pcb(char* path, int prioridaz);//habria que pasarle la prioridad tambien? AVERIGUAR!
+t_pcb* crear_pcb(char* path, int prioridad);
 t_cpu* obtener_cpu_libre();
 char* estado_a_string(estadoProceso estado);
+void avisar_creacion_proceso_a_memoria(t_pcb* pcb);
 
 
 void* atender_cpu(void* arg);
@@ -70,5 +84,16 @@ void manejar_exit(t_cpu* cpu);
 void manejar_quantum_completo(t_cpu* cpu);
 void manejar_io_desde_cpu(t_cpu* cpu);
 void manejar_init_proc(t_cpu* cpu);
+
+void manejar_sleep(t_cpu* cpu);
+void manejar_stdin(t_cpu* cpu);
+void manejar_stdout(t_cpu* cpu);
+
+tipo_io_KS tipo_io_desde_string(char* tipo);
+void bloqueado_io(t_cpu* cpu);
+void finalizar_io(t_io_kernel* io);
+t_io_kernel* io_libre(tipo_io_KS tipo);
+
+
 
 #endif

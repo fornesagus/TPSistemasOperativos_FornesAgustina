@@ -71,7 +71,7 @@ typedef enum {
     OP_KS_CPU_EXECUTE_PROCESS, // paquete = [pid]
     OP_KS_CPU_INTERRUPT, // paquete = [pid]
 
-    OP_KS_CPU_DISPATCH,
+    OP_KS_CPU_DISPATCH, //DEFINIR CUAL USAMOS
     OP_KS_CPU_INTERRUPT_CLOCK,
 
     OP_CPU_KS_EXIT,
@@ -117,6 +117,8 @@ typedef enum {
     OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
 
     // IO <-> Kernel Scheduler
+    OP_IO_KS_REGISTER, //lo manda IO, previo a SLEEP. STDIN, STDOUT (falta del lado de io, ver si es necesario)
+
     OP_KS_IO_STDIN,
     OP_KS_IO_STDIN_RESP,
     OP_KS_IO_STDOUT,
