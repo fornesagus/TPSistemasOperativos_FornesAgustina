@@ -8,7 +8,8 @@
 #include "commons/collections/list.h"
 #include "commons/log.h"
 #include "commons/string.h"
-#include <sys/socket.h>
+#include "conexion.h"
+
 
 typedef struct
 {
@@ -65,8 +66,22 @@ typedef enum {
     OP_CPU_KM_CONTEXT_UPDATE, //paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
 
 
+    // CPU <-> Kernel Scheduler
+    OP_KS_CPU_DISPATCH,
+    OP_KS_CPU_INTERRUPT_CLOCK,  
 
-    // KS <-> CPU
+    OP_CPU_KS_EXIT,
+    OP_CPU_KS_SLEEP,           
+    OP_CPU_KS_STDIN,           
+    OP_CPU_KS_STDOUT,
+    OP_CPU_KS_IO,
+    OP_CPU_KS_PAGE_FAULT,
+    OP_CPU_KS_INIT_PROC,       
+    OP_CPU_KS_MUTEX_CREATE,    
+    OP_CPU_KS_MUTEX_LOCK,      
+    OP_CPU_KS_MUTEX_UNLOCK,    
+    OP_CPU_KS_QUANTUM,    // CPU devuelve proceso por interrupción de quantum
+
     OP_KS_CPU_EXECUTE_PROCESS, // paquete = [pid]
     OP_KS_CPU_INTERRUPT, // paquete = [pid]
 
