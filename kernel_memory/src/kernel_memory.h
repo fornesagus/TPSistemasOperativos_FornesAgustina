@@ -67,6 +67,8 @@ void enviar_contexto_a_cpu(int socket, t_log* logger, t_registros_cpu* registros
 t_registros_cpu* obtener_contexto_ejecucion(int pid, t_log* logger);
 void actualizar_contexto_ejecucion(int pid, t_registros_cpu* registros, t_log* logger);
 void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_cliente);
+void* serializar_t_registros_cpu (t_registros_cpu* registros);
+t_registros_cpu* deserializar_t_registros_cpu (void* stream) ;
 
 extern t_dictionary* diccionario_procesos; 
 extern t_dictionary* diccionario_instrucciones;

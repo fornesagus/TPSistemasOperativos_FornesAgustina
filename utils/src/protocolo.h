@@ -53,7 +53,7 @@ typedef enum {
     OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
 
 
-    OP_CPU_KM_SET_CONTEXTO,
+    OP_CPU_KM_SET_CONTEXTO, // paquete = [pid, [PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ]
     OP_KM_CPU_SET_CONTEXTO_DONE,
 
     // Para ver ESpacio libre
@@ -63,8 +63,8 @@ typedef enum {
     
 
     //solicitud de contexto
-    OP_CPU_KM_CONTEXT_REQUEST,
-    OP_KM_CPU_CONTEXT_REQUEST_RESP,
+    OP_CPU_KM_CONTEXT_REQUEST, // paquete = [PID]
+    OP_KM_CPU_CONTEXT_REQUEST_RESP, // paquete = [ [PC,AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ] (todos los registros)
 
     //envio de contexto actualizado
     OP_CPU_KM_CONTEXT_UPDATE, //paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
