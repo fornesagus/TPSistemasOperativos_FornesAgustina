@@ -180,7 +180,7 @@ void actualizar_contexto_ejecucion(int pid, t_registros_cpu* registros_actualiza
 
 
 void* serializar_t_registros_cpu (t_registros_cpu* registros) {
-    void* stream = malloc(sizeof(t_registros_cpu));
+    void* stream = malloc(7*sizeof(uint32_t)+4*sizeof(uint8_t)); //tamaño total del stream de registros
     memcpy(stream, &registros->PC, sizeof(uint32_t));
     memcpy(stream + sizeof(uint32_t), &registros->AX, sizeof(uint8_t));
     memcpy(stream + sizeof(uint32_t) + sizeof(uint8_t), &registros->BX, sizeof(uint8_t));

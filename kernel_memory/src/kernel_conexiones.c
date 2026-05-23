@@ -309,6 +309,7 @@ void* atender_cpu(void* args) {
                 t_registros_cpu* registros = obtener_contexto_ejecucion(pid, logger);
                 t_paquete* resp = crear_paquete(OP_KM_CPU_CONTEXT_REQUEST_RESP, crear_buffer());
                 void* stream_registros = serializar_t_registros_cpu(registros);
+                agregar_a_paquete(resp, &pid, sizeof(int)); //agregamos el PID al paquete para que el CPU sepa a qué proceso corresponden los registros.
                 agregar_a_paquete(resp, stream_registros, 7*sizeof(uint32_t)+4*sizeof(uint8_t)); //tamaño total del stream de registros
                 enviar_paquete(resp, socket_cliente);
                 destruir_paquete(resp);

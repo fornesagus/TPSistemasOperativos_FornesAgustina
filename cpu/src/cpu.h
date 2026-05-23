@@ -93,7 +93,7 @@ void* conexion_memory_stick(void* args);
 void* conexion_kernel_scheduler(void* args);
 
 int enviar_contexto_a_kernel_memory(void);
-void actualizar_contexto_ejecucion(t_list* valores);
+void actualizar_contexto_ejecucion(t_exec_context* contexto_recibido);
 
 void* ejecutar_ciclo_intruccion(void* args);
 void fetch(void);

@@ -22,7 +22,7 @@ void* conexion_kernel_memory (void* args);
 void* conexion_memory_stick (void* args);
 void* conexion_kernel_scheduler (void* args);
 int enviar_contexto_a_kernel_memory();
-void actualizar_contexto_ejecucion(t_list* valores);
+void actualizar_contexto_ejecucion(t_exec_context* contexto_recibido);
 void* ejecutar_ciclo_intruccion(void* args);
 void fetch ();
 void decode ();
@@ -118,14 +118,15 @@ void* conexion_kernel_memory (void* args) {
                 }
                 g_pid_actual = pid;
                 list_remove_and_destroy_element(valores,0,free); //para quitar el pid de la lista de valores y quedarnos solo con los registros.
-                actualizar_contexto_ejecucion(valores); //actualiza el contexto de ejecución global con los registros recibidos de kernel memory.
+                actualizar_contexto_ejecucion(contexto_recibido); //actualiza el contexto de ejecución global con los registros recibidos de kernel memory.
+                log_info(logger,"contexto actualizado");
                 list_destroy_and_destroy_elements(valores, free);
                 fetch();
                 //damos paso a ejecutar ciclo de instruccion.// con un semaforo.
                 break;
                 
             }
-            case OP_CPU_KM_INSTR_REQUEST_RESP :{
+            case OP_KM_CPU_INSTR_REQUEST_RESP :{
                 //ACA ME LLEGA EL STRING DE LA INSTRUCCION EJ; "SET AX 6"
                 t_list* valores_paquete= recibir_paquete(socket_conexion_kernel_memory);
                 g_instruccion_actual->nombre=(char*)list_get(valores_paquete,0);
@@ -247,20 +248,20 @@ int enviar_contexto_a_kernel_memory() {
     return 1;
 }
 
-void actualizar_contexto_ejecucion(t_list* valores) {
+void actualizar_contexto_ejecucion(t_exec_context* contexto_recibido) {
     // Aquí iría la lógica para actualizar el contexto de ejecución global del CPU con los registros recibidos en la lista de valores.
     // Se asume que los valores están en un orden específico, por ejemplo: [PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
-    g_contexto_ejecucion->PC = *(uint32_t*)list_get(valores, 0);
-    g_contexto_ejecucion->AX = *(uint8_t*)list_get(valores, 1);
-    g_contexto_ejecucion->BX = *(uint8_t*)list_get(valores, 2);
-    g_contexto_ejecucion->CX = *(uint8_t*)list_get(valores, 3);
-    g_contexto_ejecucion->DX = *(uint8_t*)list_get(valores, 4);
-    g_contexto_ejecucion->EAX = *(uint32_t*)list_get(valores, 5);
-    g_contexto_ejecucion->EBX = *(uint32_t*)list_get(valores, 6);
-    g_contexto_ejecucion->ECX = *(uint32_t*)list_get(valores, 7);
-    g_contexto_ejecucion->EDX = *(uint32_t*)list_get(valores, 8);
-    g_contexto_ejecucion->SI = *(uint32_t*)list_get(valores, 9);
-    g_contexto_ejecucion->DI = *(uint32_t*)list_get(valores, 10);
+    g_contexto_ejecucion->PC = contexto_recibido->PC;
+    g_contexto_ejecucion->AX = contexto_recibido->AX;
+    g_contexto_ejecucion->BX = contexto_recibido->BX;
+    g_contexto_ejecucion->CX = contexto_recibido->CX;
+    g_contexto_ejecucion->DX = contexto_recibido->DX;
+    g_contexto_ejecucion->EAX = contexto_recibido->EAX;
+    g_contexto_ejecucion->EBX = contexto_recibido->EBX;
+    g_contexto_ejecucion->ECX = contexto_recibido->ECX;
+    g_contexto_ejecucion->EDX = contexto_recibido->EDX;
+    g_contexto_ejecucion->SI = contexto_recibido->SI;
+    g_contexto_ejecucion->DI = contexto_recibido->DI;
 }
 
 void* ejecutar_ciclo_intruccion(void* args) {

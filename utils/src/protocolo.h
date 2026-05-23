@@ -115,6 +115,7 @@ typedef enum {
     OP_IO_STDOUT_DONE,
     OP_KS_IO_SLEEP,
     OP_KS_IO_SLEEP_DONE,
+    OP_IO_KS_REGISTER,
 
     // SWAP <-> KM
     OP_SW_KM_SWAP_INIT, // paquete = [size_total_swap, size_block_swap]
