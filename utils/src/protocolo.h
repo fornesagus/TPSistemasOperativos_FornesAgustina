@@ -180,7 +180,6 @@ t_buffer* crear_buffer();
 t_paquete* crear_paquete(op_code cod_op, t_buffer* buffer);
 
 // Agrega un valor al paquete.
-
 void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
 
 // Recibe un buffer completo desde el socket.

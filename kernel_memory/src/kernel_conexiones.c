@@ -285,7 +285,6 @@ void* atender_cpu(void* args) {
                 int pid = *(int*)list_get(valores, 0);
                 int pc  = *(int*)list_get(valores, 1);
                 char* instruccion = obtener_instruccion(pid, pc, logger);
-
                 if (instruccion == NULL) {
                     log_error(logger, "No se pudo obtener la instrucción para PID: %d, PC: %d", pid, pc);
                     //enviar_cod_op(socket_cliente, OP_KM_CPU_INSTR_REQUESTFAIL); // Aquí podríamos enviar un mensaje de error al CPU si lo deseamos.
@@ -352,4 +351,3 @@ void* atender_cpu(void* args) {
     free(cliente_args);
     return NULL;
 }
-

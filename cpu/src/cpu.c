@@ -169,7 +169,6 @@ void* conexion_memory_stick (void* args) {
         log_error(logger, "No se pudo realizar el handshake con Memory Stick");
         return NULL;
     }
-    
 
     return NULL;
 }
@@ -247,7 +246,6 @@ int enviar_contexto_a_kernel_memory() {
     destruir_paquete(paquete);
     return 1;
 }
-
 
 void actualizar_contexto_ejecucion(t_list* valores) {
     // Aquí iría la lógica para actualizar el contexto de ejecución global del CPU con los registros recibidos en la lista de valores.

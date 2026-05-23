@@ -5,6 +5,7 @@
 t_list* lista_memorias; // Lista para almacenar las memorias conectadas
 t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
 t_dictionary* diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
+t_dictionary* diccionario_instrucciones;
 
 //variables globales 
 char* PATH_BASE;
@@ -152,7 +153,6 @@ void enviar_contexto_a_cpu(int socket_cliente, t_log* logger, t_registros_cpu* r
 }
 
 t_registros_cpu* obtener_contexto_ejecucion(int pid, t_log* logger) {
-
     t_pcb_memoria* pcb = dictionary_get(diccionario_procesos, string_itoa(pid));
 
     if (pcb == NULL) {
