@@ -87,8 +87,6 @@ typedef enum {
     OP_CPU_KS_MUTEX_UNLOCK,    
     OP_CPU_KS_QUANTUM,    // CPU devuelve proceso por interrupción de quantum
 
-    OP_KS_CPU_EXECUTE_PROCESS, // paquete = [pid]
-    OP_KS_CPU_INTERRUPT, // paquete = [pid][motivo de interrpcion]
 
     // KS <-> KM
 

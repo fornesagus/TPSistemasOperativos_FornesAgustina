@@ -197,7 +197,7 @@ void* conexion_kernel_scheduler (void* args) {
         }
 
         switch (cod_op) {
-            case OP_KS_CPU_EXECUTE_PROCESS: {
+            case OP_KS_CPU_DISPATCH: {
                 t_list* valores = recibir_paquete(socket_conexion);
                 pid_actual = *(int*)list_get(valores, 0);
                 log_info(logger, "PID a ejecutar: %d", pid_actual);
@@ -209,7 +209,7 @@ void* conexion_kernel_scheduler (void* args) {
                 destruir_paquete(request);
                 break;
             }
-            case OP_KS_CPU_INTERRUPT: {
+            case OP_KS_CPU_INTERRUPT_CLOCK: {
                 t_list* lista = recibir_paquete(socket_conexion_kernel_scheduler);
                 motivo_de_interrupcion = *(int*)list_get(lista,0);
                 break;
@@ -786,7 +786,7 @@ void actualizarPC(){
 }
 
 void devolver_motivo_interrupcion_a_ks(){
-    t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT_CLOCK, crear_buffer());
     agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
     agregar_a_paquete(paquete, &motivo_de_interrupcion,sizeof(t_motivo_interrupcion));
     enviar_paquete(paquete, socket_conexion_kernel_scheduler);

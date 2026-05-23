@@ -222,7 +222,7 @@ void enviar_dispatch_a_cpu(t_cpu* cpu, t_pcb* pcb) {
     t_paquete* paquete = crear_paquete(OP_KS_CPU_DISPATCH, crear_buffer());
 
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
-    agregar_a_paquete(paquete, &(pcb->pc), sizeof(int));
+    //agregar_a_paquete(paquete, &(pcb->pc), sizeof(int));
 
     enviar_paquete(paquete, cpu->socket_dispatch);
     destruir_paquete(paquete);
