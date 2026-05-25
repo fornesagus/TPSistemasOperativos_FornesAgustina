@@ -118,14 +118,14 @@ void* atender_kernel_scheduler(void* args) {
 
             
                 t_list* valores_paquete = recibir_paquete(socket_cliente);
-                t_pcb_memoria* pcb = malloc(sizeof(t_pcb_memoria));
+                t_pcb_memoria* pcb = t_pcb_memoria_create();
 
                 int pid = *((int*)list_get(valores_paquete,0));
-                char* path_instrucciones = strdup((char*)list_get(valores_paquete,1));
+                pcb->path_instrucciones = strdup((char*)list_get(valores_paquete,1));
                 
-                pcb->path_instrucciones = path_instrucciones;
+                
                 dictionary_put(diccionario_procesos, string_itoa(pid), pcb); // se agrega al diccionario con el PID como clave, y el PCB como valor.
-                agregar_instrucciones_a_diccionario(pid, path_instrucciones, logger); // función para agregar las instrucciones del proceso al diccionario de instrucciones, con el PID como clave y la lista de instrucciones como valor.
+                agregar_instrucciones_a_diccionario(pid, pcb->path_instrucciones, logger); // función para agregar las instrucciones del proceso al diccionario de instrucciones, con el PID como clave y la lista de instrucciones como valor.
                 list_destroy_and_destroy_elements(valores_paquete, free);
                 break;
             }
@@ -269,8 +269,15 @@ void* atender_cpu(void* args) {
     while (1)
     {
         int cod_op = recibir_cod_op(socket_cliente);
-        if (cod_op <= 0) { // Recibe la operación del cliente
-            log_error(logger, "El cliente CPU se ha desconectado o ha ocurrido un error al recibir la operación.");
+        if (cod_op == 0) { // Recibe la operación del cliente
+            log_error(logger, "El cliente CPU se ha desconectado ");
+            close(socket_cliente);
+            free(cliente_args);
+
+            return NULL;
+        }
+        else if (cod_op < 0) {
+            log_error(logger, "Error al recibir la operación del cliente CPU.");
             close(socket_cliente);
             free(cliente_args);
 
@@ -281,9 +288,10 @@ void* atender_cpu(void* args) {
         {
             
             case OP_CPU_KM_INSTR_REQUEST: { // CPU pide instrucción, nos pasa como valor el PC, y le respondemos con la instrucción correspondiente a ese PC.
+                log_info(logger, "Solicitud de instrucción recibida desde CPU");
                 t_list* valores = recibir_paquete(socket_cliente);
-                int pid = *(int*)list_get(valores, 0);
-                int pc  = *(int*)list_get(valores, 1);
+                uint32_t pid = *(uint32_t*)list_get(valores, 0);
+                uint32_t pc  = *(uint32_t*)list_get(valores, 1);
                 char* instruccion = obtener_instruccion(pid, pc, logger);
                 if (instruccion == NULL) {
                     log_error(logger, "No se pudo obtener la instrucción para PID: %d, PC: %d", pid, pc);
@@ -294,7 +302,7 @@ void* atender_cpu(void* args) {
 
                 log_info(logger, "## PID: %d - Obtener instruccion: %d - Instruccion: %s", pid, pc, instruccion);
                 t_paquete* resp = crear_paquete(OP_KM_CPU_INSTR_REQUEST_RESP, crear_buffer());
-                agregar_a_paquete(resp, instruccion, strlen(instruccion) + 1);
+                agregar_a_paquete(resp, instruccion, strlen(instruccion));
                 enviar_paquete(resp, socket_cliente);
                 destruir_paquete(resp);
 
@@ -305,23 +313,24 @@ void* atender_cpu(void* args) {
             case OP_CPU_KM_CONTEXT_REQUEST: { // CPU pide contexto de ejecucion, nos pasa como valor el PID, y le respondemos con los registros.
                 
                 t_list* valores = recibir_paquete(socket_cliente);
-                int pid = *(int*)list_get(valores, 0);
-                t_registros_cpu* registros = obtener_contexto_ejecucion(pid, logger);
+                int* pid = (int*)list_get(valores, 0);
+                log_info(logger,"## PID: %d - Solicitud de contexto de ejecución", *pid);
+                t_exec_context* contexto_exec = obtener_contexto_ejecucion(*pid, logger);
                 t_paquete* resp = crear_paquete(OP_KM_CPU_CONTEXT_REQUEST_RESP, crear_buffer());
-                void* stream_registros = serializar_t_registros_cpu(registros);
-                agregar_a_paquete(resp, &pid, sizeof(int)); //agregamos el PID al paquete para que el CPU sepa a qué proceso corresponden los registros.
-                agregar_a_paquete(resp, stream_registros, 7*sizeof(uint32_t)+4*sizeof(uint8_t)); //tamaño total del stream de registros
+                void* stream_context = serializar_t_exec_context(contexto_exec);
+                agregar_a_paquete(resp, pid, sizeof(int)); //agregamos el PID al paquete para que el CPU sepa a qué proceso corresponden los registros.
+                agregar_a_paquete(resp, stream_context, (7*sizeof(uint32_t)+4*sizeof(uint8_t))); //tamaño total del stream de registros
                 enviar_paquete(resp, socket_cliente);
                 destruir_paquete(resp);
-                free(stream_registros);
+                free(stream_context);
                 list_destroy_and_destroy_elements(valores, free);
                 break;
             }       
             case OP_CPU_KM_SET_CONTEXTO: {// CPU nos envía el contexto actualizado (los registros actualizados) debido a una interrupcion.
                 t_list* valores = recibir_paquete(socket_cliente);
-                int pid = *(int*)list_get(valores, 0);
-                t_registros_cpu* regs = deserializar_t_registros_cpu (list_get(valores, 1));
-                actualizar_contexto_ejecucion(pid, regs, logger);
+                int* pid = (int*)list_get(valores, 0);
+                t_exec_context* regs = deserializar_t_exec_context (list_get(valores, 1));
+                actualizar_contexto_ejecucion(*pid, regs, logger);
                 enviar_cod_op(socket_cliente_scheduler, OP_KM_CPU_SET_CONTEXTO_DONE); //avisamos al kernel scheduler que se actualizó el contexto, para que pueda actualizarlo también en su diccionario.
             
                 list_destroy_and_destroy_elements(valores, free);

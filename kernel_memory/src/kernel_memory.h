@@ -17,19 +17,7 @@ typedef struct {
     int size_total;
 } t_swap;
 
-typedef struct {
-    uint32_t PC;
-    uint8_t AX;
-    uint8_t BX;
-    uint8_t CX;
-    uint8_t DX;
-    uint32_t EAX;
-    uint32_t EBX;
-    uint32_t ECX;
-    uint32_t EDX;
-    uint32_t SI;
-    uint32_t DI;
-} t_registros_cpu;
+
 typedef struct {
     int id;
     int base;//direccion fisica global.
@@ -39,7 +27,7 @@ typedef struct {
 typedef struct {
     //int PID; se supone que esta el la clave del diccionario, no hace falta que esté acá también, pero si se quiere poner no hay problema.
     char* path_instrucciones;
-    t_registros_cpu registros;
+    t_exec_context* contexto_exec;
     t_list* segmentos; // Lista de t_segmentos, cada uno con base y size.
 }t_pcb_memoria;
 
@@ -63,12 +51,12 @@ typedef struct {
 void agregar_instrucciones_a_diccionario(int pid, char* path, t_log* logger);
 char* obtener_instruccion(int pid, int pc, t_log* logger);
 void enviar_intruccion_a_cpu(int socket, t_log* logger, char* instruccion);
-void enviar_contexto_a_cpu(int socket, t_log* logger, t_registros_cpu* registros);
-t_registros_cpu* obtener_contexto_ejecucion(int pid, t_log* logger);
-void actualizar_contexto_ejecucion(int pid, t_registros_cpu* registros, t_log* logger);
+t_exec_context* obtener_contexto_ejecucion(int pid, t_log* logger);
+void actualizar_contexto_ejecucion(int pid, t_exec_context* contexto_actualizado, t_log* logger);
 void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_cliente);
-void* serializar_t_registros_cpu (t_registros_cpu* registros);
-t_registros_cpu* deserializar_t_registros_cpu (void* stream) ;
+t_pcb_memoria* t_pcb_memoria_create();
+t_exec_context* t_exec_context_create();
+t_programa* t_programa_create();
 
 extern t_dictionary* diccionario_procesos; 
 extern t_dictionary* diccionario_instrucciones;

@@ -1,6 +1,7 @@
 #include "kernel_memory.h"
 #include "kernel_conexiones.h"
 
+const char* SCRIPTS_BASEPATH="/home/utnso/Desktop/tp-2026-1c-Los-Kernel-Panic/kernel_memory/programas/";
 
 t_list* lista_memorias; // Lista para almacenar las memorias conectadas
 t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
@@ -106,110 +107,144 @@ void enviar_intruccion_a_cpu(int socket_cliente, t_log* logger, char* instruccio
 
 
 void agregar_instrucciones_a_diccionario(int pid, char* path_instrucciones, t_log* logger) {
-    // Aquí iría la lógica para leer el archivo de instrucciones a partir del path recibido, y agregar la lista de instrucciones al diccionario de instrucciones, con el PID como clave.
-    t_programa* programa = malloc(sizeof(t_programa));
-    programa->instrucciones = list_create();
-    programa->cantidad = 0;
 
-    // CREADO POR IA, REVISAR---------------------------
-    FILE* archivo = fopen(path_instrucciones, "r");
+    t_programa* programa = t_programa_create();
+
+    char path_completo[512];
+
+    snprintf(
+        path_completo,
+        sizeof(path_completo),
+        "%s/%s",
+        SCRIPTS_BASEPATH,
+        path_instrucciones
+    );
+
+    FILE* archivo = fopen(path_completo, "r");
+
     if (archivo == NULL) {
-        log_error(logger, "No se pudo abrir el archivo de instrucciones: %s", path_instrucciones);
-        dictionary_put(diccionario_programas, string_itoa(pid), programa);
+
+        log_error(
+            logger,
+            "No se pudo abrir el archivo de instrucciones: %s",
+            path_completo
+        );
+
+        dictionary_put(
+            diccionario_programas,
+            string_itoa(pid),
+            programa
+        );
+
         return;
     }
 
-    char buffer[256];
-    while (fgets(buffer, sizeof(buffer), archivo) != NULL) {
-        size_t len = strlen(buffer);
-        if (len > 0 && buffer[len - 1] == '\n') {
-            buffer[len - 1] = '\0';
+    char* linea = NULL;
+    size_t capacidad = 0;
+
+    while (getline(&linea, &capacidad, archivo) != -1) {
+
+        linea[strcspn(linea, "\n")] = '\0';
+
+        if (strlen(linea) == 0) {
+            continue;
         }
-        char* instruccion = strdup(buffer);
+
+        char* instruccion = strdup(linea);
+
         if (instruccion == NULL) {
-            log_error(logger, "No se pudo asignar memoria para una instrucción del proceso %d", pid);
-            fclose(archivo);
-            dictionary_put(diccionario_programas, string_itoa(pid), programa);
-            return;
+
+            log_error(
+                logger,
+                "No se pudo asignar memoria para una instrucción del proceso %d",
+                pid
+            );
+
+            break;
         }
+
         list_add(programa->instrucciones, instruccion);
+
         programa->cantidad++;
     }
-    // FIN CREADO POR IA, REVISAR-------------------------
+
+    free(linea);
+
     fclose(archivo);
-    dictionary_put(diccionario_programas, string_itoa(pid), programa); //preguntar
-    log_info(logger, "Se agregaron %d instrucciones del proceso %d al diccionario", programa->cantidad, pid);
+
+    dictionary_put(
+        diccionario_programas,
+        string_itoa(pid),
+        programa
+    );
+
+    log_info(
+        logger,
+        "Se agregaron %d instrucciones del proceso %d al diccionario",
+        programa->cantidad,
+        pid
+    );
 }
 
-
-
-
-
-void enviar_contexto_a_cpu(int socket_cliente, t_log* logger, t_registros_cpu* registros) {
-    t_paquete* paquete = crear_paquete(3, crear_buffer());
-    agregar_a_paquete(paquete, registros, sizeof(t_registros_cpu));
-    enviar_paquete(paquete, socket_cliente);
-    destruir_paquete(paquete);
-}
-
-t_registros_cpu* obtener_contexto_ejecucion(int pid, t_log* logger) {
-    t_pcb_memoria* pcb = dictionary_get(diccionario_procesos, string_itoa(pid));
+t_exec_context* obtener_contexto_ejecucion(int pid, t_log* logger) {
+    char* pid_str = string_itoa(pid);
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(diccionario_procesos, pid_str);
 
     if (pcb == NULL) {
         log_error(logger, "No se encontró el contexto para PID: %d", pid);
         return NULL;
     }
     log_info(logger, "Contexto de ejecución obtenido para PID: %d", pid);
-    return &(pcb->registros);
+    free(pid_str);  
+    return (pcb->contexto_exec);
 }
 
 
-void actualizar_contexto_ejecucion(int pid, t_registros_cpu* registros_actualizados, t_log* logger) {
-    t_pcb_memoria* pcb = dictionary_get(diccionario_procesos, string_itoa(pid));
+void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizados, t_log* logger) {
+    char* pid_str = string_itoa(pid);
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(diccionario_procesos, pid_str);
 
     if (pcb == NULL) {
         log_error(logger, "No se encontró el PCB para PID: %d", pid);
         return;
     }
-
-    pcb->registros = *registros_actualizados;
+    *(pcb->contexto_exec) = *(registros_actualizados);
 
     log_info(logger, "Contexto actualizado para PID: %d", pid);
+    free(pid_str);
 }
 
 
 
-void* serializar_t_registros_cpu (t_registros_cpu* registros) {
-    void* stream = malloc(7*sizeof(uint32_t)+4*sizeof(uint8_t)); //tamaño total del stream de registros
-    memcpy(stream, &registros->PC, sizeof(uint32_t));
-    memcpy(stream + sizeof(uint32_t), &registros->AX, sizeof(uint8_t));
-    memcpy(stream + sizeof(uint32_t) + sizeof(uint8_t), &registros->BX, sizeof(uint8_t));
-    memcpy(stream + sizeof(uint32_t) + 2*sizeof(uint8_t), &registros->CX, sizeof(uint8_t));
-    memcpy(stream + sizeof(uint32_t) + 3*sizeof(uint8_t), &registros->DX, sizeof(uint8_t));
-    memcpy(stream + sizeof(uint32_t) + 4*sizeof(uint8_t), &registros->EAX, sizeof(uint32_t));
-    memcpy(stream + sizeof(uint32_t)*2 + 4*sizeof(uint8_t), &registros->EBX, sizeof(uint32_t));
-    memcpy(stream + sizeof(uint32_t)*3 + 4*sizeof(uint8_t), &registros->ECX, sizeof(uint32_t));
-    memcpy(stream + sizeof(uint32_t)*4 + 4*sizeof(uint8_t), &registros->EDX, sizeof(uint32_t));
-    memcpy(stream + sizeof(uint32_t)*5 + 4*sizeof(uint8_t), &registros->SI, sizeof(uint32_t));
-    memcpy(stream + sizeof(uint32_t)*6 + 4*sizeof(uint8_t), &registros->DI, sizeof(uint32_t));
 
-    return stream;
+t_pcb_memoria* t_pcb_memoria_create() {
+    t_pcb_memoria* pcb = malloc(sizeof(t_pcb_memoria));
+    pcb->path_instrucciones = NULL; // Inicializamos con una cadena vacía, se asignará el valor real cuando se reciba el paquete del Kernel Scheduler.
+    pcb->contexto_exec = t_exec_context_create();
+    pcb->segmentos = list_create();
+    return pcb;
 }
 
-t_registros_cpu* deserializar_t_registros_cpu (void* stream) {
-    t_registros_cpu* registros = malloc(sizeof(t_registros_cpu));
-    memcpy(&registros->PC, stream, sizeof(uint32_t));
-    memcpy(&registros->AX, stream + sizeof(uint32_t), sizeof(uint8_t));
-    memcpy(&registros->BX, stream + sizeof(uint32_t) + sizeof(uint8_t), sizeof(uint8_t));
-    memcpy(&registros->CX, stream + sizeof(uint32_t) + 2*sizeof(uint8_t), sizeof(uint8_t));
-    memcpy(&registros->DX, stream + sizeof(uint32_t) + 3*sizeof(uint8_t), sizeof(uint8_t));
-    memcpy(&registros->EAX, stream + sizeof(uint32_t) + 4*sizeof(uint8_t), sizeof(uint32_t));
-    memcpy(&registros->EBX, stream + sizeof(uint32_t)*2 + 4*sizeof(uint8_t), sizeof(uint32_t));
-    memcpy(&registros->ECX, stream + sizeof(uint32_t)*3 + 4*sizeof(uint8_t), sizeof(uint32_t));
-    memcpy(&registros->EDX, stream + sizeof(uint32_t)*4 + 4*sizeof(uint8_t), sizeof(uint32_t));
-    memcpy(&registros->SI, stream + sizeof(uint32_t)*5 + 4*sizeof(uint8_t), sizeof(uint32_t));
-    memcpy(&registros->DI, stream + sizeof(uint32_t)*6 + 4*sizeof(uint8_t), sizeof(uint32_t));
-
-    return registros;
-
+t_exec_context* t_exec_context_create() {
+    t_exec_context* contexto = malloc(sizeof(t_exec_context));
+    contexto->PC = 0;
+    contexto->AX = 0;
+    contexto->BX = 0;
+    contexto->CX = 0;
+    contexto->DX = 0;
+    contexto->EAX = 0;
+    contexto->EBX = 0;
+    contexto->ECX = 0;
+    contexto->EDX = 0;
+    contexto->SI = 0;
+    contexto->DI = 0;
+    return contexto;
 }
+
+t_programa* t_programa_create() {
+    t_programa* programa = malloc(sizeof(t_programa));
+    programa->instrucciones = list_create();
+    programa->cantidad = 0;
+    return programa;
+}
+

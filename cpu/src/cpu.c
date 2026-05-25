@@ -50,6 +50,11 @@ int main(int argc, char* argv[]) {
     g_contexto_ejecucion = malloc(sizeof(t_exec_context));
     g_instruccion_actual = malloc(sizeof(t_instruccion));
 
+    /* Inicializar campos para evitar accesos a basura */
+    g_instruccion_actual->nombre = NULL;
+    g_instruccion_actual->tokens = NULL;
+    g_instruccion_actual->funcion = NULL;
+
     if(argc < 2){
         printf("Uso: ./cpu [config] [id_proceso]\n");
         return EXIT_FAILURE;
@@ -96,8 +101,14 @@ void* conexion_kernel_memory (void* args) {
 
     while (1) {
         int cod_op = recibir_cod_op(socket_conexion);
-        if (cod_op <= 0) { 
-            log_error(logger, "El servidor (kernel_Memory) se ha desconectado o ha ocurrido un error al recibir la operación.");
+        if (cod_op == 0) { 
+            log_error(logger, "El servidor (kernel_Memory) se ha desconectado ");
+            close(socket_conexion);
+
+            return NULL;
+        }
+        else if (cod_op < 0) {
+            log_error(logger, "Error al recibir la operación del cliente Kernel Memory.");
             close(socket_conexion);
 
             return NULL;
@@ -109,7 +120,7 @@ void* conexion_kernel_memory (void* args) {
                 //ME LLEGA EL CONTEXTO DE PROCESO (TODOS LOS REGISTROS) 
                 log_info(logger, "Contexto de ejecución recibido desde Kernel Memory");
                 t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
-                uint32_t pid = *(int*)list_get(valores, 0);
+                uint32_t pid = *(uint32_t*)list_get(valores, 0);
                 t_exec_context* contexto_recibido = deserializar_t_exec_context(list_get(valores, 1));
                 if (pid != g_pid_actual) {
                     log_warning(logger, "El PID recibido en la respuesta de contexto no coincide con el PID actual. Se ignorará esta respuesta.");
@@ -117,7 +128,6 @@ void* conexion_kernel_memory (void* args) {
                     break;
                 }
                 g_pid_actual = pid;
-                list_remove_and_destroy_element(valores,0,free); //para quitar el pid de la lista de valores y quedarnos solo con los registros.
                 actualizar_contexto_ejecucion(contexto_recibido); //actualiza el contexto de ejecución global con los registros recibidos de kernel memory.
                 log_info(logger,"contexto actualizado");
                 list_destroy_and_destroy_elements(valores, free);
@@ -143,11 +153,13 @@ void* conexion_kernel_memory (void* args) {
                 check_interrupt(); //SI NO HAY INTERRUPCION SE EJECUTA FETCH NUEVAMENTE CON EL PC NUEVO
                 //SI HAY INTERRUPCION NO SE REALIZA FETCH
                 //VIENE OTRO PROCESO              
-               
+               break;
             }    
-            default:
+            default:{
                 log_warning(logger, "Código de operación desconocido recibido: %d", cod_op);
                 break;
+            }
+                
         }
 
 
@@ -203,11 +215,12 @@ void* conexion_kernel_scheduler (void* args) {
                 t_list* valores = recibir_paquete(socket_conexion);
                 pid_actual = *(int*)list_get(valores, 0);
                 log_info(logger, "PID a ejecutar: %d", pid_actual);
-                list_destroy_and_destroy_elements(valores, free);
+                
 
                 t_paquete* request = crear_paquete(OP_CPU_KM_CONTEXT_REQUEST, crear_buffer());
                 agregar_a_paquete(request, &pid_actual, sizeof(int));
                 enviar_paquete(request, socket_conexion_kernel_memory); //avisamos a kernel memory que el cpu necesita el contexto de ejecución del proceso.
+                list_destroy_and_destroy_elements(valores, free);
                 destruir_paquete(request);
                 break;
             }
@@ -455,7 +468,7 @@ int instruccion_a_codigo(char* instruccion) {
     } else if (strcmp(instruccion, "EXIT") == 0) {
         resultado = INSTRUCCION_EXIT;
     }
-    return -1;
+    return resultado;
     
 }
 //==========================================================
@@ -797,20 +810,3 @@ void devolver_motivo_interrupcion_a_ks(){
 
 
 
-t_exec_context* deserializar_t_exec_context (void* stream) {
-    t_exec_context* registros = malloc(sizeof(t_exec_context));
-    memcpy(&registros->PC, stream, sizeof(uint32_t));
-    memcpy(&registros->AX, stream + sizeof(uint32_t), sizeof(uint8_t));
-    memcpy(&registros->BX, stream + sizeof(uint32_t) + sizeof(uint8_t), sizeof(uint8_t));
-    memcpy(&registros->CX, stream + sizeof(uint32_t) + 2*sizeof(uint8_t), sizeof(uint8_t));
-    memcpy(&registros->DX, stream + sizeof(uint32_t) + 3*sizeof(uint8_t), sizeof(uint8_t));
-    memcpy(&registros->EAX, stream + sizeof(uint32_t) + 4*sizeof(uint8_t), sizeof(uint32_t));
-    memcpy(&registros->EBX, stream + sizeof(uint32_t)*2 + 4*sizeof(uint8_t), sizeof(uint32_t));
-    memcpy(&registros->ECX, stream + sizeof(uint32_t)*3 + 4*sizeof(uint8_t), sizeof(uint32_t));
-    memcpy(&registros->EDX, stream + sizeof(uint32_t)*4 + 4*sizeof(uint8_t), sizeof(uint32_t));
-    memcpy(&registros->SI, stream + sizeof(uint32_t)*5 + 4*sizeof(uint8_t), sizeof(uint32_t));
-    memcpy(&registros->DI, stream + sizeof(uint32_t)*6 + 4*sizeof(uint8_t), sizeof(uint32_t));
-
-    return registros;
-
-}

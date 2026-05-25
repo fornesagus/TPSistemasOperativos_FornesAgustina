@@ -23,6 +23,21 @@ typedef enum{
     COMPACTACION
 } t_motivo_interrupcion;
 
+typedef struct 
+{
+    uint32_t PC;
+    uint8_t AX;
+    uint8_t BX;
+    uint8_t CX;
+    uint8_t DX;
+    uint32_t EAX;
+    uint32_t EBX;
+    uint32_t ECX;
+    uint32_t EDX;
+    uint32_t SI;
+    uint32_t DI;
+} t_exec_context;
+
 typedef enum {
 
 /*   
@@ -49,9 +64,9 @@ typedef enum {
 
     // KM <-> CPU
     // Pedido de instrucciones
-    OP_CPU_KM_INSTR_REQUEST, // paquete = [PID,PC]
+    OP_CPU_KM_INSTR_REQUEST=1, // paquete = [PID,PC]
     OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
-    OP_CPU_KM_INSTR_REQUEST_RESP,
+    
 
 
     OP_CPU_KM_SET_CONTEXTO, // paquete = [pid, [PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ]
@@ -200,5 +215,10 @@ void destruir_paquete(t_paquete* paquete);
 
 //Recibe un paquete completo desde el socket. Importante hacer despues de recibir el código de operación para saber qué tipo de paquete se espera recibir.
 t_list* recibir_paquete(int socket_cliente);
+
+
+void* serializar_t_exec_context (t_exec_context* registros);
+
+t_exec_context* deserializar_t_exec_context (void* stream) ;
 
 #endif
