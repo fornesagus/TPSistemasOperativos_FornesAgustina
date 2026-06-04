@@ -15,7 +15,7 @@ static int contador_cpu = 0;
 
 t_list *cpus_conectadas;
 t_list *ios_conectadas;
-t_list* mutexes;
+t_list* lista_mutex;
 
 // COLAS
 t_queue *cola_new;
@@ -756,6 +756,121 @@ void manejar_stdout(t_cpu* cpu) {
     (void) tamanio;
 }
 
+//REVISAR ESTAS FUNCIONES DE MUTEX
+void manejar_mutex_create(t_cpu* cpu) {
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
+    char* nombre = strdup((char*) list_get(valores, 0));
+
+    pthread_mutex_lock(&mutex_mutexes);
+
+    t_mutex_kernel* existente = buscar_mutex(nombre);
+
+    if (existente == NULL) {
+        t_mutex_kernel* nuevo = malloc(sizeof(t_mutex_kernel));
+        nuevo->nombre = strdup(nombre);
+        nuevo->pid_duenio = -1;
+        nuevo->cola_bloqueados = queue_create();
+        list_add(mutexes, nuevo);
+    }
+
+    pthread_mutex_unlock(&mutex_mutexes);
+
+    log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", cpu->pcb_ejecutando->pid);
+
+    free(nombre);
+    list_destroy_and_destroy_elements(valores, free);
+}
+
+
+void manejar_mutex_lock(t_cpu* cpu) {
+    t_pcb* pcb = cpu->pcb_ejecutando;
+
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
+    char* nombre = strdup((char*) list_get(valores, 0));
+
+    pthread_mutex_lock(&mutex_mutexes);
+
+    t_mutex_kernel* mutex = buscar_mutex(nombre);
+
+    if (mutex == NULL) {
+        mutex = malloc(sizeof(t_mutex_kernel));
+        mutex->nombre = strdup(nombre);
+        mutex->pid_duenio = -1;
+        mutex->cola_bloqueados = queue_create();
+        list_add(mutexes, mutex);
+    }
+
+    if (mutex->pid_duenio == -1) {
+        mutex->pid_duenio = pcb->pid;
+
+        pthread_mutex_unlock(&mutex_mutexes);
+
+        log_info(logger, "## (%d) Toma el Mutex %s", pcb->pid, nombre);
+    } else {
+        queue_push(mutex->cola_bloqueados, pcb);
+
+        pthread_mutex_unlock(&mutex_mutexes);
+
+        log_info(logger, "## (%d) - Solicitó syscall: MUTEX_LOCK", pcb->pid);
+
+        cambiar_estado(pcb, BLOCK);
+
+        pthread_mutex_lock(&mutex_block);
+        queue_push(cola_block, pcb);
+        pthread_mutex_unlock(&mutex_block);
+
+        liberar_cpu(cpu);
+    }
+
+    free(nombre);
+    list_destroy_and_destroy_elements(valores, free);
+}
+
+void manejar_mutex_unlock(t_cpu* cpu) {
+    t_pcb* pcb = cpu->pcb_ejecutando;
+
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
+    char* nombre = strdup((char*) list_get(valores, 0));
+
+    pthread_mutex_lock(&mutex_mutexes);
+
+    t_mutex_kernel* mutex = buscar_mutex(nombre);
+
+    if (mutex == NULL || mutex->pid_duenio != pcb->pid) {
+        pthread_mutex_unlock(&mutex_mutexes);
+        log_error(logger, "PID %d intentó liberar mutex %s que no posee", pcb->pid, nombre);
+        free(nombre);
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
+
+    log_info(logger, "## (%d) Libera el Mutex %s", pcb->pid, nombre);
+
+    if (queue_is_empty(mutex->cola_bloqueados)) {
+        mutex->pid_duenio = -1;
+    } else {
+        t_pcb* desbloqueado = queue_pop(mutex->cola_bloqueados);
+        mutex->pid_duenio = desbloqueado->pid;
+
+        cambiar_estado(desbloqueado, READY);
+
+        pthread_mutex_lock(&mutex_ready);
+        queue_push(cola_ready, desbloqueado);
+        pthread_mutex_unlock(&mutex_ready);
+
+        sem_post(&sem_procesos_ready);
+
+        log_info(logger, "## (%d) Toma el Mutex %s", desbloqueado->pid, nombre);
+    }
+
+    pthread_mutex_unlock(&mutex_mutexes);
+
+    free(nombre);
+    list_destroy_and_destroy_elements(valores, free);
+}
+
+
+// ======== MAIN ========
 int modulos_permitidos[] = {MODULE_CPU, MODULE_IO};
 
 int main(int argc, char *argv[])
@@ -811,11 +926,14 @@ int main(int argc, char *argv[])
 
     cpus_conectadas = list_create();
     ios_conectadas = list_create();
-
+    
 
     log_info(logger, "Colas inicializadas");
 
     // # Mutex #
+    lista_mutex = list_create();
+    pthread_mutex_init(&mutex_mutexes, NULL);
+
     pthread_mutex_init(&mutex_new, NULL);
     pthread_mutex_init(&mutex_ready, NULL);
     pthread_mutex_init(&mutex_block, NULL);
