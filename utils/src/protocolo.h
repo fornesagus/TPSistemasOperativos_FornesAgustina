@@ -90,30 +90,29 @@ typedef enum {
     OP_KS_CPU_DISPATCH,
     OP_KS_CPU_INTERRUPT_CLOCK,  
 
-    OP_CPU_KS_EXIT,
-    OP_CPU_KS_SLEEP,           
-    OP_CPU_KS_STDIN,           
-    OP_CPU_KS_STDOUT,
-    OP_CPU_KS_IO,
-    OP_CPU_KS_PAGE_FAULT,
-    OP_CPU_KS_INIT_PROC,       
-    OP_CPU_KS_MUTEX_CREATE,    
-    OP_CPU_KS_MUTEX_LOCK,      
-    OP_CPU_KS_MUTEX_UNLOCK,    
+    //Para mandar sycall al KS
+    OP_CPU_KS_MUTEX_CREATE_REQUEST,
+    OP_CPU_KS_MUTEX_LOCK_REQUEST,
+    OP_CPU_KS_MUTEX_UNLOCK_REQUEST,
+    OP_CPU_KS_MEM_ALLOC_REQUEST,
+    OP_CPU_KS_MEM_FREE_REQUEST,
+    OP_CPU_KS_SLEEP_REQUEST,
+    OP_CPU_KS_STDOUT_REQUEST,
+    OP_CPU_KS_STDIN_REQUEST,
+    OP_CPU_KS_INIT_PROC_REQUEST,
+    OP_CPU_KS_EXIT_REQUEST,
     OP_CPU_KS_QUANTUM,    // CPU devuelve proceso por interrupción de quantum
-
 
     // KS <-> KM
 
-    // Lectura
+    ///Lectura
     OP_KS_KM_READ,
     OP_KM_KS_READ_RESP,
 
-    // Escritura
+    /// Escritura
     OP_KS_KM_WRITE,
     OP_KM_KS_WRITE_DONE,
 
-    //
     OP_KS_KM_NEW_PROCESS, // paquete = [pid, size_proceso]
     OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
 
@@ -140,19 +139,10 @@ typedef enum {
     OP_SW_KM_ESCRITURA_BLOQUE_ACK, // paquete = [nro_bloque]
 
     // Para manejar desconecion 
-    OP_MS_DISCONNECT,
+    OP_MS_DISCONNECT
 
-    // Para mandar sycall al KS /// CPU <-> KS
-    OP_CPU_KS_MUTEX_CREATE_REQUEST,
-    OP_CPU_KS_MUTEX_LOCK_REQUEST,
-    OP_CPU_KS_MUTEX_UNLOCK_REQUEST,
-    OP_CPU_KS_MEM_ALLOC_REQUEST,
-    OP_CPU_KS_MEM_FREE_REQUEST,
-    OP_CPU_KS_SLEEP_REQUEST,
-    OP_CPU_KS_STDOUT_REQUEST,
-    OP_CPU_KS_STDIN_REQUEST,
-    OP_CPU_KS_INIT_PROC_REQUEST,
-    OP_CPU_KS_EXIT_REQUEST
+  
+
 
 
 } op_code;

@@ -9,10 +9,13 @@ char **algoritmos_cmn;
 int rr_quantum;
 int conexion_memoria;
 
+
 static int contador_pid = 0;
 static int contador_cpu = 0;
+
 t_list *cpus_conectadas;
 t_list *ios_conectadas;
+t_list* mutexes;
 
 // COLAS
 t_queue *cola_new;
@@ -21,6 +24,7 @@ t_queue *cola_block;
 t_queue *cola_exit;
 
 // MUTEX
+pthread_mutex_t mutex_mutexes;
 pthread_mutex_t mutex_new;
 pthread_mutex_t mutex_ready;
 pthread_mutex_t mutex_block;
@@ -403,40 +407,39 @@ void *atender_cpu(void *arg)
         // Syscall, fin de proceso, bloquero por IO, etc
         switch (cod_op)
         {
-        case OP_CPU_KS_EXIT:
-            manejar_exit(cpu);
-            break;
-        //Instrucciones relacionadas con IO
-        case OP_CPU_KS_SLEEP:
-            manejar_sleep(cpu);
-            break;
-
-        case OP_CPU_KS_STDIN:
-            manejar_stdin(cpu);
-            break;
-
-        case OP_CPU_KS_STDOUT:
-            manejar_stdout(cpu);
-            break;
-
-        case OP_CPU_KS_INIT_PROC:
-            manejar_init_proc(cpu);
-            break;
-
         case OP_CPU_KS_QUANTUM:
             manejar_quantum_completo(cpu);
             break;
-
-        case OP_CPU_KS_MUTEX_CREATE:
-            // manejar_mutex_create(cpu);
+        case OP_CPU_KS_SLEEP_REQUEST:
+            manejar_sleep(cpu);
             break;
 
-        case OP_CPU_KS_MUTEX_LOCK:
-            // manejar_mutex_lock(cpu);
+        case OP_CPU_KS_STDIN_REQUEST:
+            manejar_stdin(cpu);
             break;
 
-        case OP_CPU_KS_MUTEX_UNLOCK:
-            // manejar_mutex_unlock(cpu);
+        case OP_CPU_KS_STDOUT_REQUEST:
+            manejar_stdout(cpu);
+            break;
+
+        case OP_CPU_KS_INIT_PROC_REQUEST:
+            manejar_init_proc(cpu);
+            break;
+
+        case OP_CPU_KS_EXIT_REQUEST:
+            manejar_exit(cpu);
+            break;
+            
+        case OP_CPU_KS_MUTEX_CREATE_REQUEST:
+            manejar_mutex_create(cpu);
+            break;
+
+        case OP_CPU_KS_MUTEX_LOCK_REQUEST:
+            manejar_mutex_lock(cpu);
+            break;
+
+        case OP_CPU_KS_MUTEX_UNLOCK_REQUEST:
+            manejar_mutex_unlock(cpu);
             break;
 
         default:

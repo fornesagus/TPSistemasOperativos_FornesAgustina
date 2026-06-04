@@ -801,7 +801,7 @@ void actualizarPC(){
 }
 
 void devolver_motivo_interrupcion_a_ks(){
-    t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT_CLOCK, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_CPU_KS_QUANTUM, crear_buffer());
     agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
     agregar_a_paquete(paquete, &motivo_de_interrupcion,sizeof(t_motivo_interrupcion));
     enviar_paquete(paquete, socket_conexion_kernel_scheduler);

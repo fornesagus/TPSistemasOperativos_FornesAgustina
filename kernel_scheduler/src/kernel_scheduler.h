@@ -46,12 +46,12 @@ typedef struct {
     bool libre;
     t_pcb* pcb_ejecutando;
 } t_cpu;
-
+//modificar los nombres de los structs
 typedef enum {
     IO_STDIN,
     IO_STDOUT,
     IO_SLEEP
-} tipo_io_KS;
+} tipo_io_KS; 
 
 typedef struct {
     tipo_io_KS tipo;
@@ -60,6 +60,11 @@ typedef struct {
     t_pcb* pcb_bloqueado;
 } t_io_kernel;
 
+typedef struct {
+    char* nombre;
+    int pid;
+    t_queue* cola_bloqueados;
+} t_mutex_kernel;
 
 int generar_pid(void);
 t_pcb* crear_pcb(char* path, int prioridad);
@@ -93,6 +98,11 @@ tipo_io_KS tipo_io_desde_string(char* tipo);
 void bloqueado_io(t_cpu* cpu);
 void finalizar_io(t_io_kernel* io);
 t_io_kernel* io_libre(tipo_io_KS tipo);
+
+void manejar_mutex_create(t_cpu* cpu);
+void manejar_mutex_lock(t_cpu* cpu);
+void manejar_mutex_unlock(t_cpu* cpu);
+t_mutex_kernel* buscar_mutex(char* nombre);
 
 
 
