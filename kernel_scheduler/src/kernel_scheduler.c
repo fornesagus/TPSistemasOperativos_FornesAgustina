@@ -257,8 +257,8 @@ void manejar_init_proc(t_cpu *cpu)
         return;
     }
 
-    char *path_nuevo = strdup((char *)list_get(valores, 0));
-    int prioridad = *((int *)list_get(valores, 1));
+    char *path_nuevo = strdup((char *)list_get(valores, 1));
+    int prioridad = *((int *)list_get(valores, 2));
 
     log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", pcb_actual->pid);
 
@@ -286,13 +286,19 @@ void manejar_exit(t_cpu *cpu)
 {
     t_pcb *pcb = cpu->pcb_ejecutando;
 
+    
+    // CPU manda un paquete junto con el opcode de EXIT. No lo usamos pero hay que "consumirlo" para no dejar basura en el socket
+        
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
+    list_destroy_and_destroy_elements(valores, free);
+
     if (pcb == NULL)
     {
         log_error(logger, "CPU %d aviso EXIT pero no tenia PCB ejecutando", cpu->id_cpu);
         return;
     }
 
-    log_info(logger, "## (%d) - Solicito syscall: EXIT", pcb->pid);
+    log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
 
     cambiar_estado(pcb, EXIT);
 
@@ -300,7 +306,7 @@ void manejar_exit(t_cpu *cpu)
     queue_push(cola_exit, pcb);
     pthread_mutex_unlock(&mutex_exit);
 
-    log_info(logger, "##(%d) Finalizo su ejecucion con motivo de SUCESS", pcb->pid);
+    log_info(logger, "## (%d) finalizó su ejecución con motivo de SUCCESS", pcb->pid);
 
     liberar_cpu(cpu);
 }
@@ -308,6 +314,23 @@ void manejar_exit(t_cpu *cpu)
 void manejar_quantum_completo(t_cpu *cpu)
 {
     t_pcb *pcb = cpu->pcb_ejecutando;
+
+    // CPU devuelve un paquete cuando fue interrumpida por quantum: [pid, motivo_interrupcion]
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
+
+    if (list_size(valores) >= 2)
+    {
+        int pid_recibido = *((int*) list_get(valores, 0));
+        int motivo = *((int*) list_get(valores, 1));
+
+        log_debug(logger,
+                  "CPU %d devolvio PID %d por interrupcion. Motivo: %d",
+                  cpu->id_cpu,
+                  pid_recibido,
+                  motivo);
+    }
+
+    list_destroy_and_destroy_elements(valores, free);
 
     if (pcb == NULL)
     {
@@ -627,7 +650,7 @@ void manejar_sleep(t_cpu* cpu) {
         return;
     }
 
-    int tiempo = *((int*) list_get(valores, 0));
+    int tiempo = *((int*) list_get(valores, 1));
 
     log_info(logger, "## (%d) - Solicitó syscall: SLEEP", pcb->pid);
 
@@ -759,7 +782,7 @@ void manejar_stdout(t_cpu* cpu) {
 //REVISAR ESTAS FUNCIONES DE MUTEX
 void manejar_mutex_create(t_cpu* cpu) {
     t_list* valores = recibir_paquete(cpu->socket_dispatch);
-    char* nombre = strdup((char*) list_get(valores, 0));
+    char* nombre = strdup((char*) list_get(valores, 1));
 
     pthread_mutex_lock(&mutex_mutexes);
 
@@ -768,9 +791,9 @@ void manejar_mutex_create(t_cpu* cpu) {
     if (existente == NULL) {
         t_mutex_kernel* nuevo = malloc(sizeof(t_mutex_kernel));
         nuevo->nombre = strdup(nombre);
-        nuevo->pid_duenio = -1;
+        nuevo->pid_proceso_actual = -1;
         nuevo->cola_bloqueados = queue_create();
-        list_add(mutexes, nuevo);
+        list_add(lista_mutex, nuevo);
     }
 
     pthread_mutex_unlock(&mutex_mutexes);
@@ -786,7 +809,7 @@ void manejar_mutex_lock(t_cpu* cpu) {
     t_pcb* pcb = cpu->pcb_ejecutando;
 
     t_list* valores = recibir_paquete(cpu->socket_dispatch);
-    char* nombre = strdup((char*) list_get(valores, 0));
+    char* nombre = strdup((char*) list_get(valores, 1));    
 
     pthread_mutex_lock(&mutex_mutexes);
 
@@ -795,13 +818,13 @@ void manejar_mutex_lock(t_cpu* cpu) {
     if (mutex == NULL) {
         mutex = malloc(sizeof(t_mutex_kernel));
         mutex->nombre = strdup(nombre);
-        mutex->pid_duenio = -1;
+        mutex->pid_proceso_actual = -1;
         mutex->cola_bloqueados = queue_create();
-        list_add(mutexes, mutex);
+        list_add(lista_mutex, mutex);
     }
 
-    if (mutex->pid_duenio == -1) {
-        mutex->pid_duenio = pcb->pid;
+    if (mutex->pid_proceso_actual == -1) {
+        mutex->pid_proceso_actual = pcb->pid;
 
         pthread_mutex_unlock(&mutex_mutexes);
 
@@ -830,13 +853,13 @@ void manejar_mutex_unlock(t_cpu* cpu) {
     t_pcb* pcb = cpu->pcb_ejecutando;
 
     t_list* valores = recibir_paquete(cpu->socket_dispatch);
-    char* nombre = strdup((char*) list_get(valores, 0));
+    char* nombre = strdup((char*) list_get(valores, 1));
 
     pthread_mutex_lock(&mutex_mutexes);
 
     t_mutex_kernel* mutex = buscar_mutex(nombre);
 
-    if (mutex == NULL || mutex->pid_duenio != pcb->pid) {
+    if (mutex == NULL || mutex->pid_proceso_actual != pcb->pid) {
         pthread_mutex_unlock(&mutex_mutexes);
         log_error(logger, "PID %d intentó liberar mutex %s que no posee", pcb->pid, nombre);
         free(nombre);
@@ -847,10 +870,10 @@ void manejar_mutex_unlock(t_cpu* cpu) {
     log_info(logger, "## (%d) Libera el Mutex %s", pcb->pid, nombre);
 
     if (queue_is_empty(mutex->cola_bloqueados)) {
-        mutex->pid_duenio = -1;
+        mutex->pid_proceso_actual = -1;
     } else {
         t_pcb* desbloqueado = queue_pop(mutex->cola_bloqueados);
-        mutex->pid_duenio = desbloqueado->pid;
+        mutex->pid_proceso_actual = desbloqueado->pid;
 
         cambiar_estado(desbloqueado, READY);
 
@@ -869,6 +892,17 @@ void manejar_mutex_unlock(t_cpu* cpu) {
     list_destroy_and_destroy_elements(valores, free);
 }
 
+t_mutex_kernel* buscar_mutex(char* nombre) {
+    for (int i = 0; i < list_size(lista_mutex); i++) {
+        t_mutex_kernel* mutex = list_get(lista_mutex, i);
+
+        if (strcmp(mutex->nombre, nombre) == 0) {
+            return mutex;
+        }
+    }
+
+    return NULL;
+}
 
 // ======== MAIN ========
 int modulos_permitidos[] = {MODULE_CPU, MODULE_IO};

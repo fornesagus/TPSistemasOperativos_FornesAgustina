@@ -62,7 +62,7 @@ typedef struct {
 
 typedef struct {
     char* nombre;
-    int pid;
+    int pid_proceso_actual;
     t_queue* cola_bloqueados;
 } t_mutex_kernel;
 
