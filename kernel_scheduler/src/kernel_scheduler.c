@@ -1,5 +1,10 @@
 #include "kernel_scheduler.h"
 
+#include "planificacion.h"
+#include "conexiones_modulos.h"
+#include "syscalls_io.h"
+#include "mutex_KS.h"
+
 t_log *logger;
 
 char *algoritmo_planificacion;
@@ -7,8 +12,8 @@ char **algoritmos_cmn;
 int rr_quantum;
 int conexion_memoria;
 
-static int contador_pid = 0;
-static int contador_cpu = 0;
+int contador_pid = 0;
+int contador_cpu = 0;
 
 t_list *cpus_conectadas;
 t_list *ios_conectadas;

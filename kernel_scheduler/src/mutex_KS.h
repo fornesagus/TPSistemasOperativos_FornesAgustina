@@ -6,6 +6,7 @@
 void manejar_mutex_create(t_cpu* cpu);
 void manejar_mutex_lock(t_cpu* cpu);
 void manejar_mutex_unlock(t_cpu* cpu);
+
 t_mutex_kernel* buscar_mutex(char* nombre);
 
 #endif

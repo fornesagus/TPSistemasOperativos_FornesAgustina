@@ -12,11 +12,15 @@
 #include <commons/collections/list.h>
 #include <commons/collections/queue.h>
 
-#include "utils/protocolo.h"
+#include "protocolo.h"
+#include "conexion.h"
+
+
+t_config* config;
 
 // Variables globales compartidas
 extern t_log* logger;
-extern t_config* config;
+
 
 extern char* algoritmo_planificacion;
 extern char** algoritmos_cmn;
@@ -48,6 +52,8 @@ extern pthread_mutex_t mutex_IOs;
 extern sem_t sem_procesos_new;
 extern sem_t sem_procesos_ready;
 extern sem_t sem_cpus_libres;
+
+
 
 // Prototipos generales
 void inicializar_estructuras(void);

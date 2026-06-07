@@ -1,3 +1,5 @@
+#include "planificacion.h"
+#include "kernel_scheduler.h"
 
 int generar_pid()
 {
@@ -39,7 +41,6 @@ void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
     destruir_paquete(paquete);
 }
 
-
 void cambiar_estado(t_pcb *pcb, estadoProceso nuevo_estado)
 {
     estadoProceso anterior = pcb->estado;
@@ -51,7 +52,6 @@ void cambiar_estado(t_pcb *pcb, estadoProceso nuevo_estado)
              estado_a_string(anterior),
              estado_a_string(nuevo_estado));
 }
-
 
 char *estado_a_string(estadoProceso estado)
 {
@@ -212,7 +212,6 @@ void *reloj_quantum(void *arg)
     pthread_mutex_unlock(&mutex_CPUs);
     return NULL;
 }
-
 
 void interrumpir_cpu_por_quantum(t_cpu *cpu, int pid)
 {
