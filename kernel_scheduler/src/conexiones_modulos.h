@@ -1,0 +1,9 @@
+#ifndef CONEXIONES_H
+#define CONEXIONES_H
+
+void* atender_cpu(void* arg);
+void* atender_io(void* arg);
+tipo_io_KS tipo_io_desde_string(char* tipo);
+
+
+#endif
