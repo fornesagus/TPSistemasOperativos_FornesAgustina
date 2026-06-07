@@ -116,6 +116,9 @@ typedef enum {
     OP_KS_KM_NEW_PROCESS, // paquete = [pid, size_proceso]
     OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
 
+    //PROCESOS
+    OP_KS_KM_CREATE_SEGMENT_REQUEST, // paquete = [id_segmento, size_segmento, id_proceso]
+
     //KS <-> SWAP
     OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]
 
