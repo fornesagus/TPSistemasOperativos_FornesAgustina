@@ -1,3 +1,8 @@
+#include "kernel_scheduler.h"
+#include "planificacion.h"
+#include "syscalls_io.h"
+#include "mutex_KS.h"
+
 // Atender CPU
 void *atender_cpu(void *arg)
 {

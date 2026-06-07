@@ -1,3 +1,8 @@
+#include "kernel_scheduler.h"
+#include "planificacion.h"
+#include "syscalls_io.h"
+#include "mutex_KS.h"
+
 // REVISAR ESTAS FUNCIONES DE MUTEX
 void manejar_mutex_create(t_cpu *cpu)
 {

@@ -1,4 +1,7 @@
-
+#include "kernel_scheduler.h"
+#include "planificacion.h"
+#include "syscalls_io.h"
+#include "mutex_KS.h"
 
 void manejar_init_proc(t_cpu *cpu)
 

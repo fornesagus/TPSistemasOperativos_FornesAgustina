@@ -1,30 +1,59 @@
-#ifndef KERNEL_SCHEDULER_H
-#define KERNEL_SCHEDULER_H
+#ifndef KERNEL_SCHEDULER_H_
+#define KERNEL_SCHEDULER_H_
 
 #include <stdio.h>
-#include <stdbool.h>
 #include <stdlib.h>
+#include <stdbool.h>
 #include <pthread.h>
 #include <semaphore.h>
 
 #include <commons/log.h>
 #include <commons/config.h>
-#include <commons/collections/queue.h>
 #include <commons/collections/list.h>
-#include <commons/collections/dictionary.h>
+#include <commons/collections/queue.h>
 
-#include "conexion.h"
-#include "protocolo.h"
-#include "conexiones_modulos.h"
-#include "planificacion.h"
-#include "syscall_io.h"
+#include "utils/protocolo.h"
 
+// Variables globales compartidas
+extern t_log* logger;
+extern t_config* config;
 
-// module_type permitidos[] = {
-//     MODULE_CPU,
-//     MODULE_IO
-// };
+extern char* algoritmo_planificacion;
+extern char** algoritmos_cmn;
+extern int rr_quantum;
+extern int suspension_timeout;
+extern int conexion_memoria;
 
+extern int contador_pid;
+extern int contador_cpu;
+
+extern t_list* cpus_conectadas;
+extern t_list* ios_conectadas;
+extern t_list* lista_mutex;
+
+extern t_queue* cola_new;
+extern t_queue* cola_ready;
+extern t_queue* cola_block;
+extern t_queue* cola_exit;
+
+extern pthread_mutex_t mutex_mutexes;
+extern pthread_mutex_t mutex_new;
+extern pthread_mutex_t mutex_ready;
+extern pthread_mutex_t mutex_block;
+extern pthread_mutex_t mutex_exec;
+extern pthread_mutex_t mutex_CPUs;
+extern pthread_mutex_t mutex_exit;
+extern pthread_mutex_t mutex_IOs;
+
+extern sem_t sem_procesos_new;
+extern sem_t sem_procesos_ready;
+extern sem_t sem_cpus_libres;
+
+// Prototipos generales
+void inicializar_estructuras(void);
+void finalizar_kernel(void);
+
+//Estructuras
 typedef enum {
     NEW,
     READY,
@@ -50,6 +79,7 @@ typedef struct {
     bool libre;
     t_pcb* pcb_ejecutando;
 } t_cpu;
+
 //modificar los nombres de los structs
 typedef enum {
     IO_STDIN,

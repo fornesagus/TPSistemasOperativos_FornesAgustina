@@ -1,9 +1,6 @@
-
 #include "kernel_scheduler.h"
-#include <stdbool.h>
 
-
-t_log *logger; // global para que los planificadores lo puedan usar
+t_log *logger;
 
 char *algoritmo_planificacion;
 char **algoritmos_cmn;
@@ -40,7 +37,10 @@ sem_t sem_cpus_libres;
 
 
 // ======== MAIN ========
-int modulos_permitidos[] = {MODULE_CPU, MODULE_IO};
+int modulos_permitidos[] = {
+    MODULE_CPU, 
+    MODULE_IO
+};
 
 int main(int argc, char *argv[])
 {
