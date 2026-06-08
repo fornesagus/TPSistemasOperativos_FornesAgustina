@@ -1,7 +1,9 @@
 #include "kernel_memory.h"
 #include "kernel_conexiones.h"
 
-//Variables Globales 
+//Variables Globales
+int g_segment_max_size;
+e_algoritmo_asignacion g_algoritmo_asignacion; //Algoritmo de asignación de memoria, por defecto BEST_FIT, se actualizará con el valor del config.
 t_swap* g_swap; 
 t_physical_memory* g_physical_memory; //representa la memoria física total del sistema, incluyendo los memory sticks conectados, con su cantidad total de memoria y la lista de memorias conectadas.
 char* g_scripts_basepath;
@@ -20,11 +22,15 @@ int main(int argc, char* argv[]) {
     t_config* config = config_create(argv[1]);
     char* puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
     g_scripts_basepath = config_get_string_value(config, "PATH_BASE"); //revisar
+    char* algoritmo_asignacion_str = config_get_string_value(config, "ALGORITMO_ASIGNACION");
+    g_algoritmo_asignacion = get_algoritmo_asignacion_from_string(algoritmo_asignacion_str);
+    g_segment_max_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
 
     g_diccionario_procesos = dictionary_create();
     g_diccionario_programas = dictionary_create();
-    g_physical_memory = t_physical_memory_create();
-    g_swap=t_swap_new(-1,0,0); //inicializamos el swap con valores por defecto, que se actualizarán cuando se conecte el swap real.
+    g_physical_memory = t_physical_memory_new();
+    
+    
 
     log_info(logger, "Iniciando Kernel Memory");
     int servidor = iniciar_servidor(logger, "KERNEL_MEMORY", NULL, puerto);

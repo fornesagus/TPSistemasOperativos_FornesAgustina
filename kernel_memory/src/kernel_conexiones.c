@@ -103,12 +103,12 @@ void* atender_kernel_scheduler(void* args) {
                 t_list* paquete_data= recibir_paquete(socket_conexion);
                 int pid = *((int*)list_get(paquete_data,0));
                 //creamos nuevo pcb.
-                t_pcb_memoria* new_pcb = t_pcb_memoria_create();
+                t_pcb_memoria* new_pcb = t_pcb_memoria_new();
                 new_pcb->path_instrucciones = strdup((char*)list_get(paquete_data,1));
                 //agregamos el nuevo pcb al diccionario de procesos, con el PID como clave.
                 dictionary_put(g_diccionario_procesos, string_itoa(pid), new_pcb);
                 //agregamos las intrucciones (programa/codigo) del proceso al diccionario de programas.
-                t_programa* programa= t_programa_create();
+                t_programa* programa= t_programa_new();
                 int resultado = cargar_instrucciones_a_programa(programa, new_pcb->path_instrucciones, logger);
                 if (resultado != 1) {
                     log_error(logger, "Error al cargar instrucciones del proceso %d", pid);
@@ -123,50 +123,39 @@ void* atender_kernel_scheduler(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
-            // Lectura (MOCK → solo OK)
-            case OP_KS_KM_READ: {
-                t_list* valores = recibir_paquete(socket_conexion);
-                list_destroy_and_destroy_elements(valores, free);
-
-                t_paquete* resp = crear_paquete(OP_KM_KS_READ_RESP, crear_buffer());
-                enviar_paquete(resp, socket_conexion);
-                destruir_paquete(resp);
-
-                break;
-            }
-
-              // Escritura (MOCK → solo OK)
-            case OP_KS_KM_WRITE: {
-                t_list* valores = recibir_paquete(socket_conexion);
-                list_destroy_and_destroy_elements(valores, free);
-
-                t_paquete* resp = crear_paquete(OP_KM_KS_WRITE_DONE, crear_buffer());
-                enviar_paquete(resp, socket_conexion);
-                destruir_paquete(resp);
-
-                break;
-            }
             case OP_KS_KM_CREATE_SEGMENT_REQUEST: {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
                 int id_segmento = *((int*)list_get(paquete_data,0));
                 int size_segmento = *((int*)list_get(paquete_data,1));
-                int* id_proceso = *((int*)list_get(paquete_data,2));
+                int id_proceso = *((int*)list_get(paquete_data,2));
 
-                t_segmento* new_segmento = crear_segmento_de_proceso(id_segmento, size_segmento, id_proceso);
-                if (new_segmento == NULL) {
-                    log_error(logger, "Error al crear segmento para el proceso %d", *id_proceso);
+                int resultado = crear_segmento_a_proceso(id_segmento, size_segmento, id_proceso);
+                if (resultado != 1) {
+                    log_error(logger, "Error al crear segmento para el proceso %d", id_proceso);
                     list_destroy_and_destroy_elements(paquete_data, free);
                     return NULL;
                 }
-                
-                add_segmento_a_proceso(new_segmento, *id_proceso);
-                add_segmento_a_physical_memory(new_segmento);
-
 
                 list_destroy_and_destroy_elements(paquete_data, free);
-                 break;
-        
+               
                 break;
+            }
+            case OP_KS_KM_MEMORY_WRITE:{
+                t_list* paquete_data = recibir_paquete(socket_conexion);
+                int pid = *((int*)list_get(paquete_data,0));
+                int dir_logica = *((int*)list_get(paquete_data,1));
+                int size_a_escribir = *((int*)list_get(paquete_data,2));
+                void* datos_a_escribir = list_get(paquete_data,3);
+
+                //write_in_memery() 
+
+
+
+                
+
+            }
+            case OP_KS_KM_MEMORY_READ:{
+
             }
             default:{
                 break;
@@ -206,7 +195,7 @@ void* atender_memory_stick(void* args) {
             t_list* paquete_data = recibir_paquete(socket_cliente);
             int size_memory = *((int*)list_get(paquete_data,0));
 
-            t_memory_stick* new_memory_stick = t_memory_stick_new(socket_cliente, size_memory, g_physical_memory->total_physical_memory);
+            t_memory_stick* new_memory_stick = t_memory_stick_create(socket_cliente, size_memory, g_physical_memory->total_physical_memory);
             add_memory_stick(new_memory_stick);
             
             log_info(logger, "Memoria agregada a la lista. Cantidad: %d", new_memory_stick->size_memoria);
@@ -236,6 +225,7 @@ void* atender_swap(void* args) {
     int socket_conexion = cliente_args->socket_cliente;
     t_log* logger = cliente_args->logger;
 
+    
     //Recibir y manejar solicitudes en un bucle infinito
     
     while (1)
@@ -255,9 +245,10 @@ void* atender_swap(void* args) {
             t_list* paquete_data = recibir_paquete(socket_conexion);
             int* size_total_swap = list_get(paquete_data,0);
             int* size_block_swap = list_get(paquete_data,1);
-            g_swap = t_swap_new(socket_conexion, *size_total_swap, *size_block_swap);
+            g_swap = t_swap_create(socket_conexion, *size_total_swap, *size_block_swap);
             //avisamos al kernel_scheduler que se conectó el swap, para que pueda actualizar su información.
             log_info(logger, "## Swap de %d bytes Conectado", *size_total_swap);
+            g_swap= t_swap_create(socket_conexion,*size_total_swap,*size_block_swap);
             list_destroy_and_destroy_elements(paquete_data, free);
             break;   
         }

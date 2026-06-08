@@ -1,6 +1,12 @@
 #ifndef tipos_km_H
 #define tipos_km_H
 
+#include "protocolo.h"
+
+typedef enum {
+    BEST_FIT,
+    WORST_FIT
+} e_algoritmo_asignacion;
 typedef struct {
     int socket_conexion;
     int size_block;
@@ -19,7 +25,7 @@ typedef struct {
     //int PID; se supone que esta el la clave del diccionario, no hace falta que esté acá también, pero si se quiere poner no hay problema.
     char* path_instrucciones;
     t_exec_context* contexto_exec;
-    t_list* segmentos; // Lista de t_segmentos, cada uno con base y size.
+    t_list* segmentos; // Lista de t_segmentos, cada uno con id_segmento, id_proceso, base_fisica y size.
 }t_pcb_memoria;
 
 typedef struct {
@@ -37,9 +43,11 @@ typedef struct {
 
 typedef struct {
     int cant_memory_sticks;
-    int total_physical_memory;
-    t_list* segmentos;
     t_list* lista_sticks; // Lista de t_memory_stick, cada uno con su id, socket de conexión, cantidad de memoria y dirección física global.
+    int cant_segmentos;
+    t_list* segmentos;
+    int total_physical_memory;
+    
 }t_physical_memory;
 
 #endif

@@ -7,12 +7,12 @@
 #include <stdlib.h>
 #include <commons/log.h>
 #include <commons/config.h>
-
+#include "tipos_km.h"
 #include "conexion.h"
 #include "protocolo.h"
 #include "kernel_memory.h"
 #include "utils_km.h"
-#include "tipos_km.h"
+
 
 extern int modulos_permitidos[];
 extern int g_socket_conexion_scheduler;

@@ -110,8 +110,11 @@ typedef enum {
     OP_KM_KS_READ_RESP,
 
     /// Escritura
-    OP_KS_KM_WRITE,
-    OP_KM_KS_WRITE_DONE,
+    OP_KS_KM_MEMORY_WRITE, //paquete=[pid, direccion_logica, size_a_escribir , datos_a_escribir]
+    OP_KM_KS_MEMORY_WRITE_DONE,
+
+    // Lectura
+    OP_KS_KM_MEMORY_READ, //paquete=[pid, direccion_logica, size_a_leer] → respuesta con paquete = [datos_leidos]
 
     OP_KS_KM_NEW_PROCESS, // paquete = [pid, size_proceso]
     OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
@@ -124,6 +127,8 @@ typedef enum {
 
     // de MS a KM
     OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
+    OP_KM_MS_WRITE, // paquete = [dir_fisica, size_a_escribir , datos_a_escribir]
+    OP_KM_MS_READ, // paquete = [dir_fisica, size_a_leer]
 
     // IO <-> Kernel Scheduler
     OP_KS_IO_STDIN,

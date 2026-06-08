@@ -1,5 +1,300 @@
 #include "utils_km.h"
 
+// INICIALIZADORES, CONSTRUCTORES y DESTROY
+// *_create: crea e inicializa la estructura a partir de parámetros.
+// *_new: crea e inicializa la estructura con valores por defecto.
+
+t_pcb_memoria* t_pcb_memoria_new() {
+    t_pcb_memoria* pcb = malloc(sizeof(t_pcb_memoria));
+    pcb->path_instrucciones = NULL; // Inicializamos con una cadena vacía, se asignará el valor real cuando se reciba el paquete del Kernel Scheduler.
+    pcb->contexto_exec = t_exec_context_new();
+    pcb->segmentos = list_create();
+    return pcb;
+}
+
+void t_pcb_memoria_destroy(t_pcb_memoria* pcb) {
+    if (pcb == NULL) return;
+    free(pcb->path_instrucciones);
+    free(pcb->contexto_exec);
+    list_destroy_and_destroy_elements(pcb->segmentos, free);
+    free(pcb);
+}
+
+t_exec_context* t_exec_context_new() {
+    t_exec_context* contexto = malloc(sizeof(t_exec_context));
+    contexto->PC = 0;
+    contexto->AX = 0;
+    contexto->BX = 0;
+    contexto->CX = 0;
+    contexto->DX = 0;
+    contexto->EAX = 0;
+    contexto->EBX = 0;
+    contexto->ECX = 0;
+    contexto->EDX = 0;
+    contexto->SI = 0;
+    contexto->DI = 0;
+    return contexto;
+}
+
+t_programa* t_programa_new() {
+    t_programa* programa = malloc(sizeof(t_programa));
+    programa->instrucciones = list_create();
+    programa->cantidad = 0;
+    return programa;
+}
+
+void t_programa_destroy(t_programa* programa) {
+    list_destroy_and_destroy_elements(programa->instrucciones, free);
+    free(programa);
+}
+
+t_segmento* t_segmento_create(int id_segmento,int id_proceso, int size, int base_fisica) {
+    t_segmento* segmento = malloc(sizeof(t_segmento));
+    segmento->id_segmento = id_segmento;
+    segmento->id_proceso = id_proceso;
+    segmento->base_fisica = base_fisica;
+    segmento->size = size;
+    return segmento;
+}
+
+t_memory_stick* t_memory_stick_create(int socket_conexion,int size_memoria,int base_fisica) {
+    t_memory_stick* new_memory_stick = malloc(sizeof(t_memory_stick));
+    new_memory_stick->id = g_siguiente_id_stick_memory;
+    g_siguiente_id_stick_memory++;
+    new_memory_stick->socket_conexion = socket_conexion;
+    new_memory_stick->size_memoria = size_memoria;
+    new_memory_stick->base_fisica = base_fisica;
+    return new_memory_stick;
+}
+
+t_swap* t_swap_create (int socket_conexion, int size_total, int size_block) {
+    t_swap* new_swap = malloc(sizeof(t_swap));
+    new_swap->socket_conexion = socket_conexion;
+    new_swap->size_total = size_total;
+    new_swap->size_block = size_block;
+    return new_swap;
+}
+
+t_physical_memory* t_physical_memory_new() {
+    t_physical_memory* physical_memory = malloc(sizeof(t_physical_memory));
+    physical_memory->cant_memory_sticks = 0;
+    physical_memory->total_physical_memory = 0;
+    physical_memory->lista_sticks = list_create();
+    return physical_memory;
+}
+
+void t_physical_memory_destroy(t_physical_memory* physical_memory) {
+    if (physical_memory == NULL) return;
+    list_destroy_and_destroy_elements(physical_memory->lista_sticks, free);
+    list_destroy_and_destroy_elements(physical_memory->segmentos, free);
+    free(physical_memory);
+} 
+
+
+//MEMORY_STICKS
+int add_memory_stick(t_memory_stick* new_memory_stick) {
+    //seccion critica.
+    list_add(g_physical_memory->lista_sticks, new_memory_stick);
+    g_physical_memory->cant_memory_sticks++;
+    g_physical_memory->total_physical_memory += new_memory_stick->size_memoria;
+    return 1;
+}
+
+void write_in_memory_stick(t_memory_stick* stick,int offset, void* buffer_datos, int size) { //offset seria para el memory stick su direccion fisica.
+    t_paquete* paquete= crear_paquete(OP_KM_MS_WRITE, crear_buffer());
+    agregar_a_paquete(paquete,&offset, sizeof(int));
+    agregar_a_paquete(paquete,buffer_datos,size);
+    enviar_paquete(paquete, stick->socket_conexion);
+    destruir_paquete(paquete);
+
+};
+
+t_memory_stick* get_memory_stick_por_direccion(int dir_fisica) {
+
+    for(int i = 0; i < g_physical_memory->cant_memory_sticks; i++) {
+
+        t_memory_stick* stick = list_get(g_physical_memory->lista_sticks, i);
+
+        int inicio = stick->base_fisica;
+        int fin = stick->base_fisica + stick->size_memoria;
+
+        if(dir_fisica >= inicio && dir_fisica < fin) {
+            return stick;
+        }
+    }
+
+    return NULL;
+}
+
+//SEGMENTOS
+
+int crear_segmento_a_proceso (int id_segmento, int size_segmento, int id_proceso) {
+    //Crea el segmento y lo agrega a la tabla de segmentos del proceso y a la memoria física. Retorna 1 si se agregó correctamente, o -1 si hubo un error (por ejemplo, proceso no encontrado o no hay espacio en memoria).
+    char* id_proceso_str = string_itoa(id_proceso);//liberar
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(g_diccionario_procesos, id_proceso_str);
+    if (pcb == NULL) {
+        free(id_proceso_str);
+        return -1; // No se encontró el proceso
+    }
+    int base_fisica_hueco = buscar_hueco_libre(size_segmento);
+    if (base_fisica_hueco == -1) {
+        free(id_proceso_str);
+        return -1; // No se encontró un hueco libre adecuado    
+    }
+    t_segmento* segmento = t_segmento_create(id_segmento, id_proceso, size_segmento, base_fisica_hueco);
+    add_segmento_a_proceso(segmento, id_proceso);
+    add_segmento_a_physical_memory(segmento);
+    free(id_proceso_str);
+    return 1; // Segmento agregado exitosamente
+}
+
+int add_segmento_a_proceso (t_segmento* segmento, int id_proceso) {
+    char* id_proceso_str = string_itoa(id_proceso);//liberar
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(g_diccionario_procesos, id_proceso_str);
+    if (pcb == NULL) {
+        free(id_proceso_str);
+        return -1; // No se encontró el proceso
+    }
+    list_add(pcb->segmentos,segmento);
+    free(id_proceso_str);
+    return 1; // Segmento agregado al proceso exitosamente
+}
+
+int add_segmento_a_physical_memory(t_segmento* segmento) {
+    //Se agrega en orden ya que es necesario para los algoritmos de busqueda de hueco libre.
+    list_add_sorted(g_physical_memory->segmentos, segmento, segmento_menor_base);
+    return 1;
+    
+}
+
+t_segmento* find_segmento_de_proceso(int pid, int id_segmento) {
+
+    char* pid_str = string_itoa(pid);
+
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(g_diccionario_procesos, pid_str);
+
+    free(pid_str);
+
+    if (pcb == NULL)
+        return NULL;
+
+    bool _match_segmento(void* elem) {
+        t_segmento* seg = elem;
+        return seg->id_segmento == id_segmento;
+    }
+
+    return list_find(pcb->segmentos, _match_segmento);
+}
+
+bool segmento_menor_base(void* a, void* b) {
+    t_segmento* seg_a =(t_segmento*) a;
+    t_segmento* seg_b = (t_segmento*) b;
+
+    return seg_a->base_fisica <= seg_b->base_fisica;
+}
+
+//ASIGNACION DE MEMORIA
+
+
+int get_algoritmo_asignacion_from_string(const char* algoritmo_str) {
+    if (strcmp(algoritmo_str, "BEST_FIT") == 0) {
+        return BEST_FIT;
+    } else if (strcmp(algoritmo_str, "WORST_FIT") == 0) {
+        return WORST_FIT;
+    } else {
+        // Valor por defecto o manejo de error
+        return -1;
+    }
+}
+
+int buscar_hueco_libre(int size_segmento) { //retorna la dirección física global del hueco encontrado, o -1 si no se encontró un hueco adecuado.
+    switch(g_algoritmo_asignacion) {
+        case BEST_FIT:{
+           return algoritmo_best_fit(size_segmento); 
+           break;
+        }
+            
+        case WORST_FIT:{
+            return algoritmo_worst_fit(size_segmento);
+            break;
+        }
+        default:
+            return -1;
+    }
+}
+
+int algoritmo_best_fit(int size_segmento) {
+    int mejor_base = -1;
+    int mejor_hueco = -1;
+
+    int inicio_libre = 0;
+
+    for(int i = 0; i < g_physical_memory->cant_segmentos; i++) {
+
+        t_segmento* seg = list_get(g_physical_memory->segmentos, i);
+
+        int hueco_size = seg->base_fisica - inicio_libre;
+
+        if(hueco_size >= size_segmento &&
+           (mejor_hueco == -1 || hueco_size < mejor_hueco)) {
+
+            mejor_hueco = hueco_size;
+            mejor_base = inicio_libre;
+        }
+
+        inicio_libre = seg->base_fisica + seg->size;
+    }
+
+    int hueco_final = g_physical_memory->total_physical_memory - inicio_libre;
+
+    if(hueco_final >= size_segmento &&
+       (mejor_hueco == -1 || hueco_final < mejor_hueco)) {
+
+        mejor_hueco = hueco_final;
+        mejor_base = inicio_libre;
+    }
+
+    return mejor_base;
+}
+int algoritmo_worst_fit(int size_segmento) {
+    int peor_base = -1;
+    int peor_hueco = -1;
+
+    int inicio_libre = 0;
+
+    for(int i = 0; i < g_physical_memory->cant_segmentos; i++) {
+
+        t_segmento* seg = list_get(g_physical_memory->segmentos, i);
+
+        int hueco_size = seg->base_fisica - inicio_libre;
+
+        if(hueco_size >= size_segmento &&
+           (peor_hueco == -1 || hueco_size > peor_hueco)) {
+
+            peor_hueco = hueco_size;
+            peor_base = inicio_libre;
+        }
+
+        inicio_libre = seg->base_fisica + seg->size;
+    }
+
+    int hueco_final = g_physical_memory->total_physical_memory - inicio_libre;
+
+    if(hueco_final >= size_segmento &&
+       (peor_hueco == -1 || hueco_final > peor_hueco)) {
+
+        peor_hueco = hueco_final;
+        peor_base = inicio_libre;
+    }
+
+    return peor_base;
+}
+
+
+
+
+//INSTRUCCIONES
+
 char* obtener_instruccion(int pid, int pc, t_log* logger) {
     // Aquí iría la lógica para obtener la instrucción correspondiente al PC recibido del CPU.
     t_programa* programa = dictionary_get(g_diccionario_programas, string_itoa(pid));
@@ -13,15 +308,6 @@ char* obtener_instruccion(int pid, int pc, t_log* logger) {
     }
     return (char*)list_get(programa->instrucciones, pc);
 }
-
-void enviar_intruccion_a_cpu(int socket_cliente, t_log* logger, char* instruccion) {
-    t_paquete* paquete = crear_paquete(2, crear_buffer()); //Código de operación para enviar instrucción al CPU //Revisar
-    agregar_a_paquete(paquete, instruccion, strlen(instruccion) + 1); // +1 para incluir el carácter nulo de fin de cadena
-    enviar_paquete(paquete, socket_cliente);
-    destruir_paquete(paquete);
-}
-
-
 int cargar_instrucciones_a_programa(t_programa* programa, char* path_instrucciones, t_log* logger) {
 
     char path_completo[512];
@@ -107,154 +393,63 @@ void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
 }
 
 
-int add_memory_stick(t_memory_stick* new_memory_stick) {
-    //seccion critica.
-    list_add(g_physical_memory->lista_sticks, new_memory_stick);
-    g_physical_memory->cant_memory_sticks++;
-    g_physical_memory->total_physical_memory += new_memory_stick->size_memoria;
-    return 1;
-}
+//LECTURA y ESCRITURA MEMORIA
 
-t_segmento* crear_segmento_de_proceso (int id_segmento, int size_segmento, int id_proceso) {
-    char* id_proceso_str = string_itoa(id_proceso);
-    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(g_diccionario_procesos, id_proceso_str);
-    if (pcb == NULL) {
-        free(id_proceso_str);
-        return NULL; // No se encontró el proceso
-    }
-    int base_fisica_hueco = buscar_hueco_libre(size_segmento);
-    if (base_fisica_hueco == -1) {
-        free(id_proceso_str);
-        return NULL; // No se encontró un hueco libre adecuado    
-    }
-    t_segmento* segmento = t_segmento_create(id_segmento, id_proceso, size_segmento, base_fisica_hueco);
-    free(id_proceso_str);
-    return segmento; // Segmento agregado exitosamente
-}
+int write_in_memory(int pid, int dir_logica, int size, void* buffer_datos){ //preguntar,
+    int bytes_restantes = size;
+    int offset_buffer = 0;
+    int dir_fisica_actual;
 
-int add_segmento_a_proceso (t_segmento* segmento, int id_proceso) {
-    char* id_proceso_str = string_itoa(id_proceso);
-    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(g_diccionario_procesos, id_proceso_str);
-    if (pcb == NULL) {
-        free(id_proceso_str);
-        return -1; // No se encontró el proceso
-    }
-    list_add(pcb->segmentos,segmento);
-    free(id_proceso_str);
-    return 1; // Segmento agregado al proceso exitosamente
-}
+    int id_segmento= floor(dir_logica / g_segment_max_size);
+    int offset = dir_logica % g_segment_max_size;
 
-int add_segmento_a_physical_memory(t_segmento* segmento) {
-    list_add_sorted(g_physical_memory->segmentos, segmento, segmento_menor_base);
-    return 1;
-    
-}
+    t_segmento* segmento = find_segmento_de_proceso(pid,id_segmento);
 
-int buscar_hueco_libre(int size_segmento) {
-    // Aquí iría la lógica para buscar un hueco libre en la memoria física que pueda alojar un segmento del tamaño solicitado.
-    // Por ahora, esta función es un stub y siempre devuelve -1, indicando que no se encontró un hueco libre.
+    if(segmento == NULL)
     return -1;
+
+    if(offset + size > segmento->size) {return -1;};   // SEG_FAULT
+
+    dir_fisica_actual = segmento->base_fisica + offset; 
+
+    while(bytes_restantes > 0) {
+        int bytes_a_escribir;
+        t_memory_stick* stick = get_memory_stick_por_direccion(dir_fisica_actual);
+
+        if(stick == NULL)
+            return -1;
+
+        int offset_stick = dir_fisica_actual - stick->base_fisica; //representa el desplazamiento dentro del stick.
+
+        int espacio_disponible = stick->size_memoria - offset_stick;
+
+        if(bytes_restantes < espacio_disponible){
+            bytes_a_escribir = bytes_restantes;
+        }   
+        else{
+            bytes_a_escribir = espacio_disponible;
+        }
+        // enviar escritura al stick
+
+        write_in_memory_stick(
+            stick,
+            offset_stick,
+            (void*)buffer_datos + offset_buffer, //desplazamiento dentro del buffer de datos a escribir.
+            bytes_a_escribir
+        );
+
+        dir_fisica_actual += bytes_a_escribir;
+        offset_buffer += bytes_a_escribir;
+        bytes_restantes -= bytes_a_escribir;
+    }
+    return 0;
 }
 
-int algoritmo_best_fit(int size_segmento) {
-
-    // Aquí iría la lógica para implementar el algoritmo de asignación de memoria Best Fit, buscando el hueco más pequeño que pueda alojar el segmento solicitado.
-    // Por ahora, esta función es un stub y siempre devuelve -1, indicando que no se encontró un hueco adecuado.
-    return -1;
-}
-int algoritmo_worst_fit(int size_segmento) {
-    // Aquí iría la lógica para implementar el algoritmo de asignación de memoria Worst Fit, buscando el hueco más grande disponible para alojar el segmento solicitado.
-    // Por ahora, esta función es un stub y siempre devuelve -1, indicando que no se encontró un hueco adecuado.
-    return -1;
+void read_in_memory(int pid, int dir_logica, int size, void* buffer_datos){
+    //logica similar a write_in_memory pero para lectura, teniendo en cuenta que el buffer_datos se va llenando con los datos leidos de los memory sticks.
 }
 
-int segmento_menor_base(void* a, void* b) {
-    t_segmento* seg_a = a;
-    t_segmento* seg_b = b;
 
-    return seg_a->base_fisica <= seg_b->base_fisica;
-}
 
-//Funciones para crear nuevas estructuras (PCBs, programas, memoria, swap) y agregar memorias a la lista de memorias conectadas.
-//*_create es para cuando se crea la estructura en base a parametros.
-//*_new es para cuando se crea uno por defecto. 
 
-t_pcb_memoria* t_pcb_memoria_create() {
-    t_pcb_memoria* pcb = malloc(sizeof(t_pcb_memoria));
-    pcb->path_instrucciones = NULL; // Inicializamos con una cadena vacía, se asignará el valor real cuando se reciba el paquete del Kernel Scheduler.
-    pcb->contexto_exec = t_exec_context_create();
-    pcb->segmentos = list_create();
-    return pcb;
-}
-
-void t_pcb_memoria_destroy(t_pcb_memoria* pcb) {
-    if (pcb == NULL) return;
-    free(pcb->path_instrucciones);
-    free(pcb->contexto_exec);
-    list_destroy_and_destroy_elements(pcb->segmentos, free);
-    free(pcb);
-}
-
-t_exec_context* t_exec_context_create() {
-    t_exec_context* contexto = malloc(sizeof(t_exec_context));
-    contexto->PC = 0;
-    contexto->AX = 0;
-    contexto->BX = 0;
-    contexto->CX = 0;
-    contexto->DX = 0;
-    contexto->EAX = 0;
-    contexto->EBX = 0;
-    contexto->ECX = 0;
-    contexto->EDX = 0;
-    contexto->SI = 0;
-    contexto->DI = 0;
-    return contexto;
-}
-
-t_programa* t_programa_create() {
-    t_programa* programa = malloc(sizeof(t_programa));
-    programa->instrucciones = list_create();
-    programa->cantidad = 0;
-    return programa;
-}
-
-void t_programa_destroy(t_programa* programa) {
-    list_destroy_and_destroy_elements(programa->instrucciones, free);
-    free(programa);
-}
-
-t_segmento* t_segmento_create(int id_segmento,int id_proceso, int size, int base_fisica) {
-    t_segmento* segmento = malloc(sizeof(t_segmento));
-    segmento->id_segmento = id_segmento;
-    segmento->id_proceso = id_proceso;
-    segmento->base_fisica = base_fisica;
-    segmento->size = size;
-    return segmento;
-}
-
-t_memory_stick* t_memory_stick_new(int socket_conexion,int size_memoria,int base_fisica) {
-    t_memory_stick* new_memory_stick = malloc(sizeof(t_memory_stick));
-    new_memory_stick->id = g_siguiente_id_stick_memory;
-    g_siguiente_id_stick_memory++;
-    new_memory_stick->socket_conexion = socket_conexion;
-    new_memory_stick->size_memoria = size_memoria;
-    new_memory_stick->base_fisica = base_fisica;
-    return new_memory_stick;
-}
-
-t_swap* t_swap_new(int socket_conexion, int size_total, int size_block) {
-    t_swap* new_swap = malloc(sizeof(t_swap));
-    new_swap->socket_conexion = socket_conexion;
-    new_swap->size_total = size_total;
-    new_swap->size_block = size_block;
-    return new_swap;
-}
-
-t_physical_memory* t_physical_memory_create() {
-    t_physical_memory* physical_memory = malloc(sizeof(t_physical_memory));
-    physical_memory->cant_memory_sticks = 0;
-    physical_memory->total_physical_memory = 0;
-    physical_memory->lista_sticks = list_create();
-    return physical_memory;
-}
 
