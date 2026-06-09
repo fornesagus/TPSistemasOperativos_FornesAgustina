@@ -18,7 +18,12 @@ void liberar_cpu(t_cpu* cpu);
 void enviar_dispatch_a_cpu(t_cpu* cpu, t_pcb* pcb);
 void interrumpir_cpu_por_quantum(t_cpu* cpu, int pid);
 
+void inicializar_colas_ready(const char** algoritmos_cmn);
 
+
+
+void register_pcb(t_pcb* pcb);
+t_pcb* get_pcb_por_id(int id);
 
 
 #endif

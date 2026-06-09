@@ -7,14 +7,16 @@
 
 t_log *logger;
 
-char *algoritmo_planificacion;
-char **algoritmos_cmn;
+t_algoritmo_planificacion algoritmo_planificacion;
 int rr_quantum;
 int conexion_memoria;
 
 int contador_pid = 0;
 int contador_cpu = 0;
 
+t_dictionary* g_pcb_table;
+
+t_list* g_colas_ready;
 t_list *cpus_conectadas;
 t_list *ios_conectadas;
 t_list *lista_mutex;
@@ -74,8 +76,9 @@ int main(int argc, char *argv[])
 
     // para planificacion
     algoritmo_planificacion = config_get_string_value(config, "PLANIFICATION_ALGORITHM");
-    algoritmos_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
     rr_quantum = config_get_int_value(config, "RR_QUANTUM");
+    char** algoritmos_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
+    
 
     log_info(logger, "Iniciando Kernel Scheduler...");
 
@@ -92,11 +95,16 @@ int main(int argc, char *argv[])
     handshake_cliente(MODULE_KERNEL_SCHEDULER, conexion_memoria, logger, "KERNEL MEMORIA");
     // handshake_cliente(1, conexion_memoria, logger, "MEMORIA");
 
+
+    // #Creacion de diccionarios
+    g_pcb_table=dictionary_create();
+
     // # Creacion colas #
     cola_new = queue_create();
     cola_ready = queue_create();
     cola_block = queue_create();
     cola_exit = queue_create();
+    inicializar_colas_ready(algoritmos_cmn);
 
     cpus_conectadas = list_create();
     ios_conectadas = list_create();

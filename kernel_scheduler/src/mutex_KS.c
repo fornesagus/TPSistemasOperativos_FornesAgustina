@@ -44,11 +44,12 @@ void manejar_mutex_lock(t_cpu *cpu)
 
     if (mutex == NULL)
     {
-        mutex = malloc(sizeof(t_mutex_kernel));
+        /* mutex = malloc(sizeof(t_mutex_kernel));
         mutex->nombre = strdup(nombre);
         mutex->pid_proceso_actual = -1;
         mutex->cola_bloqueados = queue_create();
-        list_add(lista_mutex, mutex);
+        list_add(lista_mutex, mutex); */
+        
     }
 
     if (mutex->pid_proceso_actual == -1)
@@ -62,6 +63,8 @@ void manejar_mutex_lock(t_cpu *cpu)
     else
     {
         queue_push(mutex->cola_bloqueados, pcb);
+        
+        recalcular_prioridad(get_pcb_por_id(mutex->pid_proceso_actual));
 
         pthread_mutex_unlock(&mutex_mutexes);
 
@@ -141,4 +144,35 @@ t_mutex_kernel *buscar_mutex(char *nombre)
     }
 
     return NULL;
+}
+
+void recalcular_prioridad(t_pcb* pcb)
+{
+    int prioridad = pcb->prioridad_original;
+
+    for(int i = 0; i < list_size(pcb->mutexes_poseidos); i++)
+    {
+        t_mutex_kernel* mutex =
+            list_get(pcb->mutexes_poseidos, i);
+
+        int cantidad_bloqueados =
+            queue_size(mutex->cola_bloqueados);
+
+        for(int j = 0; j < cantidad_bloqueados; j++)
+        {
+            t_pcb* bloqueado =
+                list_get(
+                    mutex->cola_bloqueados->elements,
+                    j
+                );
+
+            if(bloqueado->prioridad_actual > prioridad)
+            {
+                prioridad =
+                    bloqueado->prioridad_actual;
+            }
+        }
+    }
+
+    pcb->prioridad_actual = prioridad;
 }

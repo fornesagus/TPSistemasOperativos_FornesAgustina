@@ -124,11 +124,9 @@ void *planificador_largo_plazo(void *arg)
         t_pcb *pcb = queue_pop(cola_new);
         pthread_mutex_unlock(&mutex_new);
 
+        push_proceso_a_ready(pcb);
         cambiar_estado(pcb, READY);
 
-        pthread_mutex_lock(&mutex_ready);
-        queue_push(cola_ready, pcb);
-        pthread_mutex_unlock(&mutex_ready);
 
         sem_post(&sem_procesos_ready); // para el de corto plazo
     }
@@ -221,4 +219,124 @@ void interrumpir_cpu_por_quantum(t_cpu *cpu, int pid)
 
     enviar_paquete(paquete, cpu->socket_interrupt);
     destruir_paquete(paquete);
+}
+
+
+void push_proceso_cola_ready(t_pcb* pcb){
+    switch (algoritmo_planificacion)
+    {
+    case FIFO: //igual logica que RR entonces no hay break ni nada ;
+    case RR: {
+        pthread_mutex_lock(&mutex_ready);
+        queue_push(cola_ready, pcb);
+        pthread_mutex_unlock(&mutex_ready);
+        
+        break;
+    }
+    case CMN: {
+        t_queue_ready* cola_ready =(t_queue_ready*) list_get(g_colas_ready,pcb->prioridad);
+        pthread_mutex_lock(&cola_ready->mutex);
+        queue_push(cola_ready, pcb);
+        pthread_mutex_unlock(&cola_ready->mutex);
+       
+    }
+    default:
+        break;
+    }
+    
+}
+
+t_pcb* pop_proceso_de_cola_ready(void) {
+
+    switch (algoritmo_planificacion) {
+
+        case FIFO:
+        case RR: {
+
+            pthread_mutex_lock(&mutex_ready);
+
+            t_pcb* pcb = queue_pop(cola_ready);
+
+            pthread_mutex_unlock(&mutex_ready);
+
+            return pcb;
+        }
+
+        case CMN: {
+
+            int cantidad_colas = list_size(g_colas_ready);
+
+            for (int i = 0; i < cantidad_colas; i++) {
+
+                t_queue_ready* cola_ready =
+                    list_get(g_colas_ready, i);
+
+                pthread_mutex_lock(&cola_ready->mutex);
+
+                if (!queue_is_empty(cola_ready->cola)) {
+
+                    t_pcb* pcb = queue_pop(cola_ready->cola);
+
+                    pthread_mutex_unlock(&cola_ready->mutex);
+
+                    return pcb;
+                }
+
+                pthread_mutex_unlock(&cola_ready->mutex);
+            }
+
+            return NULL;
+        }
+
+        default:
+            return NULL;
+    }
+}
+
+t_algoritmo_planificacion algoritmo_from_string(const char* str) {
+
+    if(strcmp(str, "FIFO") == 0)
+        return FIFO;
+    if(strcmp(str, "RR") == 0)
+        return RR;
+    if(strcmp(str, "CMN") == 0)
+        return CMN;
+
+    return FIFO; // o valor de error
+}
+
+t_queue_ready* t_queue_ready_create(t_algoritmo_planificacion algoritmo) {
+
+    t_queue_ready* cola = malloc(sizeof(t_queue_ready));
+
+    cola->queue = queue_create();
+    cola->algoritmo = algoritmo;
+
+    pthread_mutex_init(&cola->mutex, NULL);
+
+    return cola;
+}
+
+void inicializar_colas_ready(const char** algoritmos_cmn) {
+
+    g_colas_ready = list_create();
+
+    for(int i = 0; algoritmos_cmn[i] != NULL; i++) {
+
+        t_algoritmo_planificacion algoritmo =
+            algoritmo_from_string(algoritmos_cmn[i]);
+
+        t_queue_ready* cola =
+            t_queue_ready_create(algoritmo);
+
+        list_add(g_colas_ready, cola);
+    }
+}
+
+t_pcb* get_pcb_por_id(int id){
+    dictionary_get(g_pcb_table,id);
+}
+
+void register_pcb(t_pcb* pcb){
+    dictionary_put(g_pcb_table,pcb->pid,pcb);
 }

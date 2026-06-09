@@ -31,6 +31,9 @@ extern int conexion_memoria;
 extern int contador_pid;
 extern int contador_cpu;
 
+extern t_dictionary* g_pcb_table;
+
+extern t_list* colas_ready;
 extern t_list* cpus_conectadas;
 extern t_list* ios_conectadas;
 extern t_list* lista_mutex;
@@ -106,7 +109,17 @@ typedef struct {
     t_queue* cola_bloqueados;
 } t_mutex_kernel;
 
+typedef struct {
+    t_queue* queue;
+    t_algoritmo_planificacion algoritmo;
+    pthread_mutex_t mutex;
+}t_queue_ready;
 
+typedef enum {
+    FIFO,
+    RR,
+    CMN
+}t_algoritmo_planificacion;
 
 
 #endif
