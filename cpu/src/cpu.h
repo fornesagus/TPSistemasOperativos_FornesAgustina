@@ -491,13 +491,34 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
 }
 
 void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
+//      MOV_OUT (Registro Datos): Lee el valor del Registro Datos y lo escribe en la dirección física
+// de memoria obtenida a partir de la Dirección Lógica almacenada en el Registro DI.
+
+    //DEBE HACER
+    // registro -> DI(direccion fisica -> Memoria [PEGAR]) | operacion de escritura en memoria
+    int direccion_fisica;
+    void* parametro;
+    int tam;
     char* registroInvolucrado = list_get(instruccion->tokens,1);
-    uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+    if(tipoDeRegistro(registroInvolucrado) == 1){
+        parametro = registro_16bits_involucrado(registroInvolucrado);
+        tam = 1;
+    }else if(tipoDeRegistro(registroInvolucrado) == 2){
+        parametro = registro_32bits_involucrado(registroInvolucrado);
+        tam = 4;
+    }
+
     uint32_t* registroDI = registro_32bits_involucrado("DI");
 
-    memcpy(memeoriaCheckpoint2 + (*registroDI), registro , sizeof(uint8_t));
+    direccion_fisica = mmu(*registroDI, tam);
 
-    registro = NULL;
+    // enviar datos de escritura a km [COD_OP|DIR.FISICA|CONTENIDO A ESCRIBIR]
+    t_paquete paquete = crear_paquete(OP_CPU_KM_WRITE_MEMORY_REQUEST,crear_buffer());
+    agregar_a_paquete(paquete,&direccion_fisica,sizeof(int));
+    agregar_a_paquete(paquete,parametro,tam);
+    destruir_paquete(paquete);
+
+
     registroDI = NULL;
 
 }
