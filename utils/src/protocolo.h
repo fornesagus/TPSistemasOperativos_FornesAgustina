@@ -8,7 +8,8 @@
 #include "commons/collections/list.h"
 #include "commons/log.h"
 #include "commons/string.h"
-#include <sys/socket.h>
+#include "conexion.h"
+
 
 typedef struct
 {
@@ -21,6 +22,21 @@ typedef enum{
     DESALOJO_PRIORIDAD,
     COMPACTACION
 } t_motivo_interrupcion;
+
+typedef struct 
+{
+    uint32_t PC;
+    uint8_t AX;
+    uint8_t BX;
+    uint8_t CX;
+    uint8_t DX;
+    uint32_t EAX;
+    uint32_t EBX;
+    uint32_t ECX;
+    uint32_t EDX;
+    uint32_t SI;
+    uint32_t DI;
+} t_exec_context;
 
 typedef enum {
 
@@ -48,11 +64,12 @@ typedef enum {
 
     // KM <-> CPU
     // Pedido de instrucciones
-    OP_CPU_KM_INSTR_REQUEST, // paquete = [PID,PC]
-    OP_CPU_KM_INSTR_REQUEST_RESP, // paquete  = [instruccion]
+    OP_CPU_KM_INSTR_REQUEST=1, // paquete = [PID,PC]
+    OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
+    
 
 
-    OP_CPU_KM_SET_CONTEXTO,
+    OP_CPU_KM_SET_CONTEXTO, // paquete = [pid, [PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ]
     OP_KM_CPU_SET_CONTEXTO_DONE,
 
     // Para ver ESpacio libre
@@ -62,25 +79,41 @@ typedef enum {
     
 
     //solicitud de contexto
-    OP_CPU_KM_CONTEXT_REQUEST,
-    OP_KM_CPU_CONTEXT_REQUEST_RESP,
+    OP_CPU_KM_CONTEXT_REQUEST, // paquete = [PID]
+    OP_KM_CPU_CONTEXT_REQUEST_RESP, // paquete = [ [PC,AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ] (todos los registros)
 
     //envio de contexto actualizado
     OP_CPU_KM_CONTEXT_UPDATE, //paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
 
-    // Lectura
-    OP_CPU_KM_READ,
-    OP_KM_CPU_READ_ACK,
 
-    // Escritura
-    OP_CPU_KM_WRITE,
-    OP_KM_CPU_WRITE_ACK,
+    // CPU <-> Kernel Scheduler
+    OP_KS_CPU_DISPATCH,
+    OP_KS_CPU_INTERRUPT_CLOCK,  
 
-    // KS <-> CPU
-    OP_KS_CPU_EXECUTE_PROCESS, // paquete = [pid]
-    OP_KS_CPU_INTERRUPT, // paquete = [pid][motivo de interrpcion]
+    //CPU->KM | KM->CPU
+
+    //Para mandar sycall al KS
+    OP_CPU_KS_MUTEX_CREATE_REQUEST,
+    OP_CPU_KS_MUTEX_LOCK_REQUEST,
+    OP_CPU_KS_MUTEX_UNLOCK_REQUEST,
+    OP_CPU_KS_MEM_ALLOC_REQUEST,
+    OP_CPU_KS_MEM_FREE_REQUEST,
+    OP_CPU_KS_SLEEP_REQUEST,
+    OP_CPU_KS_STDOUT_REQUEST,
+    OP_CPU_KS_STDIN_REQUEST,
+    OP_CPU_KS_INIT_PROC_REQUEST,
+    OP_CPU_KS_EXIT_REQUEST,
+    OP_CPU_KS_QUANTUM,    // CPU devuelve proceso por interrupción de quantum
 
     // KS <-> KM
+
+    ///Lectura
+    OP_KS_KM_READ,
+    OP_KM_KS_READ_RESP,
+
+    /// Escritura
+    OP_KS_KM_WRITE,
+    OP_KM_KS_WRITE_DONE,
 
     OP_KS_KM_NEW_PROCESS, // paquete = [pid, size_proceso]
     OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
@@ -91,21 +124,27 @@ typedef enum {
     // de MS a KM
     OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
 
+    // IO <-> Kernel Scheduler
+    OP_KS_IO_STDIN,
+    OP_KS_IO_STDIN_RESP,
+    OP_KS_IO_STDOUT,
+    OP_IO_STDOUT_DONE,
+    OP_KS_IO_SLEEP,
+    OP_KS_IO_SLEEP_DONE,
+    OP_IO_KS_REGISTER,
+
+    // SWAP <-> KM
+    OP_SW_KM_SWAP_INIT, // paquete = [size_total_swap, size_block_swap]
+    OP_KM_SW_LECTURA_BLOQUE, // paquete = [nro_bloque]
+    OP_SW_KM_LECTURA_BLOQUE_RESP, // paquete = [datos_bloque]
+    OP_KM_SW_ESCRITURA_BLOQUE, // paquete = [nro_bloque, datos_bloque]
+    OP_SW_KM_ESCRITURA_BLOQUE_ACK, // paquete = [nro_bloque]
 
     // Para manejar desconecion 
-    OP_MS_DISCONNECT,
+    OP_MS_DISCONNECT
 
-    // Para mandar sycall al KS /// CPU <-> KS
-    OP_CPU_KS_MUTEX_CREATE_REQUEST,
-    OP_CPU_KS_MUTEX_LOCK_REQUEST,
-    OP_CPU_KS_MUTEX_UNLOCK_REQUEST,
-    OP_CPU_KS_MEM_ALLOC_REQUEST,
-    OP_CPU_KS_MEM_FREE_REQUEST,
-    OP_CPU_KS_SLEEP_REQUEST,
-    OP_CPU_KS_STDOUT_REQUEST,
-    OP_CPU_KS_STDIN_REQUEST,
-    OP_CPU_KS_INIT_PROC_REQUEST,
-    OP_CPU_KS_EXIT_REQUEST
+  
+
 
 
 } op_code;
@@ -139,6 +178,9 @@ int enviar_cod_op(int socket_cliente, int cod_op);
 //Envia un código de operación por el socket y retorna el resultado de la operación de envío (cantidad de bytes enviados o -1 en caso de error).
 int enviar_cod_op(int socket, int cod_op);
 
+//Envia un código de operación por el socket y retorna el resultado de la operación de envío (cantidad de bytes enviados o -1 en caso de error).
+int enviar_cod_op(int socket, int cod_op);
+
 // Crea un buffer vacío.
 t_buffer* crear_buffer();
 
@@ -146,7 +188,6 @@ t_buffer* crear_buffer();
 t_paquete* crear_paquete(op_code cod_op, t_buffer* buffer);
 
 // Agrega un valor al paquete.
-
 void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
 
 // Recibe un buffer completo desde el socket.
@@ -166,5 +207,10 @@ void destruir_paquete(t_paquete* paquete);
 
 //Recibe un paquete completo desde el socket. Importante hacer despues de recibir el código de operación para saber qué tipo de paquete se espera recibir.
 t_list* recibir_paquete(int socket_cliente);
+
+
+void* serializar_t_exec_context (t_exec_context* registros);
+
+t_exec_context* deserializar_t_exec_context (void* stream) ;
 
 #endif
