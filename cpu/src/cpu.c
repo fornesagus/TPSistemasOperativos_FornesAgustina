@@ -16,6 +16,8 @@ bool pc_se_a_modificado_por_instruccion_jnz = false;
 t_motivo_interrupcion motivo_de_interrupcion = -1;
 t_list* tabla_de_segmentos;
 
+void* valor_leido;
+
 
 uint8_t memeoriaCheckpoint2[1024];
 
@@ -159,6 +161,14 @@ void* conexion_kernel_memory (void* args) {
                 //VIENE OTRO PROCESO              
                break;
             }    
+            case OP_CPU_KM_READ_MEMORY_REQUEST_RESP :{
+                t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
+                valor_leido = list_get(valores,0);
+                list_destroy(valores);
+
+                sem_post(&sem);
+                break;
+            }
             default:{
                 log_warning(logger, "Código de operación desconocido recibido: %d", cod_op);
                 break;
@@ -245,18 +255,6 @@ void* conexion_kernel_scheduler (void* args) {
     }
 }
 
-int mmu(int direccion_logica){
-    int segmento;
-    int desplazamiento;
-    segment* 
 
-    int tam_max_segment = config_get_int_value(config,"SEGMENT_MAX_SIZE");
-
-    segmento = floor(direccion_logica/tam_max_segment);
-    desplazamiento = direccion_logica % tam_max_segment;
-    list_get(tabla_de_segmentos,segmento);
-
-
-}
 
 

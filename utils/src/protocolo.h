@@ -91,8 +91,8 @@ typedef enum {
     OP_KS_CPU_INTERRUPT_CLOCK,  
 
     //CPU->KM | KM->CPU PEDIR VALORES A KERNEL MEMORY
-    OP_CPU_KM_MOVE_IN_VAL_REQUEST,
-    OP_CPU_KM_MOVE_IN_VAL_REQUEST_RESP,
+    OP_CPU_KM_READ_MEMORY_REQUEST,
+    OP_CPU_KM_READ_MEMORY_REQUEST_RESP,
     OP_CPU_KM_MOVE_OUT_VAL_REQUEST,
     OP_CPU_KM_MOVE_OUT_VAL_REQUEST_RESP,
 
@@ -145,7 +145,12 @@ typedef enum {
     OP_SW_KM_ESCRITURA_BLOQUE_ACK, // paquete = [nro_bloque]
 
     // Para manejar desconecion 
-    OP_MS_DISCONNECT
+    OP_MS_DISCONNECT,
+
+
+    // segment fault
+    OP_SEGMENT_FAULT
+
 
   
 

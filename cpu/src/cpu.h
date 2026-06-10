@@ -15,10 +15,10 @@
 
 #include "conexion.h"
 #include "protocolo.h"
+#include <semaphore.h>
 
-
-
-
+sem_t sem;
+sem_init(&sem,0,0);
 typedef enum
 {
     INSTRUCCION_NOOP,
@@ -468,39 +468,24 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     }
 
     uint32_t* registroSI = registro_32bits_involucrado("SI");
-    t_list* valores;
+    
 
-    direccion_fisica = mmu(*registroSI);
+    direccion_fisica = mmu(*registroSI,tam);
 
     //====REQUEST A KM PARA QUE NOS TRAIGA VALOR=======
-    t_paquete* paquete = crear_paquete(OP_CPU_KM_MOVE_IN_VAL_REQUEST,crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_CPU_KM_READ_MEMORY_REQUEST,crear_buffer());
     agregar_a_paquete(paquete,&direccion_fisica,sizeof(int));
     agregar_a_paquete(paquete,&(tam), sizeof(int));
     enviar_paquete(paquete,socket_conexion_kernel_memory);
 
     destruir_paquete(paquete);
 
-    int cod_op = recibir_cod_op(socket_conexion_kernel_memory);
+    //espera a respuesta del valor | sincronizacion con semaforos
+    sem_wait(&sem);
 
-    switch (cod_op)
-    {
-    case OP_CPU_KM_MOVE_IN_VAL_REQUEST_RESP:
-        valores = recibir_paquete(socket_conexion_kernel_memory);
-        *parametro = list_get(valores,0);
+    *parametro = *valor_leido;
 
-
-        break;
-    
-    case -1:
-        log_error(logger,"#ERROR AL RECIBIR EL VALOR DEL KERNEL MEMORY POR INSTRUCCION MOV_IN");
-        break;
-    }
-
-
-
-    memcpy(registro, memeoriaCheckpoint2 + (*registroSI), sizeof(uint8_t));
-
-    registro = NULL;
+    parametro = NULL;
     registroSI = NULL;
 
 }
@@ -776,7 +761,7 @@ void devolver_motivo_interrupcion_a_ks(){
     destruir_paquete(paquete);
 }
 
-int mmu(int direccion_logica){
+int mmu(int direccion_logica, int tam_a_leer_o_escribir){
     int segmento;
     int desplazamiento;
     segment* segmento_actual;
@@ -788,8 +773,24 @@ int mmu(int direccion_logica){
     desplazamiento = direccion_logica % tam_max_segment;
     segmento_actual = list_get(tabla_de_segmentos,segmento);
 
-    direccion_fisica = segmento_actual->base + desplazamiento;
-    return direccion_fisica;
+    // verificacion de #SEGMENT FAULT
+    if(desplazamiento + tam_a_leer_o_escribir < segmento_actual->limite){
+        direccion_fisica = segmento_actual->base + desplazamiento;
+        return direccion_fisica;
+    }else {
+        log_error(logger,"#SEGMENT FAULT");
+        t_paquete* paquete = crear_paquete(OP_SEGMENT_FAULT, crear_buffer());
+        agregar_a_paquete(paquete, &(g_pid_actual), sizeof(uint32_t));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+
+        destruir_paquete(paquete);
+
+
+        return -1;
+    }
+    
+
+    
 
 }
 
