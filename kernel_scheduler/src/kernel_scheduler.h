@@ -79,6 +79,7 @@ typedef struct {
     int prioridad;
     estadoProceso estado;
     char* path;
+    t_list* mutex_poseidos;
 } t_pcb;
 
 typedef struct {

@@ -127,7 +127,6 @@ void *planificador_largo_plazo(void *arg)
         push_proceso_a_ready(pcb);
         cambiar_estado(pcb, READY);
 
-
         sem_post(&sem_procesos_ready); // para el de corto plazo
     }
 
@@ -141,9 +140,7 @@ void *planificador_corto_plazo(void *arg)
         sem_wait(&sem_cpus_libres);
         sem_wait(&sem_procesos_ready); // Espera que una CPU esté disponible
 
-        pthread_mutex_lock(&mutex_ready);
-        t_pcb *pcb = queue_pop(cola_ready);
-        pthread_mutex_unlock(&mutex_ready);
+        t_pcb* pcb= pop_proceso_de_cola_ready();
 
         t_cpu *cpu = obtener_cpu_libre();
 

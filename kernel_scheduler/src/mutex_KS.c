@@ -108,17 +108,20 @@ void manejar_mutex_unlock(t_cpu *cpu)
     if (queue_is_empty(mutex->cola_bloqueados))
     {
         mutex->pid_proceso_actual = -1;
+        //recalcular_prioridad(pcb); hace falta?, preguntar
     }
     else
     {
         t_pcb *desbloqueado = queue_pop(mutex->cola_bloqueados);
         mutex->pid_proceso_actual = desbloqueado->pid;
 
+        list_remove_element(pcb->mutex_poseidos,mutex);
+
+        recalcular_prioridad(pcb);
+
         cambiar_estado(desbloqueado, READY);
 
-        pthread_mutex_lock(&mutex_ready);
-        queue_push(cola_ready, desbloqueado);
-        pthread_mutex_unlock(&mutex_ready);
+        push_proceso_cola_ready(desbloqueado);
 
         sem_post(&sem_procesos_ready);
 
@@ -146,30 +149,23 @@ t_mutex_kernel *buscar_mutex(char *nombre)
     return NULL;
 }
 
-void recalcular_prioridad(t_pcb* pcb)
-{
+void recalcular_prioridad(t_pcb* pcb) {
+    // revisa los recursos tomados por el proceso y si existe algun proceso bloqueado de mayor prioridad (menor numero) por alguno de los recursos tomados entonces heredara la mayor prioridad.
     int prioridad = pcb->prioridad_original;
 
     for(int i = 0; i < list_size(pcb->mutexes_poseidos); i++)
     {
-        t_mutex_kernel* mutex =
-            list_get(pcb->mutexes_poseidos, i);
+        t_mutex_kernel* mutex = list_get(pcb->mutexes_poseidos, i);
 
-        int cantidad_bloqueados =
-            queue_size(mutex->cola_bloqueados);
+        int cantidad_bloqueados =queue_size(mutex->cola_bloqueados);
 
         for(int j = 0; j < cantidad_bloqueados; j++)
         {
-            t_pcb* bloqueado =
-                list_get(
-                    mutex->cola_bloqueados->elements,
-                    j
-                );
+            t_pcb* bloqueado = list_get(mutex->cola_bloqueados->elements,j);
 
-            if(bloqueado->prioridad_actual > prioridad)
+            if(bloqueado->prioridad_actual < prioridad)
             {
-                prioridad =
-                    bloqueado->prioridad_actual;
+                prioridad = bloqueado->prioridad_actual;
             }
         }
     }
