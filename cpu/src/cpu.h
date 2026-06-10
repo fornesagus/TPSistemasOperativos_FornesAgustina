@@ -446,9 +446,41 @@ void fn_instruccion_COPY_MEM(t_instruccion* instruccion){
 }
 
 void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
+    int direccion_fisica;
     char* registroInvolucrado = list_get(instruccion->tokens,1);
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+
+    if(registroInvolucrado )
     uint32_t* registroSI = registro_32bits_involucrado("SI");
+    t_list* valores;
+    void* valor;
+
+    direccion_fisica = mmu(*registroSI);
+
+    //====REQUEST A KM PARA QUE NOS TRAIGA VALOR=======
+    t_paquete* paquete = crear_paquete(OP_CPU_KM_MOVE_IN_VAL_REQUEST,crear_buffer());
+    agregar_a_paquete(paquete,&direccion_fisica,sizeof(int));
+    enviar_paquete(paquete,socket_conexion_kernel_memory);
+
+    destruir_paquete(paquete);
+
+    int cod_op = recibir_cod_op(socket_conexion_kernel_memory);
+
+    switch (cod_op)
+    {
+    case OP_CPU_KM_MOVE_IN_VAL_REQUEST_RESP:
+        valores = recibir_paquete(socket_conexion_kernel_memory);
+        valor = list_get(valores,0);
+
+
+        break;
+    
+    case -1:
+        log_error(logger,"#ERROR AL RECIBIR EL VALOR DEL KERNEL MEMORY POR INSTRUCCION MOV_IN");
+        break;
+    }
+
+
 
     memcpy(registro, memeoriaCheckpoint2 + (*registroSI), sizeof(uint8_t));
 
@@ -659,6 +691,25 @@ uint32_t* registro_32bits_involucrado(char*registro){
         log_error(logger,"no se reconocio el registro de 32bits");
         return NULL;
     }
+}
+
+int tipoDeRegistro(char* registro){
+
+    if(strcmp(registro, "AX") == 0 ||
+       strcmp(registro, "BX") == 0 ||
+       strcmp(registro, "CX") == 0 ||
+       strcmp(registro, "DX") == 0){
+        return 1;
+    }
+
+    if(strcmp(registro, "EAX") == 0 ||
+       strcmp(registro, "EBX") == 0 ||
+       strcmp(registro, "ECX") == 0 ||
+       strcmp(registro, "EDX") == 0){
+        return 2;
+    }
+
+    return -1;
 }
 
 sycall_registro convertir_registro_a_enum(char* registro){
