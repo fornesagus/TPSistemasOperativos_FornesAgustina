@@ -18,7 +18,7 @@ flujo
  struct{
     direccion fisica,
     tamaño de lo que quiero que copies a partir de esa direccion
- },
+ } o en general un flujo [DIRECCION FISICA|TAMAÑO A PASAR],
  me retorna lo que quieria que copie y listo 
 
  =======================================================================

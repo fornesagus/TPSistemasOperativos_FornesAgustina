@@ -76,6 +76,13 @@ typedef struct
     int limite;
 }segment;
 
+typedef struct
+{
+    void* registro;
+    int tam;
+}instruccion_mov_in;
+
+
 //================================================
 
 
@@ -447,19 +454,28 @@ void fn_instruccion_COPY_MEM(t_instruccion* instruccion){
 
 void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     int direccion_fisica;
+    void* parametro;
+    int tam;
     char* registroInvolucrado = list_get(instruccion->tokens,1);
-    uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
 
-    if(registroInvolucrado )
+
+    if(tipoDeRegistro(registroInvolucrado) == 1){
+        parametro = registro_16bits_involucrado(registroInvolucrado);
+        tam = 1;
+    }else if(tipoDeRegistro(registroInvolucrado) == 2){
+        parametro = registro_32bits_involucrado(registroInvolucrado);
+        tam = 4;
+    }
+
     uint32_t* registroSI = registro_32bits_involucrado("SI");
     t_list* valores;
-    void* valor;
 
     direccion_fisica = mmu(*registroSI);
 
     //====REQUEST A KM PARA QUE NOS TRAIGA VALOR=======
     t_paquete* paquete = crear_paquete(OP_CPU_KM_MOVE_IN_VAL_REQUEST,crear_buffer());
     agregar_a_paquete(paquete,&direccion_fisica,sizeof(int));
+    agregar_a_paquete(paquete,&(tam), sizeof(int));
     enviar_paquete(paquete,socket_conexion_kernel_memory);
 
     destruir_paquete(paquete);
@@ -470,7 +486,7 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     {
     case OP_CPU_KM_MOVE_IN_VAL_REQUEST_RESP:
         valores = recibir_paquete(socket_conexion_kernel_memory);
-        valor = list_get(valores,0);
+        *parametro = list_get(valores,0);
 
 
         break;
