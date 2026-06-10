@@ -53,3 +53,15 @@ flujo
                 //===========================================
                 
                 la tabla podria ser una lista de struct
+
+
+==========================================================
+segment fault
+
+CPU -> KS 
+le paso pid con el cod_op SEGMENT FAULT 
+
+CPU -> KM
+le paso el contexto actualizado con el con_op OP_CPU_KM_CONTEXT_UPDATE
+
+==========================================================

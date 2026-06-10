@@ -782,8 +782,10 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir){
         t_paquete* paquete = crear_paquete(OP_SEGMENT_FAULT, crear_buffer());
         agregar_a_paquete(paquete, &(g_pid_actual), sizeof(uint32_t));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
-
         destruir_paquete(paquete);
+
+        enviar_contexto_a_kernel_memory(); 
+
 
 
         return -1;
