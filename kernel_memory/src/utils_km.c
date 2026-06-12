@@ -77,9 +77,16 @@ t_swap* t_swap_create (int socket_conexion, int size_total, int size_block) {
 
 t_physical_memory* t_physical_memory_new() {
     t_physical_memory* physical_memory = malloc(sizeof(t_physical_memory));
+
     physical_memory->cant_memory_sticks = 0;
-    physical_memory->total_physical_memory = 0;
     physical_memory->lista_sticks = list_create();
+
+    //Necesita saber los segmentos que ya exiten y para poder ocupar los vacios, por lo que le envia la tabla
+    physical_memory->cant_segmentos = 0;
+    physical_memory->segmentos = list_create();
+
+    physical_memory->total_physical_memory = 0;
+
     return physical_memory;
 }
 
@@ -128,24 +135,46 @@ t_memory_stick* get_memory_stick_por_direccion(int dir_fisica) {
 
 //SEGMENTOS
 
-int crear_segmento_a_proceso (int id_segmento, int size_segmento, int id_proceso) {
-    //Crea el segmento y lo agrega a la tabla de segmentos del proceso y a la memoria física. Retorna 1 si se agregó correctamente, o -1 si hubo un error (por ejemplo, proceso no encontrado o no hay espacio en memoria).
-    char* id_proceso_str = string_itoa(id_proceso);//liberar
-    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(g_diccionario_procesos, id_proceso_str);
+t_rta_creacion_segmento crear_segmento_a_proceso(int id_segmento, int size_segmento, int id_proceso) {
+    char* id_proceso_str = string_itoa(id_proceso);
+
+    t_pcb_memoria* pcb = (t_pcb_memoria*) dictionary_get(g_diccionario_procesos, id_proceso_str);
+
     if (pcb == NULL) {
         free(id_proceso_str);
-        return -1; // No se encontró el proceso
+        return KM_SEGMENTO_PROCESO_NO_EXISTE;
     }
+
+    if (size_segmento <= 0 || size_segmento > g_segment_max_size) {
+        free(id_proceso_str);
+        return KM_SEGMENTO_TAMANIO_INVALIDO;
+    }
+
     int base_fisica_hueco = buscar_hueco_libre(size_segmento);
+
     if (base_fisica_hueco == -1) {
         free(id_proceso_str);
-        return -1; // No se encontró un hueco libre adecuado    
+
+        if (hay_memoria_total_para(size_segmento)) {
+            return KM_SEGMENTO_REQUIERE_COMPACTACION;
+        }
+
+        return KM_SEGMENTO_SIN_MEMORIA;
     }
-    t_segmento* segmento = t_segmento_create(id_segmento, id_proceso, size_segmento, base_fisica_hueco);
+
+    t_segmento* segmento = t_segmento_create(
+        id_segmento,
+        id_proceso,
+        size_segmento,
+        base_fisica_hueco
+    );
+
     add_segmento_a_proceso(segmento, id_proceso);
     add_segmento_a_physical_memory(segmento);
+
     free(id_proceso_str);
-    return 1; // Segmento agregado exitosamente
+
+    return KM_SEGMENTO_OK;
 }
 
 int add_segmento_a_proceso (t_segmento* segmento, int id_proceso) {
@@ -163,6 +192,7 @@ int add_segmento_a_proceso (t_segmento* segmento, int id_proceso) {
 int add_segmento_a_physical_memory(t_segmento* segmento) {
     //Se agrega en orden ya que es necesario para los algoritmos de busqueda de hueco libre.
     list_add_sorted(g_physical_memory->segmentos, segmento, segmento_menor_base);
+    g_physical_memory->cant_segmentos++; //necesario para los algoritmos
     return 1;
     
 }
@@ -195,19 +225,40 @@ bool segmento_menor_base(void* a, void* b) {
 
 //ASIGNACION DE MEMORIA
 
+int memoria_ocupada_total() {
+    int total = 0;
 
-int get_algoritmo_asignacion_from_string(const char* algoritmo_str) {
-    if (strcmp(algoritmo_str, "BEST_FIT") == 0) {
-        return BEST_FIT;
-    } else if (strcmp(algoritmo_str, "WORST_FIT") == 0) {
-        return WORST_FIT;
-    } else {
-        // Valor por defecto o manejo de error
-        return -1;
+    if (g_physical_memory == NULL || g_physical_memory->segmentos == NULL) {
+        return 0;
     }
+
+    for (int i = 0; i < g_physical_memory->cant_segmentos; i++) {
+        t_segmento* seg = list_get(g_physical_memory->segmentos, i);
+
+        if (seg != NULL) {
+            total += seg->size;
+        }
+    }
+
+    return total;
 }
 
-int buscar_hueco_libre(int size_segmento) { //retorna la dirección física global del hueco encontrado, o -1 si no se encontró un hueco adecuado.
+int memoria_libre_total() {
+    if (g_physical_memory == NULL) {
+        return 0;
+    }
+
+    return g_physical_memory->total_physical_memory - memoria_ocupada_total();
+}
+
+bool hay_memoria_total_para(int size_segmento) {
+    return memoria_libre_total() >= size_segmento;
+}
+
+
+//Debe contenplar 3 casos, si el segmento libre es continuo; si no le pide a KS compactacion; si no hay espacio en Memo rechaza
+//Retorna la dirección física global del hueco encontrado, o -1 si no se encontró un hueco adecuado.
+int buscar_hueco_libre(int size_segmento) {
     switch(g_algoritmo_asignacion) {
         case BEST_FIT:{
            return algoritmo_best_fit(size_segmento); 
@@ -220,6 +271,17 @@ int buscar_hueco_libre(int size_segmento) { //retorna la dirección física glob
         }
         default:
             return -1;
+    }
+}
+
+int get_algoritmo_asignacion_from_string(const char* algoritmo_str) {
+    if (strcmp(algoritmo_str, "BEST_FIT") == 0) {
+        return BEST_FIT;
+    } else if (strcmp(algoritmo_str, "WORST_FIT") == 0) {
+        return WORST_FIT;
+    } else {
+        // Valor por defecto o manejo de error
+        return -1;
     }
 }
 

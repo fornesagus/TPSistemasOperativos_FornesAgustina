@@ -7,19 +7,28 @@ typedef enum {
     BEST_FIT,
     WORST_FIT
 } e_algoritmo_asignacion;
+
 typedef struct {
     int socket_conexion;
     int size_block;
     int size_total;
 } t_swap;
 
-
+//SEGMENTOS
 typedef struct {
     int id_segmento;
     int id_proceso;
-    int base_fisica;//direccion fisica global.
+    int base_fisica; //direccion fisica global.
     int size;
 }t_segmento;
+
+typedef enum {
+    KM_SEGMENTO_OK = 1,
+    KM_SEGMENTO_PROCESO_NO_EXISTE = -1,
+    KM_SEGMENTO_TAMANIO_INVALIDO = -2,
+    KM_SEGMENTO_SIN_MEMORIA = -3,
+    KM_SEGMENTO_REQUIERE_COMPACTACION = -4
+} t_rta_creacion_segmento;
 
 typedef struct {
     //int PID; se supone que esta el la clave del diccionario, no hace falta que esté acá también, pero si se quiere poner no hay problema.

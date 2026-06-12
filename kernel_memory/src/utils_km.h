@@ -12,15 +12,22 @@
 int get_algoritmo_asignacion_from_string(const char* algoritmo_str);
 int algoritmo_best_fit(int size_segmento) ;
 int algoritmo_worst_fit(int size_segmento);
+
 int cargar_instrucciones_a_programa(t_programa* programa, char* path_instrucciones, t_log* logger);
 char* obtener_instruccion(int pid, int pc, t_log* logger);
 t_exec_context* obtener_contexto_ejecucion(int pid, t_log* logger);
 void actualizar_contexto_ejecucion(int pid, t_exec_context* contexto_actualizado, t_log* logger);
 void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_cliente);
 int add_memory_stick(t_memory_stick* new_memory_stick);
+
 int add_segmento_a_physical_memory(t_segmento* segmento);
 int add_segmento_a_proceso (t_segmento* segmento, int id_proceso);
-int crear_segmento_a_proceso (int id_segmento, int size_segmento, int id_proceso);
+
+t_rta_creacion_segmento crear_segmento_a_proceso (int id_segmento, int size_segmento, int id_proceso);
+int memoria_ocupada_total();
+int memoria_libre_total();
+bool hay_memoria_total_para(int size_segmento);
+
 int buscar_hueco_libre(int size_segmento);
 bool segmento_menor_base(void* a, void* b);
 

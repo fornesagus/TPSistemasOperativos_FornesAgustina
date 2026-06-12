@@ -86,7 +86,7 @@ void* atender_kernel_scheduler(void* args) {
 
     //Recibir y manejar solicitudes en un bucle infinito
 
-    while (1)
+    while (1) // ---- TODO: hacer funciones por cada case para delegar un poco y se vea mejor
     {
         int cod_op = recibir_cod_op(socket_conexion);
         if (cod_op <= 0) { // Recibe la operación del cliente
@@ -123,21 +123,73 @@ void* atender_kernel_scheduler(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
-            case OP_KS_KM_CREATE_SEGMENT_REQUEST: {
+            case OP_KS_KM_CREATE_SEGMENT_REQUEST: { 
                 t_list* paquete_data = recibir_paquete(socket_conexion);
-                int id_segmento = *((int*)list_get(paquete_data,0));
-                int size_segmento = *((int*)list_get(paquete_data,1));
-                int id_proceso = *((int*)list_get(paquete_data,2));
 
-                int resultado = crear_segmento_a_proceso(id_segmento, size_segmento, id_proceso);
-                if (resultado != 1) {
-                    log_error(logger, "Error al crear segmento para el proceso %d", id_proceso);
-                    list_destroy_and_destroy_elements(paquete_data, free);
-                    return NULL;
+                int id_segmento = *((int*)list_get(paquete_data, 0));
+                int size_segmento = *((int*)list_get(paquete_data, 1));
+                int id_proceso = *((int*)list_get(paquete_data, 2));
+
+                t_rta_creacion_segmento resultado =
+                    crear_segmento_a_proceso(id_segmento, size_segmento, id_proceso);
+
+                switch (resultado) {
+                    case KM_SEGMENTO_OK:
+                        log_info(
+                            logger,
+                            "## PID: %d - Segmento Creado %d - Tamaño: %d",
+                            id_proceso,
+                            id_segmento,
+                            size_segmento
+                        );
+                        break;
+
+                    case KM_SEGMENTO_REQUIERE_COMPACTACION:
+                        log_info(
+                            logger,
+                            "PID: %d - No hay hueco contiguo para segmento %d de tamaño %d. Requiere compactación.",
+                            id_proceso,
+                            id_segmento,
+                            size_segmento
+                        );
+                        break;
+
+                    case KM_SEGMENTO_SIN_MEMORIA:
+                        log_error(
+                            logger,
+                            "PID: %d - No hay memoria suficiente para segmento %d de tamaño %d",
+                            id_proceso,
+                            id_segmento,
+                            size_segmento
+                        );
+                        break;
+
+                    case KM_SEGMENTO_PROCESO_NO_EXISTE:
+                        log_error(
+                            logger,
+                            "PID: %d - No existe el proceso en Kernel Memory",
+                            id_proceso
+                        );
+                        break;
+
+                    case KM_SEGMENTO_TAMANIO_INVALIDO:
+                        log_error(
+                            logger,
+                            "PID: %d - Tamaño inválido para segmento %d: %d",
+                            id_proceso,
+                            id_segmento,
+                            size_segmento
+                        );
+                        break;
                 }
 
+                t_paquete* respuesta = crear_paquete(OP_KM_KS_CREATE_SEGMENT_RESP, crear_buffer());
+                agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_creacion_segmento));
+                enviar_paquete(respuesta, socket_conexion);
+                destruir_paquete(respuesta);
+
                 list_destroy_and_destroy_elements(paquete_data, free);
-               
+
                 break;
             }
             case OP_KS_KM_MEMORY_WRITE:{
@@ -147,15 +199,16 @@ void* atender_kernel_scheduler(void* args) {
                 int size_a_escribir = *((int*)list_get(paquete_data,2));
                 void* datos_a_escribir = list_get(paquete_data,3);
 
-                //write_in_memery() 
+                //TODO: write_in_memery() 
 
 
 
                 
 
             }
-            case OP_KS_KM_MEMORY_READ:{
+            case OP_KS_KM_MEMORY_READ:{ 
 
+                //TODO
             }
             default:{
                 break;
