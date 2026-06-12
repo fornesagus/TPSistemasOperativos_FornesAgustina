@@ -3,6 +3,12 @@
 
 #include "kernel_scheduler.h"
 
+typedef struct {
+    t_cpu* cpu;
+    int dispatch_id;
+} t_quantum_args;
+t_quantum_args* t_quantum_args_create (t_cpu*cpu, int dispatch_id);
+
 t_pcb* crear_pcb(char* path, int prioridad);
 char* estado_a_string(estadoProceso estado);
 void cambiar_estado(t_pcb* pcb, estadoProceso nuevo_estado);
@@ -26,5 +32,6 @@ t_pcb* pop_proceso_de_cola_ready(void);
 void register_pcb(t_pcb* pcb);
 t_pcb* get_pcb_por_id(int id);
 
+t_algoritmo_planificacion algoritmo_from_string(const char* str) ;
 
 #endif

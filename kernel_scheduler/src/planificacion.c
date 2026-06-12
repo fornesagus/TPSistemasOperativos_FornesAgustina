@@ -133,6 +133,46 @@ void *planificador_largo_plazo(void *arg)
     return NULL;
 }
 
+//de BLOCK -> SUSP. BLOCK   //para SUSP.BLOCK -> READY se dispara cuando se libera memoria, stick nuevo, compactacion, se debera verificar que el de mas prioridad cuenta con espacio suficiente en memoria
+void *planificador_mediano_plazo(void *arg){
+    //agregar campo instante_tiempo_block para calcular si vencio.
+   while (1){
+        pthread_mutex_lock(&mutex_blocked);
+
+        while (queue_is_empty(cola_block)){ //
+            pthread_cond_wait(&cond_blocked,&mutex_blocked);
+        }
+
+        t_pcb* pcb = queue_peek(cola_block);
+        if (vencio_deadline(pcb))
+        {
+            pcb_a_suspender = queue_pop(cola_block);
+
+            pthread_mutex_unlock(&mutex_blocked);
+
+            suspender_proceso(pcb_a_suspender);
+
+            continue;
+        }
+
+        deadline =calcular_deadline(pcb);
+
+        int rc = pthread_cond_timedwait( &cond_blocked,&mutex_blocked,&deadline);
+
+        if (rc == ETIMEDOUT)
+        {
+            pcb_a_suspender=queue_pop(cola_block);
+            pthread_mutex_unlock(&mutex_blocked);
+            suspender_proceso(pcb_a_suspender);
+            continue;
+        }
+
+        pthread_mutex_unlock(&mutex_blocked);
+
+    }
+    
+}
+
 void *planificador_corto_plazo(void *arg)
 {
     while (1)
@@ -140,35 +180,45 @@ void *planificador_corto_plazo(void *arg)
         sem_wait(&sem_cpus_libres);
         sem_wait(&sem_procesos_ready); // Espera que una CPU esté disponible
 
-        t_pcb* pcb= pop_proceso_de_cola_ready();
-
         t_cpu *cpu = obtener_cpu_libre();
 
         if (cpu == NULL)
         {
             log_error(logger, "No se encontró CPU libre aunque sem_cpus_libres indicó disponibilidad");
 
-            pthread_mutex_lock(&mutex_ready);
-            queue_push(cola_ready, pcb);
-            pthread_mutex_unlock(&mutex_ready);
-
             sem_post(&sem_procesos_ready);
             sem_post(&sem_cpus_libres);
             continue;
         }
-
+        t_pcb* pcb= pop_proceso_de_cola_ready();
         cambiar_estado(pcb, EXEC);
 
+        pthread_mutex_lock(&mutex_CPUs);
         cpu->pcb_ejecutando = pcb;
+        cpu->dispatch_id++;
+        pthread_mutex_unlock(&mutex_CPUs);
 
         enviar_dispatch_a_cpu(cpu, pcb);
 
-        if (strcmp(algoritmo_planificacion, "RR") == 0)
-        {
+        if (algoritmo_planificacion == RR){
+            t_quantum_args* args =t_quantum_args_create(cpu, cpu->dispatch_id);
             pthread_t t_quantum;
-            pthread_create(&t_quantum, NULL, reloj_quantum, cpu); // le paso cpu pq necesita saber el socket_interrupt y pcb que esta ejecutando
+            pthread_create(&t_quantum, NULL, reloj_quantum, args); // le paso cpu pq necesita saber el socket_interrupt y pcb que esta ejecutando
             pthread_detach(t_quantum);
         }
+        if (algoritmo_planificacion == CMN){
+            t_queue_ready* cola_ready_id = (t_queue_ready*)list_get(g_colas_ready,pcb->pid);//revisar validacion en caso de que el id no tenga una cola establecida.
+
+            if (cola_ready_id->algoritmo ==RR)
+            {   
+                t_quantum_args* args =t_quantum_args_create(cpu, cpu->dispatch_id); //se pasa args con cpu y dispatch por que no sabemos la velocidad de creacion del hilo y en ese mommento pudo haber cambiado el dispatch
+                pthread_t t_quantum;
+                pthread_create(&t_quantum, NULL, reloj_quantum, args); 
+                pthread_detach(t_quantum);
+            }
+            
+        }
+    
     }
 
     return NULL;
@@ -177,14 +227,20 @@ void *planificador_corto_plazo(void *arg)
 void *reloj_quantum(void *arg)
 {
     t_cpu *cpu = (t_cpu *)arg;
+    int dispatch_id_guardado=cpu->dispatch_id;
 
     usleep(rr_quantum * 1000);
 
     pthread_mutex_lock(&mutex_CPUs);
 
+    if (cpu->dispatch_id != dispatch_id_guardado){ //si al vencer el tiempo CPU puedo haber hecho RUN->BLOCK->RUN. con el id verificamos
+        pthread_mutex_unlock(&mutex_CPUs);
+        return NULL;
+    }
+    
     t_pcb *pcb = cpu->pcb_ejecutando;
 
-    if (pcb == NULL)
+    if (pcb == NULL)//si al vencer el tiempo la cpu   desalojo el proceso pero no tomo uno nuevo (quedando con el mismo dispatch_id)
     {
         log_debug(logger, "RR: venció quantum en CPU %d, pero la CPU ya no tiene PCB ejecutando", cpu->id_cpu);
         pthread_mutex_unlock(&mutex_CPUs);
@@ -336,4 +392,11 @@ t_pcb* get_pcb_por_id(int id){
 
 void register_pcb(t_pcb* pcb){
     dictionary_put(g_pcb_table,pcb->pid,pcb);
+}
+
+t_quantum_args* t_quantum_args_create (t_cpu*cpu, int dispatch_id){
+    t_quantum_args* arg= malloc(sizeof(t_quantum_args));
+    arg->cpu=cpu;
+    arg->dispatch_id=dispatch_id;
+    return arg;
 }

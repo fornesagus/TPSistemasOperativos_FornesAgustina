@@ -100,9 +100,7 @@ void manejar_quantum_completo(t_cpu *cpu) {
 
     cambiar_estado(pcb, READY);
 
-    pthread_mutex_lock(&mutex_ready);
-    queue_push(cola_ready, pcb);
-    pthread_mutex_unlock(&mutex_ready);
+    push_proceso_cola_ready(pcb);
 
     liberar_cpu(cpu);
 
@@ -147,9 +145,7 @@ void finalizar_io(t_io_kernel *io) {
 
     cambiar_estado(pcb, READY);
 
-    pthread_mutex_lock(&mutex_ready);
-    queue_push(cola_ready, pcb);
-    pthread_mutex_unlock(&mutex_ready);
+    push_proceso_cola_ready(pcb);
 
     io->pcb_bloqueado = NULL;
     io->libre = true;

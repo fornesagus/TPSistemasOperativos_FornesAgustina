@@ -108,7 +108,7 @@ void manejar_mutex_unlock(t_cpu *cpu)
     if (queue_is_empty(mutex->cola_bloqueados))
     {
         mutex->pid_proceso_actual = -1;
-        //recalcular_prioridad(pcb); hace falta?, preguntar
+        //recalcular_prioridad(pcb); hace falta? si esta vacia significa que no bloquea ningun recurso.
     }
     else
     {

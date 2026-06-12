@@ -22,7 +22,7 @@ t_config* config;
 extern t_log* logger;
 
 
-extern char* algoritmo_planificacion;
+extern t_algoritmo_planificacion algoritmo_planificacion;
 extern char** algoritmos_cmn;
 extern int rr_quantum;
 extern int suspension_timeout;
@@ -33,7 +33,7 @@ extern int contador_cpu;
 
 extern t_dictionary* g_pcb_table;
 
-extern t_list* colas_ready;
+extern t_list* g_colas_ready;
 extern t_list* cpus_conectadas;
 extern t_list* ios_conectadas;
 extern t_list* lista_mutex;
@@ -79,7 +79,7 @@ typedef struct {
     int prioridad;
     estadoProceso estado;
     char* path;
-    t_list* mutex_poseidos;
+    t_list* mutex_poseidos; //recursos tomados.
 } t_pcb;
 
 typedef struct {
@@ -88,6 +88,7 @@ typedef struct {
     int socket_interrupt;
     bool libre;
     t_pcb* pcb_ejecutando;
+    int dispatch_id; // puede ser un timmer_id , pero la funcion es que en RR al hacer sleep verifique que corresponde.
 } t_cpu;
 
 //modificar los nombres de los structs
@@ -110,17 +111,18 @@ typedef struct {
     t_queue* cola_bloqueados;
 } t_mutex_kernel;
 
+typedef enum {
+    FIFO,
+    RR,
+    CMN
+}t_algoritmo_planificacion;
 typedef struct {
     t_queue* queue;
     t_algoritmo_planificacion algoritmo;
     pthread_mutex_t mutex;
 }t_queue_ready;
 
-typedef enum {
-    FIFO,
-    RR,
-    CMN
-}t_algoritmo_planificacion;
+
 
 
 #endif

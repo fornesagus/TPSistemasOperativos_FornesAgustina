@@ -16,7 +16,7 @@ int contador_cpu = 0;
 
 t_dictionary* g_pcb_table;
 
-t_list* g_colas_ready;
+t_list* g_colas_ready; //dentro tiene t_queue_ready
 t_list *cpus_conectadas;
 t_list *ios_conectadas;
 t_list *lista_mutex;
@@ -40,6 +40,7 @@ pthread_mutex_t mutex_IOs;
 // SEMAFOROS - contador
 sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
+sem_t sem_procesos_block;
 sem_t sem_cpus_libres;
 
 
@@ -75,7 +76,7 @@ int main(int argc, char *argv[])
     char *puerto_kernel = config_get_string_value(config, "PUERTO_ESCUCHA");
 
     // para planificacion
-    algoritmo_planificacion = config_get_string_value(config, "PLANIFICATION_ALGORITHM");
+    algoritmo_planificacion = algoritmo_from_string(config_get_string_value(config, "PLANIFICATION_ALGORITHM"));
     rr_quantum = config_get_int_value(config, "RR_QUANTUM");
     char** algoritmos_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
     
