@@ -150,7 +150,7 @@ void *planificador_mediano_plazo(void *arg){
 
             pthread_mutex_unlock(&mutex_blocked);
 
-            suspender_proceso(pcb_a_suspender);
+            suspender_proceso(pcb_a_suspender);//debe cambiar estado y agregar a lista de suspendidos
 
             continue;
         }
@@ -175,6 +175,7 @@ void *planificador_mediano_plazo(void *arg){
 
 void *planificador_corto_plazo(void *arg)
 {
+    //READY->EXEC
     while (1)
     {
         sem_wait(&sem_cpus_libres);
@@ -190,7 +191,7 @@ void *planificador_corto_plazo(void *arg)
             sem_post(&sem_cpus_libres);
             continue;
         }
-        t_pcb* pcb= pop_proceso_de_cola_ready();
+        t_pcb* pcb= pop_cola_ready();
         cambiar_estado(pcb, EXEC);
 
         pthread_mutex_lock(&mutex_CPUs);
@@ -233,14 +234,14 @@ void *reloj_quantum(void *arg)
 
     pthread_mutex_lock(&mutex_CPUs);
 
-    if (cpu->dispatch_id != dispatch_id_guardado){ //si al vencer el tiempo CPU puedo haber hecho RUN->BLOCK->RUN. con el id verificamos
+    if (cpu->dispatch_id != dispatch_id_guardado){ //si al vencer el tiempo CPU puedo haber hecho RUN->BLOCK->RUN. con el dispatch id verificamos
         pthread_mutex_unlock(&mutex_CPUs);
         return NULL;
     }
     
     t_pcb *pcb = cpu->pcb_ejecutando;
 
-    if (pcb == NULL)//si al vencer el tiempo la cpu   desalojo el proceso pero no tomo uno nuevo (quedando con el mismo dispatch_id)
+    if (pcb == NULL)//si al vencer el tiempo la cpu desalojo el proceso pero no tomo uno nuevo (quedando con el mismo dispatch_id)
     {
         log_debug(logger, "RR: venció quantum en CPU %d, pero la CPU ya no tiene PCB ejecutando", cpu->id_cpu);
         pthread_mutex_unlock(&mutex_CPUs);
@@ -254,11 +255,14 @@ void *reloj_quantum(void *arg)
         return NULL;
     }
 
-    if (pcb != NULL && pcb->estado == EXEC)
+   /*  if (pcb != NULL && pcb->estado == EXEC) //revisar.redundante?
     {
         // Enviar interrupción a CPU
         interrumpir_cpu_por_quantum(cpu, pcb->pid);
-    }
+    } */
+
+   // Enviar interrupción a CPU
+    interrumpir_cpu_por_quantum(cpu, pcb->pid);
 
     pthread_mutex_unlock(&mutex_CPUs);
     return NULL;
@@ -275,7 +279,7 @@ void interrumpir_cpu_por_quantum(t_cpu *cpu, int pid)
 }
 
 
-void push_proceso_cola_ready(t_pcb* pcb){
+void push_cola_ready(t_pcb* pcb){
     switch (algoritmo_planificacion)
     {
     case FIFO: //igual logica que RR entonces no hay break ni nada ;
@@ -299,7 +303,7 @@ void push_proceso_cola_ready(t_pcb* pcb){
     
 }
 
-t_pcb* pop_proceso_de_cola_ready(void) {
+t_pcb* pop_cola_ready(void) {
 
     switch (algoritmo_planificacion) {
 
@@ -399,4 +403,26 @@ t_quantum_args* t_quantum_args_create (t_cpu*cpu, int dispatch_id){
     arg->cpu=cpu;
     arg->dispatch_id=dispatch_id;
     return arg;
+}
+
+void terminar_proceso(int pid){ //ESTADO(BLOCK,READY,EXEC) -> EXIT , el proceso termina de forma anormal.
+    t_pcb* pcb=get_pcb_por_id(id);
+    switch (pcb->estado)
+    {
+    case READY:{
+
+        break;
+    }
+    case EXEC:{
+        break;
+    }
+    case BLOCK:{
+
+        break;
+    }        
+    
+    default:
+        break;
+    }
+
 }

@@ -61,6 +61,8 @@ void manejar_exit(t_cpu *cpu) {
 
     cambiar_estado(pcb, EXIT);
 
+    //
+
     pthread_mutex_lock(&mutex_exit);
     queue_push(cola_exit, pcb);
     pthread_mutex_unlock(&mutex_exit);
@@ -70,7 +72,8 @@ void manejar_exit(t_cpu *cpu) {
     liberar_cpu(cpu);
 }
 
-void manejar_quantum_completo(t_cpu *cpu) {
+
+void manejar_quantum_completo(t_cpu *cpu) { //revisar. no es syscalls segun documento pero entra aca.
     t_pcb *pcb = cpu->pcb_ejecutando;
 
     // CPU devuelve un paquete cuando fue interrumpida por quantum: [pid, motivo_interrupcion]
@@ -98,12 +101,9 @@ void manejar_quantum_completo(t_cpu *cpu) {
 
     log_info(logger, "## (%d) - Desalojado por fin de quantum", pcb->pid);
 
-    cambiar_estado(pcb, READY);
-
-    push_proceso_cola_ready(pcb);
-
     liberar_cpu(cpu);
-
+    cambiar_estado(pcb, READY);
+    push_cola_ready(pcb);
     sem_post(&sem_procesos_ready);
 }
 
@@ -145,7 +145,7 @@ void finalizar_io(t_io_kernel *io) {
 
     cambiar_estado(pcb, READY);
 
-    push_proceso_cola_ready(pcb);
+    push_cola_ready(pcb);
 
     io->pcb_bloqueado = NULL;
     io->libre = true;
@@ -247,7 +247,7 @@ void manejar_stdin(t_cpu *cpu) {
         return;
     }
 
-    // int direccion_logica = *((int *)list_get(valores, 0));
+    int direccion_fisica = *((int *)list_get(valores, 0));//base
     int tamanio = *((int *)list_get(valores, 1));
 
     log_info(logger, "## (%d) - Solicitó syscall: STDIN", pcb->pid);

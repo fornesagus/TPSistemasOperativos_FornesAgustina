@@ -121,7 +121,7 @@ void manejar_mutex_unlock(t_cpu *cpu)
 
         cambiar_estado(desbloqueado, READY);
 
-        push_proceso_cola_ready(desbloqueado);
+        push_cola_ready(desbloqueado);
 
         sem_post(&sem_procesos_ready);
 

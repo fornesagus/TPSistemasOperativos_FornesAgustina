@@ -38,7 +38,7 @@ void *atender_cpu(void *arg)
         // Syscall, fin de proceso, bloquero por IO, etc
         switch (cod_op)
         {
-        case OP_CPU_KS_QUANTUM:
+        case OP_CPU_KS_QUANTUM: //revisar. me pa que esta bien.
             manejar_quantum_completo(cpu);
             break;
         case OP_CPU_KS_SLEEP_REQUEST:
@@ -90,7 +90,7 @@ void *atender_io(void *arg)
     int socket_io = *(int *)arg;
     free(arg);
 
-    t_io_kernel *io = malloc(sizeof(t_io_kernel));
+    t_io_kernel *io = malloc(sizeof(t_io_kernel));//revisar. talvez un create?
     io->socket = socket_io;
     io->libre = true;
     io->pcb_bloqueado = NULL;
@@ -127,11 +127,14 @@ void *atender_io(void *arg)
 
             free(tipo);
             list_destroy_and_destroy_elements(valores, free);
+
+            //verificar si hay pedidos pendientes, si no no hacer nada. con switch? mas facil.
             break;
         }
 
         case OP_KS_IO_SLEEP_DONE:
             finalizar_io(io);
+            //verificar si hay pedidos pendientes, si no no hacer nada.
             break;
 
         case OP_KS_IO_STDIN_RESP:
@@ -149,11 +152,14 @@ void *atender_io(void *arg)
             list_destroy_and_destroy_elements(valores, free);
 
             finalizar_io(io);
+
+            //verificar si hay pedidos pendientes, si no no hacer nada.
             break;
         }
 
         case OP_IO_STDOUT_DONE:
             finalizar_io(io);
+            //verificar si hay pedidos pendientes, si no no hacer nada.
             break;
 
         default:

@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <pthread.h>
 #include <semaphore.h>
+#include <time.h>
 
 #include <commons/log.h>
 #include <commons/config.h>
@@ -80,6 +81,7 @@ typedef struct {
     estadoProceso estado;
     char* path;
     t_list* mutex_poseidos; //recursos tomados.
+    struct timespec blocked_since; //bloqueado desde {tiempo}
 } t_pcb;
 
 typedef struct {

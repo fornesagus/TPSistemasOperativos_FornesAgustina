@@ -21,7 +21,12 @@ t_list *cpus_conectadas;
 t_list *ios_conectadas;
 t_list *lista_mutex;
 
-// COLAS
+// COLAS}
+
+t_queue* g_cola_req_io_sleep;
+t_queue* g_cola_req_io_stdin;
+t_queue* g_cola_req_io_stdout;
+
 t_queue *cola_new;
 t_queue *cola_ready;
 t_queue *cola_block;
