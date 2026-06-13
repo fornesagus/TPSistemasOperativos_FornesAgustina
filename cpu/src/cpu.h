@@ -69,6 +69,7 @@ struct t_instruccion {
     t_operando operandos[2];
     t_exec_fn funcion;
 };
+<<<<<<< HEAD
 
 typedef struct
 {
@@ -83,6 +84,8 @@ typedef struct
 }instruccion_mov_in;
 
 
+=======
+>>>>>>> main
 //================================================
 
 
@@ -104,6 +107,7 @@ void check_interrupt(void);
 
 
 
+<<<<<<< HEAD
 
 
 
@@ -831,4 +835,6 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir){
 
 
 
+=======
+>>>>>>> main
 #endif

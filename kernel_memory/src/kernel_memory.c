@@ -1,17 +1,19 @@
 #include "kernel_memory.h"
+#include "kernel_conexiones.h"
 
-int modulos_permitidos[] = {MODULE_MEMORY_STICK, MODULE_SWAP, MODULE_KERNEL_SCHEDULER,MODULE_CPU};
-int atender_cliente(int socket_cliente, t_log* logger);
-int socket_cliente_scheduler; // Variable global para almacenar el socket del Kernel Scheduler
+const char* SCRIPTS_BASEPATH="/home/utnso/Desktop/tp-2026-1c-Los-Kernel-Panic/kernel_memory/programas/";
+
 t_list* lista_memorias; // Lista para almacenar las memorias conectadas
 t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
 t_dictionary* diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
+t_dictionary* diccionario_instrucciones;
 
+//variables globales 
 char* PATH_BASE;
-void* atender_kernel_scheduler(void* args);
-void* atender_memory_stick(void* args);
-void* atender_swap(void* args);
-void* atender_cpu(void* args);
+t_swap* swap;
+int base_fisica_global = 0; // Variable global para asignar la dirección física global a cada memoria conectada, se va incrementando a medida que se conectan memorias nuevas.
+
+int siguiente_id_stick_memory = 0; // Variable global para asignar IDs únicos a las memorias conectadas.
 
 int main(int argc, char* argv[]) {
 
@@ -29,16 +31,19 @@ int main(int argc, char* argv[]) {
 
     log_info(logger, "Iniciando Kernel Memory");
 
-    int servidor = iniciar_servidor(logger, "MEMORIA", NULL, puerto);
+    int servidor = iniciar_servidor(logger, "KERNEL_MEMORY", NULL, puerto);
 
     if(servidor == -1){
-        log_error(logger, "Error iniciando servidor de memoria");
+        log_error(logger, "Error iniciando servidor kernel_memory");
         return EXIT_FAILURE;
     }
 
     log_info(logger, "Kernel Memory listo para recibir conexiones");
 
     lista_memorias = list_create();
+
+    diccionario_procesos = dictionary_create();
+    diccionario_programas = dictionary_create();
 
     while(1){
 
@@ -57,276 +62,25 @@ int main(int argc, char* argv[]) {
     return EXIT_SUCCESS;
 }
 
-
-int atender_cliente(int socket_cliente, t_log* logger) { //posible implementacion de la mismapero en hilos para no bloquearse por no recibir handshake de un cliente, y para poder atender a varios clientes a la vez
-
-    // 1. Handshake: identifica y valida módulo
-    int tipo_modulo = handshake_servidor(socket_cliente, logger, modulos_permitidos, sizeof(modulos_permitidos) / sizeof(int));
-
-    if (tipo_modulo == -1) {
-        log_error(logger, "Handshake fallido. Módulo no permitido o error de comunicación.");
-        close(socket_cliente);
-        return -1;
-    }
-
-    log_info(logger, "Handshake exitoso");
-    log_info(logger, "Atendiendo cliente: %s", get_nombre_modulo(tipo_modulo));
-
-    // 2. Reservar argumentos del hilo
-    t_cliente_args* args = malloc(sizeof(t_cliente_args));
-    if (args == NULL) {
-        log_error(logger, "Error reservando memoria para hilo de cliente");
-        close(socket_cliente);
-        return -1;
-    }
-
-    args->socket_cliente = socket_cliente;
-    args->logger = logger;
-
-    // 3. Variable local del hilo
-    pthread_t hilo;
-
-    int rc;
-
-    // 4. Crear hilo según tipo de módulo
-    switch (tipo_modulo) {
-
-        case MODULE_KERNEL_SCHEDULER:
-            rc = pthread_create(&hilo, NULL, atender_kernel_scheduler, args);
-            break;
-
-        case MODULE_MEMORY_STICK:
-            rc = pthread_create(&hilo, NULL, atender_memory_stick, args);
-            break;
-
-        case MODULE_SWAP:
-            rc = pthread_create(&hilo, NULL, atender_swap, args);
-            break;
-
-        case MODULE_CPU:
-            rc= pthread_create(&hilo, NULL, atender_cpu, args);
-            break;
-        default:
-            log_warning(logger, "Módulo desconocido: %d", tipo_modulo);
-            close(socket_cliente);
-            free(args);
-            return -1;
-    }
-
-    // 5. Validar creación del hilo
-    if (rc != 0) {
-        log_error(logger, "Error creando hilo para cliente");
-        close(socket_cliente);
-        free(args);
-        return -1;
-    }
-
-    // 6. Desacoplar hilo (no hacemos join)
-    pthread_detach(hilo);
-
-    return 0;
-}
-
-void* atender_kernel_scheduler(void* args) {
-    t_cliente_args* cliente_args = (t_cliente_args*) args;
-    socket_cliente_scheduler = cliente_args->socket_cliente;
-    t_log* logger = cliente_args->logger;
-
-    // log_info(logger, "Atendiendo al Kernel Scheduler..."); REDUNDANTE ****************
-
-    // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
-
-    while (1)
-    {
-        int cod_op = recibir_operacion(socket_cliente, logger);
-        if (cod_op <= 0) { // Recibe la operación del cliente
-            log_error(logger, "El cliente (MEMORY STICK) se ha desconectado o ha ocurrido un error al recibir la operación.");
-            close(socket_cliente);
-            free(cliente_args);
-
-            //avisar a kernel scheduler que se desconectó la memoria.
-
-            enviar_cod_op(socket_cliente_scheduler, 1); //Código de operación para desconexión de memoria //Revisar
-            return NULL;
-        }
-
-        switch (cod_op)
-        {
-            case 2:{//Kernel_scheduler nos informa un nuevo proceso y nos pasa como valor el PID y el path de las instrucciones, para que podamos agregarlo a nuestro diccionario de procesos en memoria.
-
-            
-                t_list* valores_paquete = recibir_paquete(socket_cliente);
-                t_pcb_memoria* pcb = malloc(sizeof(t_pcb_memoria));
-
-                int pid = *((int*)list_get(valores_paquete,0));
-                char* path_instrucciones = strdup((char*)list_get(valores_paquete,1));
-                
-                pcb->path_instrucciones = path_instrucciones;
-                dictionary_put(diccionario_procesos, string_itoa(pid), pcb); // se agrega al diccionario con el PID como clave, y el PCB como valor.
-                agregar_instrucciones_a_diccionario(pid, path_instrucciones, logger); // función para agregar las instrucciones del proceso al diccionario de instrucciones, con el PID como clave y la lista de instrucciones como valor.
-                list_destroy_and_destroy_elements(valores_paquete, free);
-                break;
-            }
-            default:
-                break;
-        }
-
-    }
-
-    log_info(logger, "Finalizando atención al Kernel Scheduler.");
-    close(socket_cliente_scheduler);
-    free(cliente_args);
-    return NULL;
-}
-
-void* atender_memory_stick(void* args) {
-    t_cliente_args* cliente_args = (t_cliente_args*) args;
-    int socket_cliente = cliente_args->socket_cliente;
-    t_log* logger = cliente_args->logger;
-
-    log_info(logger, "## Memory Stick de <TAMAÑO> bytes Conectada");
-
-    while (1)
-    {
-        int cod_op = recibir_operacion(socket_cliente, logger);
-        if (cod_op <= 0) { // Recibe la operación del cliente
-            log_error(logger, "El cliente (MEMORY STICK) se ha desconectado o ha ocurrido un error al recibir la operación.");
-            close(socket_cliente);
-            free(cliente_args);
-
-            //avisar a kernel scheduler que se desconectó la memoria.
-
-            enviar_cod_op(socket_cliente_scheduler, 1); //Código de operación para desconexión de memoria //Revisar
-            return NULL;
-        }
-
-        switch (cod_op)
-        {
-        case 2: //tamaño de memoria disponible del memory stick, lo agregamos a la lista.
-            //el ID de la memoria sera su posición en la lista, o sea, el número de memoria que es (primera memoria conectada es ID 0, segunda memoria conectada es ID 1, etc).
-            t_list* valores_paquete = recibir_paquete(socket_cliente);
-            agregar_memoria_a_lista(valores_paquete, logger);
-            list_destroy_and_destroy_elements(valores_paquete, free);
-
-            break;
-        
-        default:
-            break;
-        }
-
-    }
-    
-
-    
-
-
-
-    // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
-
-    //------------------------
-
-    log_info(logger, "Finalizando atención al Memory Stick.");
-    close(socket_cliente);
-    free(cliente_args);
-    return NULL;
-}
-
-void* atender_swap(void* args) {
-    t_cliente_args* cliente_args = (t_cliente_args*) args;
-    int socket_cliente = cliente_args->socket_cliente;
-    t_log* logger = cliente_args->logger;
-
-    /// log_info(logger, "Atendiendo al Swap...");************ no hace falkta creo
-
-    // Aquí iría la lógica específica para manejar las solicitudes del Kernel Scheduler.
-
-    //------------------------
-
-    log_info(logger, "Finalizando atención al Swap.");
-    close(socket_cliente);
-    free(cliente_args);
-    return NULL;
-}
-
-void* atender_cpu(void* args) {
-    t_cliente_args* cliente_args = (t_cliente_args*) args;
-    int socket_cliente = cliente_args->socket_cliente;
-    t_log* logger = cliente_args->logger;
-
-
-    // Aquí iría la lógica específica para manejar las solicitudes del CPU.
-
-    while (1)
-    {
-        int cod_op = recibir_operacion(socket_cliente, logger);
-        if (cod_op <= 0) { // Recibe la operación del cliente
-            log_error(logger, "El cliente (MEMORY STICK) se ha desconectado o ha ocurrido un error al recibir la operación.");
-            close(socket_cliente);
-            free(cliente_args);
-
-            //avisar a kernel scheduler que se desconectó la memoria.
-
-            enviar_cod_op(socket_cliente_scheduler, 1); //Código de operación para desconexión de memoria //Revisar
-            return NULL;
-        }
-
-        switch (cod_op)
-        {
-            case 2:{ // CPU pide instrucción, nos pasa como valor el PC, y le respondemos con la instrucción correspondiente a ese PC.
-                t_list* valores_paquete = recibir_paquete(socket_cliente);
-                int pc = *(int*)list_get(valores_paquete,0);
-                int pid = *(int*)list_get(valores_paquete,1);
-                log_info(logger, "PC recibido del CPU: %d", pc);
-                char* instruccion = obtener_instruccion(pid, pc, logger);
-                enviar_intruccion_a_cpu(socket_cliente, logger, instruccion);
-                list_destroy_and_destroy_elements(valores_paquete, free);
-                break;
-
-            }
-            case 3:{
-                // CPU pide contexto de ejecucion, nos pasa como valor el PID, y le respondemos con los registros.
-                t_list* valores_paquete = recibir_paquete(socket_cliente);
-                int pid = *(int*)list_get(valores_paquete,0);
-                log_info(logger, "PID recibido del CPU: %d", pid);
-                t_registros_cpu* registros = obtener_contexto_ejecucion(pid, logger);
-                enviar_contexto_a_cpu(socket_cliente, logger, registros);
-                list_destroy_and_destroy_elements(valores_paquete, free);  
-                break;
-            }
-            case 4:{
-                // CPU nos envía el contexto actualizado (los registros actualizados) debido a una interrupcion.
-                t_list* valores_paquete = recibir_paquete(socket_cliente);
-                int* pid = list_get(valores_paquete,0);
-                t_registros_cpu* registros_actualizados = list_get(valores_paquete,1);//REVISAR SI ESTÁ BIEN O SI HAY QUE HACER UN CAST O ALGO ASÍ, DEPENDE DE CÓMO SE ENVÍE DESDE EL CPU
-                log_info(logger, "Contexto actualizado recibido del CPU para PID: %d", *pid);
-                actualizar_contexto_ejecucion(*pid, registros_actualizados, logger);//Implementar funcion.
-                list_destroy_and_destroy_elements(valores_paquete, free);  
-                break;
-            }
-                
-            default:
-                break;
-        }
-    }
-    
-
-    log_info(logger, "Finalizando atención al cpu.");
-    close(socket_cliente);
-    free(cliente_args);
-    return NULL;
-}
-
-agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger) {
+void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_cliente) {
     int* cantidad_memoria= list_get(valores_paquete,0);
-    /* t_memory_stick* memoria = malloc(sizeof(t_memory_stick));
-    memoria->cantidad_memoria = *cantidad_memoria;
-    list_add(lista_memorias, memoria); */
-    log_info(logger, "Memoria agregada a la lista. Cantidad: %d", memoria->cantidad_memoria);
+    t_memory_stick* memoria = malloc(sizeof(t_memory_stick));
+    //seccion critica
+    memoria->id = siguiente_id_stick_memory;
+    siguiente_id_stick_memory++; 
+    //seccion critica
+    memoria->size_memoria = *cantidad_memoria;
+    memoria->socket_conexion = socket_cliente;
+    memoria->base_global = base_fisica_global;
+    base_fisica_global += *cantidad_memoria; // Actualizamos la dirección física global para la próxima memoria que se conecte.
+
+    list_add(lista_memorias, memoria); 
+    log_info(logger, "Memoria agregada a la lista. Cantidad: %d", memoria->size_memoria);
 
     //avisamos al kernel_scheduler que se agregó una memoria nueva, para que pueda actualizar su información.
-    t_paquete* paquete = crear_paquete(1, crear_buffer()); //Código de operación para nueva memoria agregada //Revisar
+    t_paquete* paquete = crear_paquete(OP_KM_KS_NEW_STICK_MEMORY, crear_buffer()); //Código de operación para nuevo stick memory.
     agregar_a_paquete(paquete, cantidad_memoria, sizeof(int));
-    enviar_paquete(paquete, socket_cliente_scheduler, logger);
+    enviar_paquete(paquete, socket_cliente_scheduler);
     destruir_paquete(paquete);
 }
 
@@ -347,43 +101,150 @@ char* obtener_instruccion(int pid, int pc, t_log* logger) {
 void enviar_intruccion_a_cpu(int socket_cliente, t_log* logger, char* instruccion) {
     t_paquete* paquete = crear_paquete(2, crear_buffer()); //Código de operación para enviar instrucción al CPU //Revisar
     agregar_a_paquete(paquete, instruccion, strlen(instruccion) + 1); // +1 para incluir el carácter nulo de fin de cadena
-    enviar_paquete(paquete, socket_cliente, logger);
+    enviar_paquete(paquete, socket_cliente);
     destruir_paquete(paquete);
 }
 
 
-agregar_instrucciones_a_diccionario(int pid, char* path_instrucciones, t_log* logger) {
-    // Aquí iría la lógica para leer el archivo de instrucciones a partir del path recibido, y agregar la lista de instrucciones al diccionario de instrucciones, con el PID como clave.
-    t_programa* programa = malloc(sizeof(t_programa));
-    programa->instrucciones = list_create();
-    programa->cantidad = 0;
+void agregar_instrucciones_a_diccionario(int pid, char* path_instrucciones, t_log* logger) {
 
-    // CREADO POR IA, REVISAR---------------------------
-    FILE* archivo = fopen(path_instrucciones, "r");
+    t_programa* programa = t_programa_create();
+
+    char path_completo[512];
+
+    snprintf(
+        path_completo,
+        sizeof(path_completo),
+        "%s/%s",
+        SCRIPTS_BASEPATH,
+        path_instrucciones
+    );
+
+    FILE* archivo = fopen(path_completo, "r");
+
     if (archivo == NULL) {
-        log_error(logger, "No se pudo abrir el archivo de instrucciones: %s", path_instrucciones);
-        dictionary_put(diccionario_programas, string_itoa(pid), programa);
+
+        log_error(
+            logger,
+            "No se pudo abrir el archivo de instrucciones: %s",
+            path_completo
+        );
+
+        dictionary_put(
+            diccionario_programas,
+            string_itoa(pid),
+            programa
+        );
+
         return;
     }
 
-    char buffer[256];
-    while (fgets(buffer, sizeof(buffer), archivo) != NULL) {
-        size_t len = strlen(buffer);
-        if (len > 0 && buffer[len - 1] == '\n') {
-            buffer[len - 1] = '\0';
+    char* linea = NULL;
+    size_t capacidad = 0;
+
+    while (getline(&linea, &capacidad, archivo) != -1) {
+
+        linea[strcspn(linea, "\n")] = '\0';
+
+        if (strlen(linea) == 0) {
+            continue;
         }
-        char* instruccion = strdup(buffer);
+
+        char* instruccion = strdup(linea);
+
         if (instruccion == NULL) {
-            log_error(logger, "No se pudo asignar memoria para una instrucción del proceso %d", pid);
-            fclose(archivo);
-            dictionary_put(diccionario_instrucciones, string_itoa(pid), programa);
-            return;
+
+            log_error(
+                logger,
+                "No se pudo asignar memoria para una instrucción del proceso %d",
+                pid
+            );
+
+            break;
         }
+
         list_add(programa->instrucciones, instruccion);
+
         programa->cantidad++;
     }
-    // FIN CREADO POR IA, REVISAR-------------------------
+
+    free(linea);
+
     fclose(archivo);
-    dictionary_put(diccionario_programas, string_itoa(pid), programa);
-    log_info(logger, "Se agregaron %d instrucciones del proceso %d al diccionario", programa->cantidad, pid);
+
+    dictionary_put(
+        diccionario_programas,
+        string_itoa(pid),
+        programa
+    );
+
+    log_info(
+        logger,
+        "Se agregaron %d instrucciones del proceso %d al diccionario",
+        programa->cantidad,
+        pid
+    );
 }
+
+t_exec_context* obtener_contexto_ejecucion(int pid, t_log* logger) {
+    char* pid_str = string_itoa(pid);
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(diccionario_procesos, pid_str);
+
+    if (pcb == NULL) {
+        log_error(logger, "No se encontró el contexto para PID: %d", pid);
+        return NULL;
+    }
+    log_info(logger, "Contexto de ejecución obtenido para PID: %d", pid);
+    free(pid_str);  
+    return (pcb->contexto_exec);
+}
+
+
+void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizados, t_log* logger) {
+    char* pid_str = string_itoa(pid);
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(diccionario_procesos, pid_str);
+
+    if (pcb == NULL) {
+        log_error(logger, "No se encontró el PCB para PID: %d", pid);
+        return;
+    }
+    *(pcb->contexto_exec) = *(registros_actualizados);
+
+    log_info(logger, "Contexto actualizado para PID: %d", pid);
+    free(pid_str);
+}
+
+
+
+
+t_pcb_memoria* t_pcb_memoria_create() {
+    t_pcb_memoria* pcb = malloc(sizeof(t_pcb_memoria));
+    pcb->path_instrucciones = NULL; // Inicializamos con una cadena vacía, se asignará el valor real cuando se reciba el paquete del Kernel Scheduler.
+    pcb->contexto_exec = t_exec_context_create();
+    pcb->segmentos = list_create();
+    return pcb;
+}
+
+t_exec_context* t_exec_context_create() {
+    t_exec_context* contexto = malloc(sizeof(t_exec_context));
+    contexto->PC = 0;
+    contexto->AX = 0;
+    contexto->BX = 0;
+    contexto->CX = 0;
+    contexto->DX = 0;
+    contexto->EAX = 0;
+    contexto->EBX = 0;
+    contexto->ECX = 0;
+    contexto->EDX = 0;
+    contexto->SI = 0;
+    contexto->DI = 0;
+    return contexto;
+}
+
+t_programa* t_programa_create() {
+    t_programa* programa = malloc(sizeof(t_programa));
+    programa->instrucciones = list_create();
+    programa->cantidad = 0;
+    return programa;
+}
+

@@ -9,13 +9,15 @@
 int recibir_cod_op(int socket_cliente)
 {
 	int cod_op;
-	if(recv(socket_cliente, &cod_op, sizeof(int), MSG_WAITALL) > 0)
+	int bytes=recv(socket_cliente, &cod_op, sizeof(int), MSG_WAITALL);
+	if( bytes > 0)
 		return cod_op;
 	else
 	{
-		liberar_conexion(socket_cliente);
-		return -1;
+		//liberar_conexion(socket_cliente);
+		return bytes;
 	}
+	
 }
 
 int enviar_cod_op(int socket_cliente, int cod_op) {
@@ -123,6 +125,7 @@ void enviar_paquete(t_paquete* paquete, int conexion){
 	int bytes = paquete->buffer->size + 2* sizeof(int);
 	send(conexion, stream_a_enviar, bytes, 0);
 	free(stream_a_enviar);
+	//printf("Paquete enviado. Codigo de operacion: %d, tamaño del buffer: %d bytes\n", paquete->codigo_operacion, paquete->buffer->size);
 }
 
 t_list* recibir_paquete(int socket_cliente) {
@@ -145,4 +148,42 @@ t_list* recibir_paquete(int socket_cliente) {
     destruir_buffer(buffer);
     return valores;
 }
+
+
+
+void* serializar_t_exec_context (t_exec_context* registros) {
+    void* stream = malloc(7*sizeof(uint32_t)+4*sizeof(uint8_t)); //tamaño total del stream de registros
+    memcpy(stream, &registros->PC, sizeof(uint32_t));
+    memcpy(stream + sizeof(uint32_t), &registros->AX, sizeof(uint8_t));
+    memcpy(stream + sizeof(uint32_t) + sizeof(uint8_t), &registros->BX, sizeof(uint8_t));
+    memcpy(stream + sizeof(uint32_t) + 2*sizeof(uint8_t), &registros->CX, sizeof(uint8_t));
+    memcpy(stream + sizeof(uint32_t) + 3*sizeof(uint8_t), &registros->DX, sizeof(uint8_t));
+    memcpy(stream + sizeof(uint32_t) + 4*sizeof(uint8_t), &registros->EAX, sizeof(uint32_t));
+    memcpy(stream + sizeof(uint32_t)*2 + 4*sizeof(uint8_t), &registros->EBX, sizeof(uint32_t));
+    memcpy(stream + sizeof(uint32_t)*3 + 4*sizeof(uint8_t), &registros->ECX, sizeof(uint32_t));
+    memcpy(stream + sizeof(uint32_t)*4 + 4*sizeof(uint8_t), &registros->EDX, sizeof(uint32_t));
+    memcpy(stream + sizeof(uint32_t)*5 + 4*sizeof(uint8_t), &registros->SI, sizeof(uint32_t));
+    memcpy(stream + sizeof(uint32_t)*6 + 4*sizeof(uint8_t), &registros->DI, sizeof(uint32_t));
+
+    return stream;
+}
+
+t_exec_context* deserializar_t_exec_context (void* stream) {
+    t_exec_context* registros = malloc(sizeof(t_exec_context));
+    memcpy(&registros->PC, stream, sizeof(uint32_t));
+    memcpy(&registros->AX, stream + sizeof(uint32_t), sizeof(uint8_t));
+    memcpy(&registros->BX, stream + sizeof(uint32_t) + sizeof(uint8_t), sizeof(uint8_t));
+    memcpy(&registros->CX, stream + sizeof(uint32_t) + 2*sizeof(uint8_t), sizeof(uint8_t));
+    memcpy(&registros->DX, stream + sizeof(uint32_t) + 3*sizeof(uint8_t), sizeof(uint8_t));
+    memcpy(&registros->EAX, stream + sizeof(uint32_t) + 4*sizeof(uint8_t), sizeof(uint32_t));
+    memcpy(&registros->EBX, stream + sizeof(uint32_t)*2 + 4*sizeof(uint8_t), sizeof(uint32_t));
+    memcpy(&registros->ECX, stream + sizeof(uint32_t)*3 + 4*sizeof(uint8_t), sizeof(uint32_t));
+    memcpy(&registros->EDX, stream + sizeof(uint32_t)*4 + 4*sizeof(uint8_t), sizeof(uint32_t));
+    memcpy(&registros->SI, stream + sizeof(uint32_t)*5 + 4*sizeof(uint8_t), sizeof(uint32_t));
+    memcpy(&registros->DI, stream + sizeof(uint32_t)*6 + 4*sizeof(uint8_t), sizeof(uint32_t));
+
+    return registros;
+
+}
+
 
