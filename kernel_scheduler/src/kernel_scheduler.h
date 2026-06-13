@@ -34,6 +34,10 @@ extern int contador_cpu;
 
 extern t_dictionary* g_pcb_table;
 
+
+extern t_queue_io* g_cola_io_sleep;
+extern t_queue_io* g_cola_io_stdin;
+extern t_queue_io* g_cola_io_stdout;
 extern t_list* g_colas_ready;
 extern t_list* cpus_conectadas;
 extern t_list* ios_conectadas;
@@ -73,7 +77,18 @@ typedef enum {
     SUSP_BLOCK,
     EXIT
 } estadoProceso;
+//modificar los nombres de los structs
+typedef enum {
+    IO_STDIN,
+    IO_STDOUT,
+    IO_SLEEP
+} tipo_io_KS; 
 
+typedef enum {
+    FIFO,
+    RR,
+    CMN
+}t_algoritmo_planificacion;
 typedef struct {
     int pid;
     int pc;
@@ -81,8 +96,8 @@ typedef struct {
     estadoProceso estado;
     char* path;
     t_list* mutex_poseidos; //recursos tomados.
-    struct timespec blocked_since; //bloqueado desde {tiempo}
-} t_pcb;
+    struct timespec blocked_since; //guarda el instante en que se bloqueo.
+} t_pcb; //revisar. talvez un mutex por cada pcb? ya que puede ocurrir condicion de carrera al leer/cambiar el estado, solucion usar el mutex en cambiar_estado() y agregar un leer_estado().
 
 typedef struct {
     int id_cpu;
@@ -93,12 +108,7 @@ typedef struct {
     int dispatch_id; // puede ser un timmer_id , pero la funcion es que en RR al hacer sleep verifique que corresponde.
 } t_cpu;
 
-//modificar los nombres de los structs
-typedef enum {
-    IO_STDIN,
-    IO_STDOUT,
-    IO_SLEEP
-} tipo_io_KS; 
+
 
 typedef struct {
     tipo_io_KS tipo;
@@ -113,17 +123,18 @@ typedef struct {
     t_queue* cola_bloqueados;
 } t_mutex_kernel;
 
-typedef enum {
-    FIFO,
-    RR,
-    CMN
-}t_algoritmo_planificacion;
+
 typedef struct {
     t_queue* queue;
     t_algoritmo_planificacion algoritmo;
     pthread_mutex_t mutex;
 }t_queue_ready;
 
+typedef struct {
+    t_queue* queue;
+    tipo_io_KS tipo_io;
+    pthread_mutex_t mutex;
+}t_queue_io;
 
 
 

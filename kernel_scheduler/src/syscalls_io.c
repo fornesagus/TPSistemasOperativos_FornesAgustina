@@ -59,7 +59,7 @@ void manejar_exit(t_cpu *cpu) {
 
     log_info(logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
 
-    cambiar_estado(pcb, EXIT);
+    cambiar_estado_pcb(pcb, EXIT);
 
     //
 
@@ -73,7 +73,7 @@ void manejar_exit(t_cpu *cpu) {
 }
 
 
-void manejar_quantum_completo(t_cpu *cpu) { //revisar. no es syscalls segun documento pero entra aca.
+void manejar_quantum_completo(t_cpu *cpu) { //revisar. no el quantum lo maneja scheduler no cpu.
     t_pcb *pcb = cpu->pcb_ejecutando;
 
     // CPU devuelve un paquete cuando fue interrumpida por quantum: [pid, motivo_interrupcion]
@@ -102,7 +102,7 @@ void manejar_quantum_completo(t_cpu *cpu) { //revisar. no es syscalls segun docu
     log_info(logger, "## (%d) - Desalojado por fin de quantum", pcb->pid);
 
     liberar_cpu(cpu);
-    cambiar_estado(pcb, READY);
+    cambiar_estado_pcb(pcb, READY);
     push_cola_ready(pcb);
     sem_post(&sem_procesos_ready);
 }
@@ -117,7 +117,7 @@ void manejar_io_desde_cpu(t_cpu *cpu) {
 
     log_info(logger, "## (%d) - Solicito syscall: IO", pcb->pid);
 
-    cambiar_estado(pcb, BLOCK);
+    cambiar_estado_pcb(pcb, BLOCK);
 
     pthread_mutex_lock(&mutex_block);
     queue_push(cola_block, pcb);
@@ -143,10 +143,11 @@ void finalizar_io(t_io_kernel *io) {
 
     log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
 
-    cambiar_estado(pcb, READY);
+    cambiar_estado_pcb(pcb, READY);
 
     push_cola_ready(pcb);
 
+    //revisar. implementar mutex?
     io->pcb_bloqueado = NULL;
     io->libre = true;
 
@@ -179,7 +180,7 @@ void bloqueado_io(t_cpu *cpu) {
         return;
     }
 
-    cambiar_estado(pcb, BLOCK);
+    cambiar_estado_pcb(pcb, BLOCK);
 
     pthread_mutex_lock(&mutex_block);
     queue_push(cola_block, pcb);
@@ -192,7 +193,7 @@ void manejar_sleep(t_cpu *cpu) {
     t_pcb *pcb = cpu->pcb_ejecutando;
 
     if (pcb == NULL) {
-        log_error(logger, "CPU %d pidió SLEEP pero no tenía PCB ejecutando", cpu->id_cpu);
+        log_error(logger, "CPU %d pidió SLEEP pero no tenía PCB ejecutando", cpu->id_cpu); revisar. que hacer con los datos que quedaron.
         return;
     }
 
@@ -208,15 +209,23 @@ void manejar_sleep(t_cpu *cpu) {
 
     log_info(logger, "## (%d) - Solicitó syscall: SLEEP", pcb->pid);
 
+    cambiar_estado_pcb(pcb,BLOCK);
+
+    pthread_mutex_lock(&mutex_block);
+    queue_push(cola_block, pcb);
+    pthread_mutex_unlock(&mutex_block);
+
     t_io_kernel *io = io_libre(IO_SLEEP);
 
     if (io == NULL) {
+        //revisar.agregar a cola del tipo correspondiente.
         log_error(logger, "No hay IO SLEEP disponible");
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
 
-    bloqueado_io(cpu);
+    //bloqueado_io(cpu);
+
 
     io->pcb_bloqueado = pcb;
 

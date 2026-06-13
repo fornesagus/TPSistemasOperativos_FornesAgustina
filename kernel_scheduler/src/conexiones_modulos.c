@@ -36,9 +36,9 @@ void *atender_cpu(void *arg)
         }
         // Poner respuestas de CPU
         // Syscall, fin de proceso, bloquero por IO, etc
-        switch (cod_op)
+        switch (cod_op) //importante. Cada syscall implica pasar el proceso a estado BLOCK.
         {
-        case OP_CPU_KS_QUANTUM: //revisar. me pa que esta bien.
+        case OP_CPU_KS_QUANTUM: //revisar.Valido solo si cpu nos avisa que fue interrumpido por quantum. Si no es el caso entonces agregar liberacion de cpu.
             manejar_quantum_completo(cpu);
             break;
         case OP_CPU_KS_SLEEP_REQUEST:

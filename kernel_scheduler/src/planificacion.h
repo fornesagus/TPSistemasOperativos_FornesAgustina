@@ -11,7 +11,8 @@ t_quantum_args* t_quantum_args_create (t_cpu*cpu, int dispatch_id);
 
 t_pcb* crear_pcb(char* path, int prioridad);
 char* estado_a_string(estadoProceso estado);
-void cambiar_estado(t_pcb* pcb, estadoProceso nuevo_estado);
+void cambiar_estado_pcb(t_pcb* pcb, estadoProceso nuevo_estado);
+estadoProceso leer_estado_pcb(t_pcb* pcb);
 
 void avisar_creacion_proceso_a_memoria(t_pcb* pcb);
 

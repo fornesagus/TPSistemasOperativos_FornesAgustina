@@ -70,7 +70,7 @@ void manejar_mutex_lock(t_cpu *cpu)
 
         log_info(logger, "## (%d) - Solicitó syscall: MUTEX_LOCK", pcb->pid);
 
-        cambiar_estado(pcb, BLOCK);
+        cambiar_estado_pcb(pcb, BLOCK);
 
         pthread_mutex_lock(&mutex_block);
         queue_push(cola_block, pcb);
@@ -119,7 +119,7 @@ void manejar_mutex_unlock(t_cpu *cpu)
 
         recalcular_prioridad(pcb);
 
-        cambiar_estado(desbloqueado, READY);
+        cambiar_estado_pcb(desbloqueado, READY);
 
         push_cola_ready(desbloqueado);
 

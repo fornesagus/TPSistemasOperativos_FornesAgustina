@@ -41,7 +41,7 @@ void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
     destruir_paquete(paquete);
 }
 
-void cambiar_estado(t_pcb *pcb, estadoProceso nuevo_estado)
+void cambiar_estado_pcb(t_pcb *pcb, estadoProceso nuevo_estado)
 {
     estadoProceso anterior = pcb->estado;
     pcb->estado = nuevo_estado;
@@ -51,6 +51,12 @@ void cambiar_estado(t_pcb *pcb, estadoProceso nuevo_estado)
              pcb->pid,
              estado_a_string(anterior),
              estado_a_string(nuevo_estado));
+
+    //revisar. agregar que en caso de pasar a estar bloqueado debemos guardar el instante.
+}
+
+estadoProceso leer_estado_pcb(t_pcb* pcb){
+    return pcb->estado;
 }
 
 char *estado_a_string(estadoProceso estado)
@@ -123,9 +129,9 @@ void *planificador_largo_plazo(void *arg)
         pthread_mutex_lock(&mutex_new);
         t_pcb *pcb = queue_pop(cola_new);
         pthread_mutex_unlock(&mutex_new);
-
-        push_proceso_a_ready(pcb);
-        cambiar_estado(pcb, READY);
+        cambiar_estado_pcb(pcb, READY);
+        push_cola_ready(pcb);
+        
 
         sem_post(&sem_procesos_ready); // para el de corto plazo
     }
@@ -137,37 +143,40 @@ void *planificador_largo_plazo(void *arg)
 void *planificador_mediano_plazo(void *arg){
     //agregar campo instante_tiempo_block para calcular si vencio.
    while (1){
-        pthread_mutex_lock(&mutex_blocked);
+        pthread_mutex_lock(&mutex_block);
 
         while (queue_is_empty(cola_block)){ //
-            pthread_cond_wait(&cond_blocked,&mutex_blocked);
+            pthread_cond_wait(&cond_blocked,&mutex_block);
         }
 
         t_pcb* pcb = queue_peek(cola_block);
-        if (vencio_deadline(pcb))
+
+        if (tiempo_bloqueado_proceso(pcb)>=rr_quantum)
         {
             pcb_a_suspender = queue_pop(cola_block);
 
-            pthread_mutex_unlock(&mutex_blocked);
+            pthread_mutex_unlock(&mutex_block);
+
+            cambiar_estado_pcb(pcb,SUSP_BLOCK);
 
             suspender_proceso(pcb_a_suspender);//debe cambiar estado y agregar a lista de suspendidos
 
             continue;
         }
 
-        deadline =calcular_deadline(pcb);
+        struct timespec deadline =calcular_deadline(pcb);
 
-        int rc = pthread_cond_timedwait( &cond_blocked,&mutex_blocked,&deadline);
+        int rc = pthread_cond_timedwait( &cond_blocked,&mutex_block,&deadline);
 
         if (rc == ETIMEDOUT)
         {
             pcb_a_suspender=queue_pop(cola_block);
-            pthread_mutex_unlock(&mutex_blocked);
+            pthread_mutex_unlock(&mutex_block);
             suspender_proceso(pcb_a_suspender);
             continue;
         }
 
-        pthread_mutex_unlock(&mutex_blocked);
+        pthread_mutex_unlock(&mutex_block);
 
     }
     
@@ -192,7 +201,7 @@ void *planificador_corto_plazo(void *arg)
             continue;
         }
         t_pcb* pcb= pop_cola_ready();
-        cambiar_estado(pcb, EXEC);
+        cambiar_estado_pcb(pcb, EXEC);
 
         pthread_mutex_lock(&mutex_CPUs);
         cpu->pcb_ejecutando = pcb;
@@ -291,7 +300,7 @@ void push_cola_ready(t_pcb* pcb){
         break;
     }
     case CMN: {
-        t_queue_ready* cola_ready =(t_queue_ready*) list_get(g_colas_ready,pcb->prioridad);
+        t_queue_ready* cola_ready =(t_queue_ready*) list_get(g_colas_ready,pcb->prioridad); //revisar. Que sucede si nos da un pid no contemplado en la lista de colas.
         pthread_mutex_lock(&cola_ready->mutex);
         queue_push(cola_ready, pcb);
         pthread_mutex_unlock(&cola_ready->mutex);
@@ -347,6 +356,26 @@ t_pcb* pop_cola_ready(void) {
 
         default:
             return NULL;
+    }
+}
+
+void push_proceso_cola_io(t_pcb* pcb, tipo_io_KS tipo_io){
+    switch (tipo_io) {
+        case IO_SLEEP:{
+            queue_push(g_cola_io_sleep,pcb);
+            
+            break; 
+        }
+        case IO_STDIN:{
+            break;
+        }
+        case IO_STDOUT:{
+            break;
+        }
+        
+        
+        default:
+            break;
     }
 }
 
@@ -425,4 +454,46 @@ void terminar_proceso(int pid){ //ESTADO(BLOCK,READY,EXEC) -> EXIT , el proceso 
         break;
     }
 
+}
+
+
+bool vencio_deadline(t_pcb* pcb)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+
+    uint64_t now_ms =(uint64_t)now.tv_sec * 1000 + (uint64_t)now.tv_nsec / 1000000; //convierte el tiempo actual a ms
+
+    uint64_t blocked_ms =(uint64_t)pcb->blocked_since.tv_sec * 1000 + (uint64_t)pcb->blocked_since.tv_nsec / 1000000; //convierte tiempo bloquedo en ms
+    uint64_t tiempo_bloqueado=now_ms - blocked_ms;
+
+    return (tiempo_bloqueado >= rr_quantum);
+}
+
+uint64_t tiempo_bloqueado_proceso(t_pcb* pcb){
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+
+    uint64_t now_ms =(uint64_t)now.tv_sec * 1000 + (uint64_t)now.tv_nsec / 1000000; //convierte el tiempo actual a ms
+
+    uint64_t blocked_ms =(uint64_t)pcb->blocked_since.tv_sec * 1000 + (uint64_t)pcb->blocked_since.tv_nsec / 1000000; //convierte tiempo bloquedo en ms
+    uint64_t tiempo_bloqueado=now_ms - blocked_ms;
+
+    return tiempo_bloqueado;
+}
+
+struct timespec calcular_deadline(t_pcb *pcb)
+{
+    struct timespec deadline = pcb->blocked_since;
+
+    deadline.tv_sec += rr_quantum / 1000;
+    deadline.tv_nsec += (rr_quantum % 1000) * 1000000L;
+
+    if (deadline.tv_nsec >= 1000000000L)
+    {
+        deadline.tv_sec++;
+        deadline.tv_nsec -= 1000000000L;
+    }
+
+    return deadline;
 }

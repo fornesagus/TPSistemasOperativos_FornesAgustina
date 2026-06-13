@@ -21,11 +21,11 @@ t_list *cpus_conectadas;
 t_list *ios_conectadas;
 t_list *lista_mutex;
 
-// COLAS}
+// COLAS
 
-t_queue* g_cola_req_io_sleep;
-t_queue* g_cola_req_io_stdin;
-t_queue* g_cola_req_io_stdout;
+t_queue_io* g_cola_io_sleep;
+t_queue_io* g_cola_io_stdin;
+t_queue_io* g_cola_io_stdout;
 
 t_queue *cola_new;
 t_queue *cola_ready;
@@ -33,15 +33,17 @@ t_queue *cola_block;
 t_queue *cola_exit;
 
 // MUTEX
-pthread_mutex_t mutex_mutexes;
-pthread_mutex_t mutex_new;
-pthread_mutex_t mutex_ready;
-pthread_mutex_t mutex_block;
-pthread_mutex_t mutex_exec;
-pthread_mutex_t mutex_CPUs; // para protejer la lista de cpus_conectadas
-pthread_mutex_t mutex_exit;
-pthread_mutex_t mutex_IOs;
 
+
+pthread_mutex_t mutex_mutexes; //proteger lista de mutexs_ficticios.
+pthread_mutex_t mutex_new;//proteger cola new.
+pthread_mutex_t mutex_ready;//proteger cola ready.
+pthread_mutex_t mutex_block;//proteger cola block.
+pthread_mutex_t mutex_exec;//revisar. preguntar para que es.
+pthread_mutex_t mutex_CPUs; // para protejer la lista de cpus_conectadas.
+pthread_mutex_t mutex_exit; //para proteger cola de exits.
+pthread_mutex_t mutex_IOs;//proteger lista de ios
+//pthread_mutex_t mutex_modficar_io //mutex para proteger cualquier lectura o cambio en algun io.// revisar. tal vez mejor implementar uno a cada uno dentro del struct t_io_kernel?
 // SEMAFOROS - contador
 sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
