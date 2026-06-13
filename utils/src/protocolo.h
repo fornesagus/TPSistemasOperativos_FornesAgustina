@@ -90,15 +90,12 @@ typedef enum {
     OP_KS_CPU_DISPATCH,
     OP_KS_CPU_INTERRUPT_CLOCK,  
 
-<<<<<<< HEAD
     //CPU->KM | KM->CPU PEDIR VALORES A KERNEL MEMORY
     OP_CPU_KM_READ_MEMORY_REQUEST,
     OP_CPU_KM_READ_MEMORY_REQUEST_RESP,
     OP_CPU_KM_WRITE_MEMORY_REQUEST,
     OP_CPU_KM_WRITE_MEMORY_REQUEST_RESP,
 
-=======
->>>>>>> main
     //Para mandar sycall al KS
     OP_CPU_KS_MUTEX_CREATE_REQUEST,
     OP_CPU_KS_MUTEX_LOCK_REQUEST,
@@ -148,20 +145,20 @@ typedef enum {
     OP_SW_KM_ESCRITURA_BLOQUE_ACK, // paquete = [nro_bloque]
 
     // Para manejar desconecion 
-    OP_MS_DISCONNECT
+    OP_MS_DISCONNECT,
 
   
 
-<<<<<<< HEAD
 
     // segment fault
-    OP_SEGMENT_FAULT
+    OP_SEGMENT_FAULT,
+
+    // mandar pid cpu -> ks por sycall
+    OP_CPU_KS_SEND_PID  //paquete = [PID]
 
 
   
 
-=======
->>>>>>> main
 
 
 } op_code;

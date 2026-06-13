@@ -69,7 +69,6 @@ struct t_instruccion {
     t_operando operandos[2];
     t_exec_fn funcion;
 };
-<<<<<<< HEAD
 
 typedef struct
 {
@@ -84,8 +83,6 @@ typedef struct
 }instruccion_mov_in;
 
 
-=======
->>>>>>> main
 //================================================
 
 
@@ -107,7 +104,6 @@ void check_interrupt(void);
 
 
 
-<<<<<<< HEAD
 
 
 
@@ -152,9 +148,10 @@ int mmu(int direccion_logica);
 
 
 
-
+// ===================== PARA REVISAR ======================
 int enviar_contexto_a_kernel_memory() {
     t_paquete* paquete = crear_paquete(OP_CPU_KM_CONTEXT_UPDATE, crear_buffer());
+    
     agregar_a_paquete(paquete, &g_pid_actual, sizeof(int));
     agregar_a_paquete(paquete, &g_contexto_ejecucion->PC, sizeof(uint32_t));
     agregar_a_paquete(paquete, &g_contexto_ejecucion->AX, sizeof(uint8_t));
@@ -438,9 +435,6 @@ void fn_instruccion_JNZ(t_instruccion* instruccion){
 }
 
 void fn_instruccion_COPY_MEM(t_instruccion* instruccion){
-    // SI = dirección origen (de dónde lees)
-    // DI = dirección destino (dónde escribís)
-    // Tamaño = cantidad de bytes a copiar
     int direccion_fisica_SI;
     int direccion_fisica_DI;
     void* parametro;
@@ -457,20 +451,16 @@ void fn_instruccion_COPY_MEM(t_instruccion* instruccion){
 
     direccion_fisica_SI = mmu(*registroSI,*parametro);
     direccion_fisica_DI = mmu(*registroDI,*parametro);
-
     
 
-    //NO HAY TRADUCCION DE DIRECCION LOGICA
-    //=======STEPS==============
-    //1) SI -> traducir direccion a dir,fisica
-    //2) pararnos ahi y copiar n bytes que numericamente se encuentra en registroInvolucrado
-    //3) una vez copiado en una variable auxiliar
-    //4) DI -> traducir direccion a dir.fisica
-    //5) nos paramos en esa direccion y pegamos lo que hayamos copiado en "auxiliar"
-    void* aux = malloc(*registro);
-    memcpy(aux,memeoriaCheckpoint2 + (*registroSI),(*registro));
-    memcpy(memeoriaCheckpoint2 + *registroDI,aux,(*registro));
-    free(aux);
+    // orden de lo que se envia [COD_OP|DIRECCIOn A COPIAR|DIRECCION A PEGAR|TAMAÑO A COPIAR]
+    t_paquete* paquete = crear_paquete(OP_CPU_KM_READ_MEMORY_REQUEST,crear_buffer());
+    agregar_a_paquete(paquete,direccion_fisica_SI,sizeof(uint32_t));
+    agregar_a_paquete(paquete,direccion_fisica_DI,sizeof(uint32_t));
+    agregar_a_paquete(paquete,parametro,sizeof(int));
+
+    destruir_paquete(paquete);
+    
 }
 
 void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
@@ -653,6 +643,14 @@ void fn_SYCALL(t_instruccion* instruccion){
         log_error(logger,"ERROR CON SYCALL");
         break;
     }
+    //si se ejecuta una sycall, despues de su ejecucion se hace:
+    //actualizar pc ++
+    actualizarPC();
+    //actualizar el contexto en kernel memory
+    enviar_contexto_a_kernel_memory();
+    //enviar pid a kernel shceduler
+    
+
 }
 
 //=======================================================
@@ -835,6 +833,4 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir){
 
 
 
-=======
->>>>>>> main
 #endif
