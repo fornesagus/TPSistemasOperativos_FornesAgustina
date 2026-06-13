@@ -434,10 +434,27 @@ void fn_instruccion_JNZ(t_instruccion* instruccion){
 }
 
 void fn_instruccion_COPY_MEM(t_instruccion* instruccion){
+    // SI = dirección origen (de dónde lees)
+    // DI = dirección destino (dónde escribís)
+    // Tamaño = cantidad de bytes a copiar
+    int direccion_fisica_SI;
+    int direccion_fisica_DI;
+    void* parametro;
+
     char* registroInvolucrado = list_get(instruccion->tokens,1);
-    uint8_t* registro = registro_16bits_involucrado(registroInvolucrado);
+    if(tipoDeRegistro(registroInvolucrado) == 1){
+        parametro = registro_16bits_involucrado(registroInvolucrado);
+    }else if(tipoDeRegistro(registroInvolucrado) == 2){
+        parametro = registro_32bits_involucrado(registroInvolucrado);
+    }
+
     uint32_t* registroSI = registro_32bits_involucrado("SI");
     uint32_t* registroDI = registro_32bits_involucrado("DI");
+
+    direccion_fisica_SI = mmu(*registroSI,*parametro);
+    direccion_fisica_DI = mmu(*registroDI,*parametro);
+
+    
 
     //NO HAY TRADUCCION DE DIRECCION LOGICA
     //=======STEPS==============
@@ -491,11 +508,6 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
 }
 
 void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
-//      MOV_OUT (Registro Datos): Lee el valor del Registro Datos y lo escribe en la dirección física
-// de memoria obtenida a partir de la Dirección Lógica almacenada en el Registro DI.
-
-    //DEBE HACER
-    // registro -> DI(direccion fisica -> Memoria [PEGAR]) | operacion de escritura en memoria
     int direccion_fisica;
     void* parametro;
     int tam;
@@ -518,7 +530,7 @@ void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
     agregar_a_paquete(paquete,parametro,tam);
     destruir_paquete(paquete);
 
-
+    parametro = NULL;
     registroDI = NULL;
 
 }
