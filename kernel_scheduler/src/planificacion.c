@@ -41,10 +41,17 @@ void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
     destruir_paquete(paquete);
 }
 
-void cambiar_estado_pcb(t_pcb *pcb, estadoProceso nuevo_estado)
+void cambiar_estado_pcb(t_pcb *pcb, estadoProceso nuevo_estado)//ademas si es bloqueado/suspendido agrega el instante.
 {
     estadoProceso anterior = pcb->estado;
     pcb->estado = nuevo_estado;
+
+    if (nuevo_estado == BLOCK){
+        clock_gettime(CLOCK_MONOTONIC, &pcb->blocked_since);
+    }
+    if (nuevo_estado == SUSP_BLOCK){
+        clock_gettime(CLOCK_MONOTONIC, &pcb->suspended_since);
+    }
 
     log_info(logger,
              "## (%d) Pasa del estado %s al estado %s",
@@ -139,7 +146,10 @@ void *planificador_largo_plazo(void *arg)
     return NULL;
 }
 
-//de BLOCK -> SUSP. BLOCK   //para SUSP.BLOCK -> READY se dispara cuando se libera memoria, stick nuevo, compactacion, se debera verificar que el de mas prioridad cuenta con espacio suficiente en memoria
+//planificador solo hace de BLOCK -> SUSP. BLOCK   
+//para SUSP.READY-> READY se dispara cuando se libera memoria, stick nuevo, compactacion, se debera verificar que el de mas prioridad cuenta con espacio suficiente en memoria
+//no puede ir de SUSP BLOCK -> READY, no es posible segun documento.
+//de SUSP BLOCK -> SUSP READY ,sucede cuando el evento que lo bloqueo se completo/termino. en ese momento se debe cambiar el estado.
 void *planificador_mediano_plazo(void *arg){
     //agregar campo instante_tiempo_block para calcular si vencio.
    while (1){
@@ -159,8 +169,6 @@ void *planificador_mediano_plazo(void *arg){
 
             cambiar_estado_pcb(pcb,SUSP_BLOCK);
 
-            suspender_proceso(pcb_a_suspender);//debe cambiar estado y agregar a lista de suspendidos
-
             continue;
         }
 
@@ -168,11 +176,11 @@ void *planificador_mediano_plazo(void *arg){
 
         int rc = pthread_cond_timedwait( &cond_blocked,&mutex_block,&deadline);
 
-        if (rc == ETIMEDOUT)
+        if (rc == ETIMEDOUT)//se desperto por tiempo vencido.
         {
             pcb_a_suspender=queue_pop(cola_block);
             pthread_mutex_unlock(&mutex_block);
-            suspender_proceso(pcb_a_suspender);
+            suspender_proceso(pcb);
             continue;
         }
 
@@ -359,25 +367,8 @@ t_pcb* pop_cola_ready(void) {
     }
 }
 
-void push_proceso_cola_io(t_pcb* pcb, tipo_io_KS tipo_io){
-    switch (tipo_io) {
-        case IO_SLEEP:{
-            queue_push(g_cola_io_sleep,pcb);
-            
-            break; 
-        }
-        case IO_STDIN:{
-            break;
-        }
-        case IO_STDOUT:{
-            break;
-        }
-        
-        
-        default:
-            break;
-    }
-}
+
+
 
 t_algoritmo_planificacion algoritmo_from_string(const char* str) {
 
@@ -497,3 +488,17 @@ struct timespec calcular_deadline(t_pcb *pcb)
 
     return deadline;
 }
+void add_proceso_a_suspendidos(t_pcb* pcb){
+    pthread_mutex_lock(mutex_procesos_susp);
+    list_add_sorted(g_procesos_susp,pcb,)//revisar, implementar comparador para que ordene segun id (ante igual ids gana el de mayor tiempo suspendido).
+    pthread_mutex_unlock(mutex_procesos_susp);
+}
+
+void suspender_proceso(t_pcb* pcb){
+    cambiar_estado_pcb(pcb,SUSP_BLOCK);
+    add_proceso_a_suspendidos(pcb);
+    t_paquete* paquete= crear_paquete(OP_KS_KM_SUSP_PROCESS,crear_buffer());//revisar.
+    agregar_a_paquete(paquete,pcb->pid,sizeof(int));
+    enviar_paquete(paquete,conexion_memoria);
+}
+

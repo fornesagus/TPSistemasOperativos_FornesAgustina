@@ -1,5 +1,5 @@
 #include "conexiones_modulos.h"
-//#include "planificacion.h"
+#include "planificacion.h"
 #include "syscalls_io.h"
 #include "mutex_KS.h"
 
@@ -133,8 +133,25 @@ void *atender_io(void *arg)
         }
 
         case OP_KS_IO_SLEEP_DONE:
-            finalizar_io(io);
-            //verificar si hay pedidos pendientes, si no no hacer nada.
+            t_list* paquete_data=recibir_paquete(socket_io);
+            int pid=*(int*)list_get(paquete_data,0);
+            t_pcb* pcb= get_pcb_por_id(pid);
+            finalizar_io(io); 
+
+            t_pedido_io* pedido_io= pop_pedido_cola_io(IO_SLEEP);//dentro de usan mutex
+            if (pedido_io==NULL) //NULL -> no existen pedidos.
+            {
+                break;
+            }
+            //atendemos el pedido.
+            
+            t_io_kernel* io_libre= get_io_libre(IO_SLEEP);
+            set_io_ocupada(io_libre,pcb);
+    
+            t_paquete* paquete= crear_paquete(OP_KS_IO_SLEEP);
+            agregar_a_paquete(paquete,pedido_io->sleep_ms,sizeof(int));
+            enviar_paquete(paquete,io_libre->socket);
+
             break;
 
         case OP_KS_IO_STDIN_RESP:
@@ -159,8 +176,23 @@ void *atender_io(void *arg)
 
         case OP_IO_STDOUT_DONE:
             finalizar_io(io);
-            //verificar si hay pedidos pendientes, si no no hacer nada.
+            t_pedido_io* pedido_io= pop_pedido_cola_io(IO_STDOUT);//dentro de usan mutex
+            if (pedido_io==NULL) //NULL -> no existen pedidos.
+            {
+                break;
+            }
+            //atendemos el pedido.
+            
+            t_io_kernel* io_libre= get_io_libre(IO_STDOUT);
+            set_io_ocupada(io_libre,pcb);
+    
+            t_paquete* paquete= crear_paquete(OP_KS_KM_READ); //los unicos que disparan esta operacion es la syscall STDOUT, entonces en READ_RESP debe 
+            agregar_a_paquete(paquete,pedido_io->dir_fisica,sizeof(int));
+            agregar_a_paquete(paquete,pedido_io->total_a_leer,sizeof(int));
+            enviar_paquete(paquete,io_libre->socket);
+
             break;
+    
 
         default:
             log_error(logger, "Opcode no reconocido desde IO: %d", cod_op);
@@ -175,6 +207,33 @@ void *atender_io(void *arg)
 
     close(socket_io);
     return NULL;
+}
+
+void* atender_kernel_memory (void* arg){
+
+    while (1){
+        
+        int cod_op = recibir_cod_op(socket_cpu);
+
+        if (cod_op == -1)
+        {
+            log_info(logger, "Kernel_memory %d Desconectada");
+            break;
+        }
+
+        switch (cod_op) 
+        {
+        case 1: //respuesta de syscall stidin
+            t_list* paquete_data= recibir_paquete(socket_io);
+            list_get(paquete_data,0);
+
+            
+            break;
+        case 2://respúesta de stdout
+           
+            break;
+        }
+    }
 }
 
 //para atender_io

@@ -126,7 +126,7 @@ void manejar_io_desde_cpu(t_cpu *cpu) {
     liberar_cpu(cpu);
 }
 
-// ## esto hace BLOCK → READY
+//hace BLOCK → READY / SUSP_BLOCK -> SUSP_READY. y ademas libera el io.
 void finalizar_io(t_io_kernel *io) {
     if (io == NULL) {
         log_error(logger, "Se intentó finalizar una IO nula");
@@ -134,27 +134,32 @@ void finalizar_io(t_io_kernel *io) {
     }
 
     t_pcb *pcb = io->pcb_bloqueado;
+    //revisar.implementar mutex_sobre el proceso? ya que despues de leer el estado en este momento puedo haberse suspendido.
+    estadoProceso estado_actual= leer_estado_pcb(pcb);
 
     if (pcb == NULL) {
         log_error(logger, "La IO finalizó pero no tenía PCB bloqueado asociado");
         io->libre = true;
         return;
     }
+    if (estado_actual==BLOCK)
+    {
+        log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
 
-    log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb->pid);
+        cambiar_estado_pcb(pcb, READY);
 
-    cambiar_estado_pcb(pcb, READY);
-
-    push_cola_ready(pcb);
-
-    //revisar. implementar mutex?
-    io->pcb_bloqueado = NULL;
-    io->libre = true;
-
-    sem_post(&sem_procesos_ready);
+        push_cola_ready(pcb);
+        sem_post(&sem_procesos_ready)
+    }
+    if (estado_actual==SUSP_BLOCK)
+    {
+        cambiar_estado_pcb(pcb,SUSP_READY);
+    }
+    
+    set_io_libre(io);
 }
 
-t_io_kernel *io_libre(tipo_io_KS tipo) {
+t_io_kernel* get_io_libre(tipo_io_KS tipo) {
     pthread_mutex_lock(&mutex_IOs);
 
     for (int i = 0; i < list_size(ios_conectadas); i++) {
@@ -170,7 +175,17 @@ t_io_kernel *io_libre(tipo_io_KS tipo) {
     pthread_mutex_unlock(&mutex_IOs);
     return NULL;
 }
+void set_io_ocupada(t_io_kernel* io, t_pcb* pcb){ //no usa, mutex
+    io->pcb_bloqueado = pcb;
+    io->libre=false; //revisar. ya lo hace get_io_libre().
+    return;
+}
 
+void set_io_libre (t_io_kernel* io){
+    io->pcb_bloqueado = NULL;
+    io->libre=true;
+    return;
+}
 // ## EXEC → BLOCK
 void bloqueado_io(t_cpu *cpu) {
     t_pcb *pcb = cpu->pcb_ejecutando;
@@ -189,8 +204,81 @@ void bloqueado_io(t_cpu *cpu) {
     liberar_cpu(cpu);
 }
 
+void push_pedido_cola_io (t_pedido_io* pedido_io, tipo_io_KS tipo_io){
+    switch (tipo_io) {
+        case IO_SLEEP:{
+            pthread_mutex_lock(g_cola_io_sleep->mutex);
+            queue_push(g_cola_io_sleep->queue,pedido_io);
+            pthread_mutex_unlock(g_cola_io_sleep->mutex);
+            
+            break; 
+        }
+        case IO_STDIN:{
+            pthread_mutex_lock(g_cola_io_sleep->mutex);
+            queue_push(g_cola_io_stdin->queue, pedido_io);
+            pthread_mutex_unlock(g_cola_io_sleep->mutex);
+            break;
+        }
+        case IO_STDOUT:{
+            pthread_mutex_lock(g_cola_io_sleep->mutex);
+            queue_push(g_cola_io_stdout->queue, pedido_io);
+            pthread_mutex_unlock(g_cola_io_sleep->mutex);
+            break;
+        }
+        
+        
+        default:
+            break;
+    }
+}
+t_pedido_io* pop_pedido_cola_io (tipo_io_KS tipo_io){
+
+    t_pedido_io* pedido_io=NULL;
+    switch (tipo_io) {
+        case IO_SLEEP:{
+            pthread_mutex_lock(g_cola_io_sleep->mutex);
+            if (!queue_is_empty( g_cola_io_sleep))
+            {   
+                pedido_io= queue_pop(g_cola_io_sleep->queue,pedido_io);
+                break;
+            }
+            pthread_mutex_unlock(g_cola_io_sleep->mutex);
+            
+            break; 
+        }
+        case IO_STDIN:{
+            pthread_mutex_lock(g_cola_io_stdin->mutex);
+            if (!queue_is_empty( g_cola_io_stdin))
+            {   
+                pedido_io= queue_pop(g_cola_io_stdin->queue, pedido_io);
+                break;
+            }
+            
+            pthread_mutex_unlock(g_cola_io_stdin->mutex);
+            break;
+        }
+        case IO_STDOUT:{
+            pthread_mutex_lock(g_cola_io_stdout->mutex);
+            if (!queue_is_empty( g_cola_io_stdout))
+            {   
+                pedido_io= queue_pop(g_cola_io_stdout->queue, pedido_io);
+                break;
+            }
+            
+            pthread_mutex_unlock(g_cola_io_stdout->mutex);
+            break;
+        }
+    
+        default:
+            break;
+    }
+
+    return pedido_io;
+}
+
 void manejar_sleep(t_cpu *cpu) {
     t_pcb *pcb = cpu->pcb_ejecutando;
+    liberar_cpu(cpu);//revisar. corresponde aca?
 
     if (pcb == NULL) {
         log_error(logger, "CPU %d pidió SLEEP pero no tenía PCB ejecutando", cpu->id_cpu); revisar. que hacer con los datos que quedaron.
@@ -210,24 +298,23 @@ void manejar_sleep(t_cpu *cpu) {
     log_info(logger, "## (%d) - Solicitó syscall: SLEEP", pcb->pid);
 
     cambiar_estado_pcb(pcb,BLOCK);
+    liberar_cpu(cpu);
 
     pthread_mutex_lock(&mutex_block);
     queue_push(cola_block, pcb);
     pthread_mutex_unlock(&mutex_block);
 
-    t_io_kernel *io = io_libre(IO_SLEEP);
+    t_io_kernel *io = get_io_libre(IO_SLEEP);
 
     if (io == NULL) {
-        //revisar.agregar a cola del tipo correspondiente.
         log_error(logger, "No hay IO SLEEP disponible");
+        t_pedido_io* pedido_io= t_pedido_io_create(pcb->pid,0,0,tiempo);
+        push_pedido_cola_io(pedido_io,IO_SLEEP); //dentro ya protege la lista con mutex.
+
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
-
-    //bloqueado_io(cpu);
-
-
-    io->pcb_bloqueado = pcb;
+    set_io_ocupada(io,pcb);
 
     t_paquete *paquete = crear_paquete(OP_KS_IO_SLEEP, crear_buffer());
 
@@ -261,23 +348,26 @@ void manejar_stdin(t_cpu *cpu) {
 
     log_info(logger, "## (%d) - Solicitó syscall: STDIN", pcb->pid);
 
-    t_io_kernel *io = io_libre(IO_STDIN);
+    pthread_mutex_lock(mutex_IOs);
+
+    t_io_kernel *io = get_io_libre(IO_STDIN);
 
     if (io == NULL) {
         log_error(logger, "No hay IO STDIN disponible");
+
+        push_pedido_cola_io(pcb,IO_STDIN); //dentro ya protege la lista con mutex.
+
         list_destroy_and_destroy_elements(valores, free);
+        pthread_mutex_unlock(mutex_IOs);
         return;
     }
-
-    bloqueado_io(cpu);
-
-    io->pcb_bloqueado = pcb;
+    set_io_ocupada(io,pcb);
+    pthread_mutex_unlock(mutex_IOs);
 
     t_paquete *paquete = crear_paquete(OP_KS_IO_STDIN, crear_buffer());
 
     agregar_a_paquete(paquete, &tamanio, sizeof(int));
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
-
     enviar_paquete(paquete, io->socket);
 
     destruir_paquete(paquete);
@@ -300,35 +390,19 @@ void manejar_stdout(t_cpu *cpu) {
         return;
     }
 
-    int direccion_logica = *((int *)list_get(valores, 0));
+    int dir_fisica = *((int *)list_get(valores, 0));
     int tamanio = *((int *)list_get(valores, 1));
 
     log_info(logger, "## (%d) - Solicitó syscall: STDOUT", pcb->pid);
 
-    t_io_kernel *io = io_libre(IO_STDOUT);
+    t_paquete *paquete = crear_paquete(OP_KS_KM_READ, crear_buffer());
 
-    if (io == NULL) {
-        log_error(logger, "No hay IO STDOUT disponible");
-        list_destroy_and_destroy_elements(valores, free);
-        return;
-    }
-
-    bloqueado_io(cpu);
-
-    io->pcb_bloqueado = pcb;
-
-    // Memory todavia no esta del todo hecha, desp se reemplaza por OP_KS_KM_READ.
-    // Lo hacemos mockeado.
-    char *contenido_mock = "STDOUT MOCK";
-    int size = strlen(contenido_mock);
-
-    t_paquete *paquete = crear_paquete(OP_KS_IO_STDOUT, crear_buffer());
-
-    agregar_a_paquete(paquete, contenido_mock, size);
-    agregar_a_paquete(paquete, &size, sizeof(int));
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
+    agregar_a_paquete(paquete, dir_fisica, sizeof(int));
+    agregar_a_paquete(paquete, &tamanio, sizeof(int));
+    
 
-    enviar_paquete(paquete, io->socket);
+    enviar_paquete(paquete,conexion_memoria);
 
     destruir_paquete(paquete);
     list_destroy_and_destroy_elements(valores, free);
@@ -336,4 +410,14 @@ void manejar_stdout(t_cpu *cpu) {
     // Más adelante direccion_logica y tamanio se usan para pedirle a Memory.
     (void)direccion_logica;
     (void)tamanio;
+}
+
+t_pedido_io* t_pedido_io_create(int pid,int total_a_leer, int dir_fisica, int sleep_ms){
+    t_pedido_io* pedido_io= malloc(sizeof(t_pedido_io));
+    pedido_io->pid=pid;
+    pedido_io->total_a_leer=total_a_leer;
+    pedido_io->dir_fisica=dir_fisica;
+    pedido_io->sleep_ms=sleep_ms;
+
+    return pedido_io;
 }

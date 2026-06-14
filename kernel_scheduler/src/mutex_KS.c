@@ -55,10 +55,14 @@ void manejar_mutex_lock(t_cpu *cpu)
     if (mutex->pid_proceso_actual == -1)
     {
         mutex->pid_proceso_actual = pcb->pid;
-
+        list_add( pcb->mutex_poseidos,mutex);
         pthread_mutex_unlock(&mutex_mutexes);
 
+        cambiar_estado_pcb(pcb,READY);
+        push_proceso_cola_ready(pcb);
+
         log_info(logger, "## (%d) Toma el Mutex %s", pcb->pid, nombre);
+
     }
     else
     {

@@ -21,6 +21,8 @@ t_list *cpus_conectadas;
 t_list *ios_conectadas;
 t_list *lista_mutex;
 
+t_list* g_procesos_susp;
+
 // COLAS
 
 t_queue_io* g_cola_io_sleep;
@@ -35,7 +37,7 @@ t_queue *cola_exit;
 // MUTEX
 
 
-pthread_mutex_t mutex_mutexes; //proteger lista de mutexs_ficticios.
+pthread_mutex_t mutex_mutexes; //proteger lista  mutexs_ficticios.
 pthread_mutex_t mutex_new;//proteger cola new.
 pthread_mutex_t mutex_ready;//proteger cola ready.
 pthread_mutex_t mutex_block;//proteger cola block.
@@ -44,6 +46,8 @@ pthread_mutex_t mutex_CPUs; // para protejer la lista de cpus_conectadas.
 pthread_mutex_t mutex_exit; //para proteger cola de exits.
 pthread_mutex_t mutex_IOs;//proteger lista de ios
 //pthread_mutex_t mutex_modficar_io //mutex para proteger cualquier lectura o cambio en algun io.// revisar. tal vez mejor implementar uno a cada uno dentro del struct t_io_kernel?
+pthread_mutex_t mutex_procesos_susp; //proteger lista g_procesos_susp_block;
+
 // SEMAFOROS - contador
 sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
@@ -101,13 +105,17 @@ int main(int argc, char *argv[])
     log_info(logger, "## Conectado a Kernel Memory");
 
     handshake_cliente(MODULE_KERNEL_SCHEDULER, conexion_memoria, logger, "KERNEL MEMORIA");
-    // handshake_cliente(1, conexion_memoria, logger, "MEMORIA");
+
+    pthread_t hilo_atender_kernel_memory;
+    pthread_create(&hilo_atender_kernel_memory, NULL, atender_kernel_memory &conexion_memoria);
+    pthread_detach(hilo_atender_kernel_memory);
 
 
     // #Creacion de diccionarios
     g_pcb_table=dictionary_create();
 
     // # Creacion colas #
+    
     cola_new = queue_create();
     cola_ready = queue_create();
     cola_block = queue_create();

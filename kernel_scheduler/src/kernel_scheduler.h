@@ -15,6 +15,18 @@
 
 #include "protocolo.h"
 #include "conexion.h"
+typedef struct {
+    t_queue* queue;//dentro tiene t_pedido_io
+    tipo_io_KS tipo_io;
+    pthread_mutex_t mutex;
+}t_queue_io;
+
+typedef struct {
+    int pid;
+    int total_a_leer;
+    int dir_fisica;//STDIN lo usa para decirle a KM donde escribir lo leido por el io, STDOUT para decirle donde leer.
+    int sleep_ms;//timepo en ms a dormir. solo lo usa SLEEP.
+}t_pedido_io;
 
 
 t_config* config;
@@ -42,6 +54,7 @@ extern t_list* g_colas_ready;
 extern t_list* cpus_conectadas;
 extern t_list* ios_conectadas;
 extern t_list* lista_mutex;
+extern t_list* g_procesos_susp;
 
 extern t_queue* cola_new;
 extern t_queue* cola_ready;
@@ -56,6 +69,7 @@ extern pthread_mutex_t mutex_exec;
 extern pthread_mutex_t mutex_CPUs;
 extern pthread_mutex_t mutex_exit;
 extern pthread_mutex_t mutex_IOs;
+extern pthread_mutex_t mutex_procesos_susp;
 
 extern sem_t sem_procesos_new;
 extern sem_t sem_procesos_ready;
@@ -97,6 +111,7 @@ typedef struct {
     char* path;
     t_list* mutex_poseidos; //recursos tomados.
     struct timespec blocked_since; //guarda el instante en que se bloqueo.
+    struct timespec suspended_since //guarda el instante en que se suspendio.
 } t_pcb; //revisar. talvez un mutex por cada pcb? ya que puede ocurrir condicion de carrera al leer/cambiar el estado, solucion usar el mutex en cambiar_estado() y agregar un leer_estado().
 
 typedef struct {
@@ -130,11 +145,7 @@ typedef struct {
     pthread_mutex_t mutex;
 }t_queue_ready;
 
-typedef struct {
-    t_queue* queue;
-    tipo_io_KS tipo_io;
-    pthread_mutex_t mutex;
-}t_queue_io;
+
 
 
 

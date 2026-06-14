@@ -30,9 +30,10 @@ void inicializar_colas_ready(const char** algoritmos_cmn);
 void push_proceso_cola_ready(t_pcb* pcb);
 t_pcb* pop_proceso_de_cola_ready(void);
 
+
 void register_pcb(t_pcb* pcb);
 t_pcb* get_pcb_por_id(int id);
 
-t_algoritmo_planificacion algoritmo_from_string(const char* str) ;
+t_algoritmo_planificacion algoritmo_from_string(const char* str);
 
 #endif
