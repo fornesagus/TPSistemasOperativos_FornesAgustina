@@ -343,8 +343,8 @@ void* atender_cpu(void* args) {
 
         switch (cod_op)
         {
-            
-            case OP_CPU_KM_INSTR_REQUEST: { // CPU pide instrucción, nos pasa como valor el PC, y le respondemos con la instrucción correspondiente a ese PC.
+            // CPU pide instrucción, nos pasa como valor el PC, y le respondemos con la instrucción correspondiente a ese PC.
+            case OP_CPU_KM_INSTR_REQUEST: { 
                 log_info(logger, "Solicitud de instrucción recibida desde CPU");
                 t_list* paquete_data = recibir_paquete(socket_cliente);
                 uint32_t pid = *(uint32_t*)list_get(paquete_data, 0);
@@ -366,35 +366,67 @@ void* atender_cpu(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
-   
-            case OP_CPU_KM_CONTEXT_REQUEST: { // CPU pide contexto de ejecucion, nos pasa como valor el PID, y le respondemos con los registros.
+            // CPU pide contexto de ejecucion, con el PID obtenemos registros y se los manda.
+            case OP_CPU_KM_CONTEXT_REQUEST: { 
                 
                 t_list* paquete_data = recibir_paquete(socket_cliente);
                 int* pid = (int*)list_get(paquete_data, 0);
+
                 log_info(logger,"## PID: %d - Solicitud de contexto de ejecución", *pid);
                 t_exec_context* contexto_exec = obtener_contexto_ejecucion(*pid, logger);
                 t_paquete* resp = crear_paquete(OP_KM_CPU_CONTEXT_REQUEST_RESP, crear_buffer());
-                void* stream_context = serializar_t_exec_context(contexto_exec);
-                agregar_a_paquete(resp, pid, sizeof(int)); //agregamos el PID al paquete para que el CPU sepa a qué proceso corresponden los registros.
-                agregar_a_paquete(resp, stream_context, (7*sizeof(uint32_t)+4*sizeof(uint8_t))); //tamaño total del stream de registros
+
+                agregar_a_paquete(resp, pid, sizeof(int));
+                agregar_a_paquete(resp, &contexto_exec->PC, sizeof(uint32_t));
+                agregar_a_paquete(resp, &contexto_exec->AX, sizeof(uint8_t));
+                agregar_a_paquete(resp, &contexto_exec->BX, sizeof(uint8_t));
+                agregar_a_paquete(resp, &contexto_exec->CX, sizeof(uint8_t));
+                agregar_a_paquete(resp, &contexto_exec->DX, sizeof(uint8_t));
+                agregar_a_paquete(resp, &contexto_exec->EAX, sizeof(uint32_t));
+                agregar_a_paquete(resp, &contexto_exec->EBX, sizeof(uint32_t));
+                agregar_a_paquete(resp, &contexto_exec->ECX, sizeof(uint32_t));
+                agregar_a_paquete(resp, &contexto_exec->EDX, sizeof(uint32_t));
+                agregar_a_paquete(resp, &contexto_exec->SI, sizeof(uint32_t));
+                agregar_a_paquete(resp, &contexto_exec->DI, sizeof(uint32_t));
+                            
                 enviar_paquete(resp, socket_cliente);
                 destruir_paquete(resp);
-                free(stream_context);
+
                 list_destroy_and_destroy_elements(paquete_data, free);
+
                 break;
-            }       
-            case OP_CPU_KM_SET_CONTEXTO: {// CPU nos envía el contexto actualizado (los registros actualizados) debido a una interrupcion.
+            }  
+
+            // CPU nos envía el contexto actualizado (los registros actualizados) debido a una interrupcion.  
+            case OP_CPU_KM_CONTEXT_UPDATE: {
                 t_list* paquete_data = recibir_paquete(socket_cliente);
-                int* pid = (int*)list_get(paquete_data, 0);
-                t_exec_context* exec_context = deserializar_t_exec_context (list_get(paquete_data, 1));
+
+                int* pid = (int*) list_get(paquete_data, 0);
+
+                t_exec_context* exec_context = malloc(sizeof(t_exec_context));
+
+                exec_context->PC  = *(uint32_t*) list_get(paquete_data, 1);
+                exec_context->AX  = *(uint8_t*)  list_get(paquete_data, 2);
+                exec_context->BX  = *(uint8_t*)  list_get(paquete_data, 3);
+                exec_context->CX  = *(uint8_t*)  list_get(paquete_data, 4);
+                exec_context->DX  = *(uint8_t*)  list_get(paquete_data, 5);
+                exec_context->EAX = *(uint32_t*) list_get(paquete_data, 6);
+                exec_context->EBX = *(uint32_t*) list_get(paquete_data, 7);
+                exec_context->ECX = *(uint32_t*) list_get(paquete_data, 8);
+                exec_context->EDX = *(uint32_t*) list_get(paquete_data, 9);
+                exec_context->SI  = *(uint32_t*) list_get(paquete_data, 10);
+                exec_context->DI  = *(uint32_t*) list_get(paquete_data, 11);
+
                 actualizar_contexto_ejecucion(*pid, exec_context, logger);
-                log_info(logger,"## PID: %d - Contexto de ejecución actualizado", *pid);
-            
+
+                log_info(logger, "## PID: %d - Contexto de ejecución actualizado", *pid);
+
+                free(exec_context);
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
-                }
+            }
+
             // CPU pide espacio libre (MOCK)
-            
             case OP_CPU_KM_GET_FREE: {
                 int memoria_libre_mock = 1024; // valor fijo
 
