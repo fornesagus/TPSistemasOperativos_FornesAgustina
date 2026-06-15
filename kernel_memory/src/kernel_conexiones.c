@@ -237,7 +237,8 @@ void* atender_memory_stick(void* args) {
             log_error(logger, "El cliente (MEMORY STICK) se ha desconectado o ha ocurrido un error al recibir la operación.");
             close(socket_cliente);
             free(cliente_args);
-            //avisar a kernel scheduler que se desconectó la memoria.
+            //Avisar que se deconecto un MS:
+            enviar_cod_op(g_socket_conexion_scheduler, OP_KM_KS_MEMORY_CORRUPTION); //REVISAR ESTO DEL LADO DEL KS
             return NULL;
         }
 
@@ -250,6 +251,16 @@ void* atender_memory_stick(void* args) {
 
             t_memory_stick* new_memory_stick = t_memory_stick_create(socket_cliente, size_memory, g_physical_memory->total_physical_memory);
             add_memory_stick(new_memory_stick);
+        
+
+            t_paquete* resp_ms = crear_paquete(OP_KM_MS_REGISTER_RESP, crear_buffer());
+            agregar_a_paquete(resp_ms, &new_memory_stick->id, sizeof(int));
+            agregar_a_paquete(resp_ms, &new_memory_stick->base_fisica, sizeof(int)); //Se le avisa al MS la base asignada
+            agregar_a_paquete(resp_ms, &new_memory_stick->size_memoria, sizeof(int));
+
+            enviar_paquete(resp_ms, socket_cliente);
+            destruir_paquete(resp_ms);
+
             
             log_info(logger, "Memoria agregada a la lista. Cantidad: %d", new_memory_stick->size_memoria);
             //avisamos al kernel_scheduler que se agregó una memoria nueva, para que pueda actualizar su información.

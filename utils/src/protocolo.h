@@ -104,20 +104,23 @@ typedef enum {
     OP_CPU_KS_QUANTUM,    // CPU devuelve proceso por interrupción de quantum
 
     // KS <-> KM
+    
+    OP_KM_KS_MEMORY_CORRUPTION, // Se desconectó un Memory Stick
+
 
     ///Lectura
     OP_KS_KM_READ,
     OP_KM_KS_READ_RESP,
 
     /// Escritura
-    OP_KS_KM_MEMORY_WRITE, //paquete=[pid, direccion_logica, size_a_escribir , datos_a_escribir]
+    OP_KS_KM_MEMORY_WRITE,          //paquete=[pid, direccion_logica, size_a_escribir , datos_a_escribir]
     OP_KM_KS_MEMORY_WRITE_DONE,
 
-    // Lectura
-    OP_KS_KM_MEMORY_READ, //paquete=[pid, direccion_logica, size_a_leer] → respuesta con paquete = [datos_leidos]
+    // Lectura memoria
+    OP_KS_KM_MEMORY_READ,           //paquete=[pid, direccion_logica, size_a_leer] → respuesta con paquete = [datos_leidos]
 
-    OP_KS_KM_NEW_PROCESS, // paquete = [pid, size_proceso]
-    OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
+    OP_KS_KM_NEW_PROCESS,           // paquete = [pid, size_proceso]
+    OP_KM_KS_NEW_STICK_MEMORY,      // paquete = [size_memoria]
 
     //PROCESOS
     OP_KS_KM_CREATE_SEGMENT_REQUEST, // paquete = [id_segmento, size_segmento, id_proceso]
@@ -126,10 +129,19 @@ typedef enum {
     //KS <-> SWAP
     OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]
 
-    // de MS a KM
-    OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
-    OP_KM_MS_WRITE, // paquete = [dir_fisica, size_a_escribir , datos_a_escribir]
-    OP_KM_MS_READ, // paquete = [dir_fisica, size_a_leer]
+    // MS <-> KM
+    OP_MS_KM_SIZE,                   // paquete = [size_memoria stick]
+
+    OP_KM_MS_WRITE,                  // paquete = [dir_fisica, size_a_escribir , datos_a_escribir]
+    OP_MS_KM_WRITE_OK,               // Respuesta de escritura OK --> por ahi poner ACK
+    OP_MS_KM_WRITE_FAIL,             // escritura fallida
+
+    OP_KM_MS_READ,                   // paquete = [dir_fisica, size_a_leer]
+    OP_MS_KM_READ_RESP,              // Devuele un paquete con los datos leidos
+    OP_MS_KM_READ_FAIL,              // Lectura fallida
+
+
+    OP_KM_MS_REGISTER_RESP,     // [id_stick, base_fisica, size_memoria]
 
     // IO <-> Kernel Scheduler
     OP_KS_IO_STDIN,
