@@ -44,7 +44,7 @@ int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
     int size = *((int*) list_get(paquete_data, 1));
     void* datos = list_get(paquete_data, 2);
 
-    if (!rango_valido_en_stick(datos_stick, dir_fisica, size))
+    if (!rango_valido(datos_stick, dir_fisica, size))
     {
         log_error(
             datos_stick->logger,

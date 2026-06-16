@@ -124,6 +124,77 @@ int write_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_datos,
     return -1;
 }
 
+int read_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_salida, int size)
+{
+    t_paquete* paquete = crear_paquete(OP_KM_MS_READ, crear_buffer());
+    agregar_a_paquete(paquete, &offset, sizeof(int));
+    agregar_a_paquete(paquete, &size, sizeof(int));
+    enviar_paquete(paquete, stick->socket_conexion);
+    destruir_paquete(paquete);
+
+    int cod_respuesta = recibir_cod_op(stick->socket_conexion);
+
+    if (cod_respuesta != OP_MS_KM_READ_RESP)
+        return -1;
+
+    t_list* datos = recibir_paquete(stick->socket_conexion);
+    void* datos_leidos = list_get(datos, 0);
+    memcpy(buffer_salida, datos_leidos, size);
+    list_destroy_and_destroy_elements(datos, free);
+
+    return 0;
+}
+
+int read_in_memory(int pid, int dir_logica, int size, void* buffer_datos)
+{
+    int bytes_restantes = size;
+    int offset_buffer = 0;
+
+    int id_segmento = floor(dir_logica / g_segment_max_size);
+    int offset = dir_logica % g_segment_max_size;
+
+    t_segmento* segmento = find_segmento_de_proceso(pid, id_segmento);
+
+    if (segmento == NULL)
+        return -1;
+
+    if (offset + size > segmento->size)
+        return -1;  // SEG_FAULT
+
+    int dir_fisica_actual = segmento->base_fisica + offset;
+
+    while (bytes_restantes > 0) {
+        t_memory_stick* stick = get_memory_stick_por_direccion(dir_fisica_actual);
+
+        if (stick == NULL)
+            return -1;
+
+        int offset_stick = dir_fisica_actual - stick->base_fisica;
+        int espacio_disponible = stick->size_memoria - offset_stick;
+
+        int bytes_a_leer = (bytes_restantes < espacio_disponible)
+                           ? bytes_restantes
+                           : espacio_disponible;
+
+        int resultado = read_in_memory_stick(
+            stick,
+            offset_stick,
+            buffer_datos + offset_buffer,
+            bytes_a_leer
+        );
+
+        if (resultado != 0)
+            return -1;
+
+        dir_fisica_actual += bytes_a_leer;
+        offset_buffer     += bytes_a_leer;
+        bytes_restantes   -= bytes_a_leer;
+    }
+
+    return 0;
+}
+
+
 t_memory_stick* get_memory_stick_por_direccion(int dir_fisica) {
 
     for(int i = 0; i < g_physical_memory->cant_memory_sticks; i++) {

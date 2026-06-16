@@ -23,7 +23,7 @@ typedef struct {
 typedef struct {
     int socket_cliente;
     int modulo_cliente;
-    t_memory_stick_datos* runtime;
+    t_memory_stick_datos* datos_stick;
 } t_ms_cliente_args;
 
 //void enviar_tamanio_a_kernel_memory(int socket_km, int tamanio);
