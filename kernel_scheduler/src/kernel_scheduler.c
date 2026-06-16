@@ -21,14 +21,15 @@ t_list *cpus_conectadas;
 t_list *ios_conectadas;
 t_list *lista_mutex;
 
-t_list* g_procesos_susp;
+t_list* g_procesos_susp; //simularemos cola ordenada segun pid y timepo de suispendido.
 
 // COLAS
 
-t_queue_io* g_cola_io_sleep;
-t_queue_io* g_cola_io_stdin;
-t_queue_io* g_cola_io_stdout;
+t_queue_io* cola_pedidos_io_sleep;
+t_queue_io* cola_pedidos_io_stdin;
+t_queue_io* cola_pedidos_io_stdout;
 
+t_queue* cola_pedidos_syscalls;
 t_queue *cola_new;
 t_queue *cola_ready;
 t_queue *cola_block;
@@ -44,9 +45,10 @@ pthread_mutex_t mutex_block;//proteger cola block.
 pthread_mutex_t mutex_exec;//revisar. preguntar para que es.
 pthread_mutex_t mutex_CPUs; // para protejer la lista de cpus_conectadas.
 pthread_mutex_t mutex_exit; //para proteger cola de exits.
-pthread_mutex_t mutex_IOs;//proteger lista de ios
+pthread_mutex_t mutex_IOs;//proteger lista de ios.
 //pthread_mutex_t mutex_modficar_io //mutex para proteger cualquier lectura o cambio en algun io.// revisar. tal vez mejor implementar uno a cada uno dentro del struct t_io_kernel?
 pthread_mutex_t mutex_procesos_susp; //proteger lista g_procesos_susp_block;
+pthread_mutex_t mutex_cola_pedidos_syscalls;//protege cola de syscalss
 
 // SEMAFOROS - contador
 sem_t sem_procesos_new;
@@ -54,6 +56,15 @@ sem_t sem_procesos_ready;
 sem_t sem_procesos_block;
 sem_t sem_cpus_libres;
 
+sem_t sem_io_libres_sleep;
+sem_t sem_io_libres_stdin;
+sem_t sem_io_libres_stdout;
+
+sem_t sem_pedidos_io_sleep;
+sem_t sem_pedidos_io_stdin;
+sem_t sem_pedidos_io_stdout;
+
+sem_t sem_pedidos_syscalls;
 
 // ======== MAIN ========
 int modulos_permitidos[] = {

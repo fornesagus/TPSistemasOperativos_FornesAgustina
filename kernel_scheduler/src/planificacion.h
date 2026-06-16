@@ -2,6 +2,7 @@
 #define PLANIFICACION_H_
 
 #include "kernel_scheduler.h"
+#include "syscalls_io.h"
 
 typedef struct {
     t_cpu* cpu;
@@ -33,6 +34,7 @@ t_pcb* pop_proceso_de_cola_ready(void);
 
 void register_pcb(t_pcb* pcb);
 t_pcb* get_pcb_por_id(int id);
+void desbloquear_proceso(t_pcb* pcb);
 
 t_algoritmo_planificacion algoritmo_from_string(const char* str);
 

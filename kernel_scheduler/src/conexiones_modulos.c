@@ -132,29 +132,33 @@ void *atender_io(void *arg)
             break;
         }
 
-        case OP_KS_IO_SLEEP_DONE:
+        case OP_IO_KS_SLEEP_DONE:{
             t_list* paquete_data=recibir_paquete(socket_io);
             int pid=*(int*)list_get(paquete_data,0);
             t_pcb* pcb= get_pcb_por_id(pid);
-            finalizar_io(io); 
 
-            t_pedido_io* pedido_io= pop_pedido_cola_io(IO_SLEEP);//dentro de usan mutex
+            t_pedido_io_destroy(pcb->syscall);
+            pcb->syscall=NULL;
+            desbloquear_proceso(pcb);
+
+            //ante de marcar io como libre verificamos cola de ios
+
+            t_pedido_io_sleep* pedido_io=(t_pedido_io_sleep*) pop_pedido_cola_io(IO_SLEEP);//dentro de usan mutex
             if (pedido_io==NULL) //NULL -> no existen pedidos.
             {
+                set_io_libre(io);
+                list_destroy_and_destroy_elements(paquete_data,free);
                 break;
             }
-            //atendemos el pedido.
-            
-            t_io_kernel* io_libre= get_io_libre(IO_SLEEP);
-            set_io_ocupada(io_libre,pcb);
-    
+            //no lo agregamos a pcb->syscall, este ya fue agregado antes de entrar a la cola.
+
             t_paquete* paquete= crear_paquete(OP_KS_IO_SLEEP);
             agregar_a_paquete(paquete,pedido_io->sleep_ms,sizeof(int));
             enviar_paquete(paquete,io_libre->socket);
 
             break;
-
-        case OP_KS_IO_STDIN_RESP:
+        }
+        case OP_IO_KS_STDIN_RESP:
         {
             /*
                 IO STDIN devuelve los bytes leídos.
@@ -162,37 +166,37 @@ void *atender_io(void *arg)
                 Para checkpoint 3: mandar esos bytes a Memory con OP_KS_KM_WRITE.
             */
 
-            t_list *valores = recibir_paquete(socket_io);
+            t_list* paquete_data=recibir_paquete(socket_io);
+            int pid=*(int*)list_get(paquete_data,0);
+            char* texto=(char*)list_get(paquete_data,1);
 
-            // void* datos = list_get(valores, 0);
+            t_syscall_io_stdin* syscall_io_stdin=(t_syscall_io_stdin*)io->pcb_bloqueado->syscall;
 
+            t_paquete* paquete=crear_paquete(OP_KS_KM_WRITE,crear_buffer());
+            agregar_a_paquete(paquete,&pid,sizeof(int));
+            agregar_a_paquete(paquete,texto,string_length(texto)+1);//+1 para agregar el /0
+            agregar_a_paquete(paquete,syscall_io_stdin->dir_fisica,sizeof(int));
+            enviar_paquete(paquete,conexion_memoria);
             list_destroy_and_destroy_elements(valores, free);
 
-            finalizar_io(io);
-
-            //verificar si hay pedidos pendientes, si no no hacer nada.
+            set_io_libre(io);
+    
             break;
         }
 
-        case OP_IO_STDOUT_DONE:
-            finalizar_io(io);
-            t_pedido_io* pedido_io= pop_pedido_cola_io(IO_STDOUT);//dentro de usan mutex
-            if (pedido_io==NULL) //NULL -> no existen pedidos.
-            {
-                break;
-            }
-            //atendemos el pedido.
-            
-            t_io_kernel* io_libre= get_io_libre(IO_STDOUT);
-            set_io_ocupada(io_libre,pcb);
-    
-            t_paquete* paquete= crear_paquete(OP_KS_KM_READ); //los unicos que disparan esta operacion es la syscall STDOUT, entonces en READ_RESP debe 
-            agregar_a_paquete(paquete,pedido_io->dir_fisica,sizeof(int));
-            agregar_a_paquete(paquete,pedido_io->total_a_leer,sizeof(int));
-            enviar_paquete(paquete,io_libre->socket);
+        case OP_IO_KS_STDOUT_DONE:{
+            t_list* paquete_data=recibir_paquete(socket_io);
+            int pid=*(int*)list_get(paquete_data,0);
+            t_pcb* pcb_io_terminada= io->pcb_bloqueado;
 
+            t_syscall_destroy(pcb_io_terminada->syscall);
+            pcb_io_terminada->syscall=NULL;
+            desbloquear_proceso(pcb_io_terminada);
+            set_io_libre(io);
+            list_destroy_and_destroy_elements(paquete_data, free);
             break;
-    
+            
+        }
 
         default:
             log_error(logger, "Opcode no reconocido desde IO: %d", cod_op);
@@ -223,13 +227,36 @@ void* atender_kernel_memory (void* arg){
 
         switch (cod_op) 
         {
-        case 1: //respuesta de syscall stidin
+        case OP_KM_KS_READ_RESP: //respuesta de pedido de lectura provocado por syscall stdout.
             t_list* paquete_data= recibir_paquete(socket_io);
-            list_get(paquete_data,0);
+            int pid= *(int*)list_get(paquete_data,0);
+            char* valor_leido=(char*)list_get(paquete_data,0); 
+            //t_pcb* pcb=get_pcb_por_id(pid);
 
-            
+            //verficamos si el pedido es por una syscall.
+            //Redundante de momento ya que READ_MEMORY solo la disparan syscalls. Tal vez posible uso en futuro
+            /* if (pcb->syscall==NULL)
+            {
+                
+            } */
+            t_io_kernel* io_libre= get_io_libre(IO_STDOUT);
+
+            if (io_libre==NULL)// -> guadarmos pedido en cola.
+            {   
+                t_pedido_io_stdout* pedido_io= t_pedido_io_stdout_create(pid,string_length(valor_leido));
+                push_pedido_cola_io(pedido_io,IO_STDOUT);
+                list_destroy_and_destroy_elements(paquete_data);
+                break;
+            }
+
+            t_paquete* paquete= crear_paquete(OP_KS_IO_STDOUT,crear_buffer());
+            agregar_a_paquete(paquete,&pid,sizeof(int));
+            agregar_a_paquete(paquete,valor_leido,string_length(valor_leido)+1);//sumamos +1 para el /0
+            enviar_paquete(paquete,io_libre->socket);
+            list_destroy_and_destroy_elements(paquete_data);
+
             break;
-        case 2://respúesta de stdout
+        case OP_KM_KS_WRITE_DONE://respúesta de memoria ante pedido de escritura provocado por syscalls io_stdin
            
             break;
         }

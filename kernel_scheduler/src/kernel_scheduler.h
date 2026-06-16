@@ -21,13 +21,6 @@ typedef struct {
     pthread_mutex_t mutex;
 }t_queue_io;
 
-typedef struct {
-    int pid;
-    int total_a_leer;
-    int dir_fisica;//STDIN lo usa para decirle a KM donde escribir lo leido por el io, STDOUT para decirle donde leer.
-    int sleep_ms;//timepo en ms a dormir. solo lo usa SLEEP.
-}t_pedido_io;
-
 
 t_config* config;
 
@@ -47,9 +40,9 @@ extern int contador_cpu;
 extern t_dictionary* g_pcb_table;
 
 
-extern t_queue_io* g_cola_io_sleep;
-extern t_queue_io* g_cola_io_stdin;
-extern t_queue_io* g_cola_io_stdout;
+extern t_queue_io* cola_pedidos_io_sleep;
+extern t_queue_io* cola_pedidos_io_stdin;
+extern t_queue_io* cola_pedidos_io_stdout;
 extern t_list* g_colas_ready;
 extern t_list* cpus_conectadas;
 extern t_list* ios_conectadas;
@@ -74,6 +67,14 @@ extern pthread_mutex_t mutex_procesos_susp;
 extern sem_t sem_procesos_new;
 extern sem_t sem_procesos_ready;
 extern sem_t sem_cpus_libres;
+
+extern sem_t sem_io_libres_sleep;
+extern sem_t sem_io_libres_stdin;
+extern sem_t sem_io_libres_stdout;
+
+extern sem_t sem_pedidos_io_sleep;
+extern sem_t sem_pedidos_io_stdin;
+extern sem_t sem_pedidos_io_stdout;
 
 
 
@@ -108,10 +109,11 @@ typedef struct {
     int pc;
     int prioridad;
     estadoProceso estado;
-    char* path;
-    t_list* mutex_poseidos; //recursos tomados.
+    char* path;//direccion relativa donde se encunetran sus intrucciones (util para KM)
+    t_list* mutex_poseidos; //recursos tomados.(necesario para herencia de prioridades y manejar mutex)
     struct timespec blocked_since; //guarda el instante en que se bloqueo.
-    struct timespec suspended_since //guarda el instante en que se suspendio.
+    struct timespec suspended_since; //guarda el instante en que se suspendio.
+    t_syscall* syscall;
 } t_pcb; //revisar. talvez un mutex por cada pcb? ya que puede ocurrir condicion de carrera al leer/cambiar el estado, solucion usar el mutex en cambiar_estado() y agregar un leer_estado().
 
 typedef struct {

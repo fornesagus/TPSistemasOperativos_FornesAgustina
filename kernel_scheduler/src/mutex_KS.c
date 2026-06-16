@@ -14,14 +14,20 @@ void manejar_mutex_create(t_cpu *cpu)
 
     t_mutex_kernel *existente = buscar_mutex(nombre);
 
-    if (existente == NULL)
+    if (existente != NULL)//intenta crear un mutex con nombre ya existente
     {
-        t_mutex_kernel *nuevo = malloc(sizeof(t_mutex_kernel));
-        nuevo->nombre = strdup(nombre);
-        nuevo->pid_proceso_actual = -1;
-        nuevo->cola_bloqueados = queue_create();
-        list_add(lista_mutex, nuevo);
+        pthread_mutex_unlock(&mutex_mutexes);
+        log_error(logger, "PID %d intentó crear mutex [%s] con nombre ya existente", pcb->pid, nombre);
+        free(nombre);
+        list_destroy_and_destroy_elements(valores, free);
+        return;
     }
+
+    t_mutex_kernel *nuevo = malloc(sizeof(t_mutex_kernel));
+    nuevo->nombre = strdup(nombre);
+    nuevo->pid_proceso_actual = -1;
+    nuevo->cola_bloqueados = queue_create();
+    list_add(lista_mutex, nuevo);
 
     pthread_mutex_unlock(&mutex_mutexes);
 
@@ -44,11 +50,11 @@ void manejar_mutex_lock(t_cpu *cpu)
 
     if (mutex == NULL)
     {
-        /* mutex = malloc(sizeof(t_mutex_kernel));
-        mutex->nombre = strdup(nombre);
-        mutex->pid_proceso_actual = -1;
-        mutex->cola_bloqueados = queue_create();
-        list_add(lista_mutex, mutex); */
+       pthread_mutex_unlock(&mutex_mutexes);
+        log_error(logger, "PID %d intentó usar mutex %s que no existe", pcb->pid, nombre);
+        free(nombre);
+        list_destroy_and_destroy_elements(valores, free);
+        return;
         
     }
 
