@@ -54,6 +54,7 @@ void t_physical_memory_destroy(t_physical_memory* physical_memory);
 t_swap* t_swap_create (int socket_conexion, int size_total, int size_block);
 t_segmento* t_segmento_create(int id_segmento, int id_proceso, int size, int base_fisica);
 
+int write_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_datos, int size);
 
 
 #endif

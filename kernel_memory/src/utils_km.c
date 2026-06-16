@@ -107,14 +107,22 @@ int add_memory_stick(t_memory_stick* new_memory_stick) {
     return 1;
 }
 
-void write_in_memory_stick(t_memory_stick* stick,int offset, void* buffer_datos, int size) { //offset seria para el memory stick su direccion fisica.
-    t_paquete* paquete= crear_paquete(OP_KM_MS_WRITE, crear_buffer());
-    agregar_a_paquete(paquete,&offset, sizeof(int));
-    agregar_a_paquete(paquete,buffer_datos,size);
+int write_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_datos, int size)
+{
+    t_paquete* paquete = crear_paquete(OP_KM_MS_WRITE, crear_buffer());
+    agregar_a_paquete(paquete, &offset, sizeof(int));
+    agregar_a_paquete(paquete, &size, sizeof(int));
+    agregar_a_paquete(paquete, buffer_datos, size);
+
     enviar_paquete(paquete, stick->socket_conexion);
     destruir_paquete(paquete);
 
-};
+    int cod_respuesta = recibir_cod_op(stick->socket_conexion);
+
+    if (cod_respuesta == OP_MS_KM_WRITE_OK) return 0;
+
+    return -1;
+}
 
 t_memory_stick* get_memory_stick_por_direccion(int dir_fisica) {
 

@@ -1,30 +1,201 @@
 #include "memory_stick.h"
 // Memory Stick, después de conectarse a Kernel Memory, debe quedar esperando conexiones de CPUs para que estas le hagan pedidos de lectura/escritura
 
-void recibir_datos_registro(int socket_km, t_memory_stick_runtime *runtime)
+void recibir_datos_registro(int socket_km, t_memory_stick_datos *datos_stick)
 {
     int cod_op = recibir_cod_op(socket_km);
 
     if (cod_op != OP_KM_MS_REGISTER_RESP)
     {
-        log_error(runtime->logger, "No se recibió registro correcto desde Kernel Memory");
+        log_error(datos_stick->logger, "No se recibió registro correcto desde Kernel Memory");
         exit(EXIT_FAILURE);
     }
 
     t_list *paquete_data = recibir_paquete(socket_km);
 
-    runtime->id = *((int *)list_get(paquete_data, 0));
-    runtime->base_fisica = *((int *)list_get(paquete_data, 1));
-    runtime->tamanio = *((int *)list_get(paquete_data, 2));
+    datos_stick->id = *((int *)list_get(paquete_data, 0));
+    datos_stick->base_fisica = *((int *)list_get(paquete_data, 1));
+    datos_stick->tamanio = *((int *)list_get(paquete_data, 2));
 
     list_destroy_and_destroy_elements(paquete_data, free);
 
     log_info(
-        runtime->logger,
+        datos_stick->logger,
         "Memory Stick registrado - ID: %d - Base física: %d - Tamaño: %d",
-        runtime->id,
-        runtime->base_fisica,
-        runtime->tamanio);
+        datos_stick->id,
+        datos_stick->base_fisica,
+        datos_stick->tamanio);
+}
+
+bool rango_valido(t_memory_stick_datos* datos_stick, int dir_fisica, int size){
+    if (datos_stick == NULL) return false;
+    if (dir_fisica < 0) return false;
+    if (size < 0) return false;
+    if (dir_fisica + size > datos_stick->tamanio) return false;
+
+    return true;
+}
+
+int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
+{
+    t_list* paquete_data = recibir_paquete(socket);
+
+    int dir_fisica = *((int*) list_get(paquete_data, 0));
+    int size = *((int*) list_get(paquete_data, 1));
+    void* datos = list_get(paquete_data, 2);
+
+    if (!rango_valido_en_stick(datos_stick, dir_fisica, size))
+    {
+        log_error(
+            datos_stick->logger,
+            "Escritura inválida - Dir: %d - Tamaño: %d - Tamaño Stick: %d",
+            dir_fisica,
+            size,
+            datos_stick->tamanio
+        );
+
+        enviar_cod_op(socket, OP_MS_KM_WRITE_FAIL);
+        list_destroy_and_destroy_elements(paquete_data, free);
+        return -1;
+    }
+
+    usleep(datos_stick->memory_delay * 1000);
+
+    pthread_mutex_lock(&datos_stick->mutex_memoria);
+    memcpy(datos_stick->memoria + dir_fisica, datos, size);
+    pthread_mutex_unlock(&datos_stick->mutex_memoria);
+
+    log_info(datos_stick->logger, "## Escritura de %d bytes", size);
+
+    enviar_cod_op(socket, OP_MS_KM_WRITE_OK);
+
+    list_destroy_and_destroy_elements(paquete_data, free);
+    return 0;
+}
+
+int atender_read_memory_stick(int socket, t_memory_stick_datos* datos_stick)
+{
+    t_list* paquete_data = recibir_paquete(socket);
+
+    int dir_fisica = *((int*) list_get(paquete_data, 0));
+    int size = *((int*) list_get(paquete_data, 1));
+
+    if (!rango_valido_en_stick(datos_stick, dir_fisica, size))
+    {
+        log_error(
+            datos_stick->logger,
+            "Lectura inválida - Dir: %d - Tamaño: %d - Tamaño Stick: %d",
+            dir_fisica,
+            size,
+            datos_stick->tamanio
+        );
+
+        enviar_cod_op(socket, OP_MS_KM_READ_FAIL);
+        list_destroy_and_destroy_elements(paquete_data, free);
+        return -1;
+    }
+
+    void* datos_leidos = malloc(size);
+
+    usleep(datos_stick->memory_delay * 1000);
+
+    pthread_mutex_lock(&datos_stick->mutex_memoria);
+    memcpy(datos_leidos, datos_stick->memoria + dir_fisica, size);
+    pthread_mutex_unlock(&datos_stick->mutex_memoria);
+
+    log_info(datos_stick->logger, "## Lectura de %d bytes", size);
+
+    t_paquete* respuesta = crear_paquete(OP_MS_KM_READ_RESP, crear_buffer());
+    agregar_a_paquete(respuesta, datos_leidos, size);
+    enviar_paquete(respuesta, socket);
+    destruir_paquete(respuesta);
+
+    free(datos_leidos);
+    list_destroy_and_destroy_elements(paquete_data, free);
+
+    return 0;
+}
+
+void* atender_kernel_memory(void* args)
+{
+    t_ms_cliente_args* cliente_args = (t_ms_cliente_args*) args;
+
+    int socket_cliente = cliente_args->socket_cliente;
+    t_memory_stick_datos* datos_stick = cliente_args->datos_stick;
+
+    while (1)
+    {
+        int cod_op = recibir_cod_op(socket_cliente);
+
+        if (cod_op <= 0)
+        {
+            log_error(datos_stick->logger, "Kernel Memory se desconectó del Memory Stick");
+            close(socket_cliente);
+            free(cliente_args);
+            return NULL;
+        }
+
+        switch (cod_op)
+        {
+            case OP_KM_MS_WRITE:
+                atender_write_memory_stick(socket_cliente, datos_stick);
+                break;
+
+            case OP_KM_MS_READ:
+                atender_read_memory_stick(socket_cliente, datos_stick);
+                break;
+
+            default:
+                log_warning(datos_stick->logger, "Operación desconocida desde Kernel Memory: %d", cod_op);
+                break;
+        }
+    }
+
+    return NULL;
+}
+
+void* atender_cliente(void* args)
+{
+    t_ms_cliente_args* cliente_args = (t_ms_cliente_args*) args;
+
+    int socket_cliente = cliente_args->socket_cliente;
+    int modulo_cliente = cliente_args->modulo_cliente;
+    t_memory_stick_datos* datos_stick = cliente_args->datos_stick;
+
+    while (1)
+    {
+        int cod_op = recibir_cod_op(socket_cliente);
+
+        if (cod_op <= 0)
+        {
+            log_error(datos_stick->logger, "Cliente desconectado de Memory Stick");
+            close(socket_cliente);
+            free(cliente_args);
+            return NULL;
+        }
+
+        switch (cod_op)
+        {
+            case OP_KM_MS_WRITE:
+                atender_write_memory_stick(socket_cliente, datos_stick);
+                break;
+
+            case OP_KM_MS_READ:
+                atender_read_memory_stick(socket_cliente, datos_stick);
+                break;
+
+            default:
+                log_warning(
+                    datos_stick->logger,
+                    "Operación desconocida desde módulo %d: %d",
+                    modulo_cliente,
+                    cod_op
+                );
+                break;
+        }
+    }
+
+    return NULL;
 }
 
 int main(int argc, char *argv[])
@@ -49,16 +220,17 @@ int main(int argc, char *argv[])
     int tamanio = atoi(argv[2]);
     void *memoria = malloc(tamanio); // reserva memoria
 
-    t_memory_stick_runtime *runtime = malloc(sizeof(t_memory_stick_runtime));
-    // ver de cambiar nombre
-    runtime->id = -1;
-    runtime->base_fisica = 0;
-    runtime->tamanio = tamanio;
-    runtime->memory_delay = memory_delay; //
-    runtime->memoria = memoria;
-    runtime->logger = logger;
+    int memory_delay = config_get_int_value(config, "MEMORY_DELAY");
 
-    pthread_mutex_init(&runtime->mutex_memoria, NULL);
+    t_memory_stick_datos *datos_stick = malloc(sizeof(t_memory_stick_datos));
+    datos_stick->id = -1;
+    datos_stick->base_fisica = 0;
+    datos_stick->tamanio = tamanio;
+    datos_stick->memory_delay = memory_delay; //
+    datos_stick->memoria = memoria;
+    datos_stick->logger = logger;
+
+    pthread_mutex_init(&datos_stick->mutex_memoria, NULL);
 
     if (memoria == NULL)
     {
@@ -69,7 +241,7 @@ int main(int argc, char *argv[])
     char *ip_memoria = config_get_string_value(config, "IP_MEMORIA");
     char *puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
     char *puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
-    int memory_delay = config_get_int_value(config, "MEMORY_DELAY");
+    
 
     log_info(logger, "Iniciando Memory Stick...");
 
@@ -97,25 +269,25 @@ int main(int argc, char *argv[])
     destruir_paquete(paquete_size);
 
     // Recibe rta del KM con los datos de su registro. Necesita conocer su base para funciones futuras
-    recibir_datos_registro(conexion_memoria, runtime); // Runtime??
+    recibir_datos_registro(conexion_memoria, datos_stick); 
 
-    //
+    
     pthread_t hilo_kernel_memory;
 
     t_ms_cliente_args* args_km = malloc(sizeof(t_ms_cliente_args));
     args_km->socket_cliente = conexion_memoria;
-    args_km->runtime = runtime;
+    args_km->datos_stick = datos_stick;
 
     pthread_create(
         &hilo_kernel_memory,
         NULL,
-        atender_kernel_memory_en_memory_stick,
+        atender_kernel_memory,
         args_km
     );
 
     pthread_detach(hilo_kernel_memory);
 
-    //  PARA CPU
+    //PARA CPU
     int servidor = iniciar_servidor(logger, "MEMORY_STICK", NULL, puerto_escucha);
 
     if (servidor == -1)
@@ -126,7 +298,7 @@ int main(int argc, char *argv[])
 
     log_info(logger, "Memory Stick escuchando...");
 
-    //
+    
     while (1)
     {
         int cliente = esperar_cliente(servidor, logger);
@@ -160,7 +332,25 @@ int main(int argc, char *argv[])
             continue;
         }
 
-        // acá después va  READ / WRITE
+        //READ / WRITE
+        t_ms_cliente_args* args_cliente = malloc(sizeof(t_ms_cliente_args));
+
+        args_cliente->socket_cliente = cliente;
+        args_cliente->modulo_cliente = modulo;
+        args_cliente->datos_stick = datos_stick;
+
+        pthread_t hilo_cliente;
+
+        pthread_create(
+            &hilo_cliente,
+            NULL,
+            atender_cliente,
+            args_cliente
+        );
+
+        pthread_detach(hilo_cliente);
+
+
     }
 
     free(memoria);

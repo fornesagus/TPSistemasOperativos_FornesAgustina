@@ -18,25 +18,25 @@ typedef struct {
     void* memoria;
     t_log* logger;
     pthread_mutex_t mutex_memoria;
-} t_memory_stick_runtime;
+} t_memory_stick_datos; //Info necesario para la ejecucion
 
 typedef struct {
     int socket_cliente;
     int modulo_cliente;
-    t_memory_stick_runtime* runtime;
+    t_memory_stick_datos* runtime;
 } t_ms_cliente_args;
 
 //void enviar_tamanio_a_kernel_memory(int socket_km, int tamanio);
-void recibir_datos_registro(int socket_km, t_memory_stick_runtime* runtime);
+void recibir_datos_registro(int socket_km, t_memory_stick_datos* runtime);
 
-void* atender_kernel_memory_en_memory_stick(void* args);
-void* atender_cliente_memory_stick(void* args);
+void* atender_kernel_memory(void* args);
+void* atender_cliente(void* args);
 
-int atender_write_memory_stick(int socket, t_memory_stick_runtime* runtime);
-int atender_read_memory_stick(int socket, t_memory_stick_runtime* runtime);
+int atender_write_memory_stick(int socket, t_memory_stick_datos* runtime);
+int atender_read_memory_stick(int socket, t_memory_stick_datos* runtime);
 
-bool rango_valido_en_stick(t_memory_stick_runtime* runtime, int dir_fisica, int size);
-int calcular_offset_local(t_memory_stick_runtime* runtime, int dir_fisica);
+bool rango_valido(t_memory_stick_datos* runtime, int dir_fisica, int size);
+int calcular_offset_local(t_memory_stick_datos* runtime, int dir_fisica);
 
 
 #endif
