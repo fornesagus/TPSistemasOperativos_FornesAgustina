@@ -107,92 +107,7 @@ int add_memory_stick(t_memory_stick* new_memory_stick) {
     return 1;
 }
 
-int write_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_datos, int size)
-{
-    t_paquete* paquete = crear_paquete(OP_KM_MS_WRITE, crear_buffer());
-    agregar_a_paquete(paquete, &offset, sizeof(int));
-    agregar_a_paquete(paquete, &size, sizeof(int));
-    agregar_a_paquete(paquete, buffer_datos, size);
 
-    enviar_paquete(paquete, stick->socket_conexion);
-    destruir_paquete(paquete);
-
-    int cod_respuesta = recibir_cod_op(stick->socket_conexion);
-
-    if (cod_respuesta == OP_MS_KM_WRITE_OK) return 0;
-
-    return -1;
-}
-
-int read_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_salida, int size)
-{
-    t_paquete* paquete = crear_paquete(OP_KM_MS_READ, crear_buffer());
-    agregar_a_paquete(paquete, &offset, sizeof(int));
-    agregar_a_paquete(paquete, &size, sizeof(int));
-    enviar_paquete(paquete, stick->socket_conexion);
-    destruir_paquete(paquete);
-
-    int cod_respuesta = recibir_cod_op(stick->socket_conexion);
-
-    if (cod_respuesta != OP_MS_KM_READ_RESP)
-        return -1;
-
-    t_list* datos = recibir_paquete(stick->socket_conexion);
-    void* datos_leidos = list_get(datos, 0);
-    memcpy(buffer_salida, datos_leidos, size);
-    list_destroy_and_destroy_elements(datos, free);
-
-    return 0;
-}
-
-int read_in_memory(int pid, int dir_logica, int size, void* buffer_datos)
-{
-    int bytes_restantes = size;
-    int offset_buffer = 0;
-
-    int id_segmento = floor(dir_logica / g_segment_max_size);
-    int offset = dir_logica % g_segment_max_size;
-
-    t_segmento* segmento = find_segmento_de_proceso(pid, id_segmento);
-
-    if (segmento == NULL)
-        return -1;
-
-    if (offset + size > segmento->size)
-        return -1;  // SEG_FAULT
-
-    int dir_fisica_actual = segmento->base_fisica + offset;
-
-    while (bytes_restantes > 0) {
-        t_memory_stick* stick = get_memory_stick_por_direccion(dir_fisica_actual);
-
-        if (stick == NULL)
-            return -1;
-
-        int offset_stick = dir_fisica_actual - stick->base_fisica;
-        int espacio_disponible = stick->size_memoria - offset_stick;
-
-        int bytes_a_leer = (bytes_restantes < espacio_disponible)
-                           ? bytes_restantes
-                           : espacio_disponible;
-
-        int resultado = read_in_memory_stick(
-            stick,
-            offset_stick,
-            buffer_datos + offset_buffer,
-            bytes_a_leer
-        );
-
-        if (resultado != 0)
-            return -1;
-
-        dir_fisica_actual += bytes_a_leer;
-        offset_buffer     += bytes_a_leer;
-        bytes_restantes   -= bytes_a_leer;
-    }
-
-    return 0;
-}
 
 
 t_memory_stick* get_memory_stick_por_direccion(int dir_fisica) {
@@ -354,9 +269,9 @@ int buscar_hueco_libre(int size_segmento) {
 }
 
 int get_algoritmo_asignacion_from_string(const char* algoritmo_str) {
-    if (strcmp(algoritmo_str, "BEST_FIT") == 0) {
+    if (strcmp(algoritmo_str, "BEST") == 0) {
         return BEST_FIT;
-    } else if (strcmp(algoritmo_str, "WORST_FIT") == 0) {
+    } else if (strcmp(algoritmo_str, "WORST") == 0) {
         return WORST_FIT;
     } else {
         // Valor por defecto o manejo de error
@@ -535,6 +450,22 @@ void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
 
 
 //LECTURA y ESCRITURA MEMORIA
+int write_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_datos, int size)
+{
+    t_paquete* paquete = crear_paquete(OP_KM_MS_WRITE, crear_buffer());
+    agregar_a_paquete(paquete, &offset, sizeof(int));
+    agregar_a_paquete(paquete, &size, sizeof(int));
+    agregar_a_paquete(paquete, buffer_datos, size);
+
+    enviar_paquete(paquete, stick->socket_conexion);
+    destruir_paquete(paquete);
+
+    int cod_respuesta = recibir_cod_op(stick->socket_conexion);
+
+    if (cod_respuesta == OP_MS_KM_WRITE_OK) return 0;
+
+    return -1;
+}
 
 int write_in_memory(int pid, int dir_logica, int size, void* buffer_datos){ //preguntar,
     int bytes_restantes = size;
@@ -570,14 +501,18 @@ int write_in_memory(int pid, int dir_logica, int size, void* buffer_datos){ //pr
         else{
             bytes_a_escribir = espacio_disponible;
         }
-        // enviar escritura al stick
 
-        write_in_memory_stick(
+        // enviar escritura al stick
+        int resultado = write_in_memory_stick(
             stick,
             offset_stick,
-            (void*)buffer_datos + offset_buffer, //desplazamiento dentro del buffer de datos a escribir.
+            (void*)buffer_datos + offset_buffer,
             bytes_a_escribir
         );
+
+        if (resultado != 0) {
+            return -1;
+        }
 
         dir_fisica_actual += bytes_a_escribir;
         offset_buffer += bytes_a_escribir;
@@ -586,9 +521,78 @@ int write_in_memory(int pid, int dir_logica, int size, void* buffer_datos){ //pr
     return 0;
 }
 
-void read_in_memory(int pid, int dir_logica, int size, void* buffer_datos){
-    //logica similar a write_in_memory pero para lectura, teniendo en cuenta que el buffer_datos se va llenando con los datos leidos de los memory sticks.
+
+//LECTURA DE MEMORY
+int read_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_salida, int size)
+{
+    t_paquete* paquete = crear_paquete(OP_KM_MS_READ, crear_buffer());
+    agregar_a_paquete(paquete, &offset, sizeof(int));
+    agregar_a_paquete(paquete, &size, sizeof(int));
+    enviar_paquete(paquete, stick->socket_conexion);
+    destruir_paquete(paquete);
+
+    int cod_respuesta = recibir_cod_op(stick->socket_conexion);
+
+    if (cod_respuesta != OP_MS_KM_READ_RESP)
+        return -1;
+
+    t_list* datos = recibir_paquete(stick->socket_conexion);
+    void* datos_leidos = list_get(datos, 0);
+    memcpy(buffer_salida, datos_leidos, size);
+    list_destroy_and_destroy_elements(datos, free);
+
+    return 0;
 }
+
+int read_in_memory(int pid, int dir_logica, int size, void* buffer_datos)
+{
+    int bytes_restantes = size;
+    int offset_buffer = 0;
+
+    int id_segmento = floor(dir_logica / g_segment_max_size);
+    int offset = dir_logica % g_segment_max_size;
+
+    t_segmento* segmento = find_segmento_de_proceso(pid, id_segmento);
+
+    if (segmento == NULL)
+        return -1;
+
+    if (offset + size > segmento->size)
+        return -1;  // SEG_FAULT
+
+    int dir_fisica_actual = segmento->base_fisica + offset;
+
+    while (bytes_restantes > 0) {
+        t_memory_stick* stick = get_memory_stick_por_direccion(dir_fisica_actual);
+
+        if (stick == NULL)
+            return -1;
+
+        int offset_stick = dir_fisica_actual - stick->base_fisica;
+        int espacio_disponible = stick->size_memoria - offset_stick;
+
+        int bytes_a_leer = (bytes_restantes < espacio_disponible)
+                           ? bytes_restantes
+                           : espacio_disponible;
+
+        int resultado = read_in_memory_stick(
+            stick,
+            offset_stick,
+            (char*) buffer_datos + offset_buffer,
+            bytes_a_leer
+        );
+
+        if (resultado != 0) {
+            return -1;
+        }
+        dir_fisica_actual += bytes_a_leer;
+        offset_buffer     += bytes_a_leer;
+        bytes_restantes   -= bytes_a_leer;
+    }
+
+    return 0;
+}
+
 
 
 

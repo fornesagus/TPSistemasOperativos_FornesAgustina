@@ -21,7 +21,7 @@ int main(int argc, char* argv[]) {
 
     t_config* config = config_create(argv[1]);
     char* puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
-    g_scripts_basepath = config_get_string_value(config, "PATH_BASE"); //creo que deberia ser SCRIPTS_BASEPATH
+    g_scripts_basepath = config_get_string_value(config, "SCRIPTS_BASEPATH"); 
     char* algoritmo_asignacion_str = config_get_string_value(config, "ALLOCATION_STRATEGY");
     g_algoritmo_asignacion = get_algoritmo_asignacion_from_string(algoritmo_asignacion_str);
     g_segment_max_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
