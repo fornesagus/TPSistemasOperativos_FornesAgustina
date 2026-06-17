@@ -192,35 +192,52 @@ void* atender_kernel_scheduler(void* args) {
 
                 break;
             }
-            case OP_KS_KM_MEMORY_WRITE:{
+            case OP_KS_KM_MEMORY_WRITE: {
                 t_list* paquete_escritura = recibir_paquete(socket_conexion);
-                int pid            = *((int*)list_get(paquete_escritura, 0));
-                int dir_logica     = *((int*)list_get(paquete_escritura, 1));
-                int size_a_escribir = *((int*)list_get(paquete_escritura, 2));
-                void* contenido        = list_get(paquete_escritura, 3);
 
-                int resultado = write_in_memory(pid, dir_logica, size_a_escribir, contenido);
+                int pid = *((int*) list_get(paquete_escritura, 0));
+                int dir_logica = *((int*) list_get(paquete_escritura, 1));
+                int size_a_escribir = *((int*) list_get(paquete_escritura, 2));
+                void* contenido = list_get(paquete_escritura, 3);
 
-                // Respuesta a KS
-                enviar_cod_op(socket_conexion, OP_KM_KS_MEMORY_WRITE_DONE);
+                t_acceso_memory_resultado resultado = write_in_memory(pid, dir_logica, size_a_escribir, contenido, logger);
+
+                if (resultado == MEMORY_ACCESS_OK) {
+                    enviar_cod_op(socket_conexion, OP_KM_KS_MEMORY_WRITE_DONE);
+                }
+                else if (resultado == MEMORY_ACCESS_SEG_FAULT) {
+                    enviar_cod_op(socket_conexion, OP_KM_KS_SEG_FAULT);
+                }
+                else {
+                    enviar_cod_op(socket_conexion, OP_KM_KS_MEMORY_ERROR);
+                }
 
                 list_destroy_and_destroy_elements(paquete_escritura, free);
-                
                 break;
             }
-            case OP_KS_KM_MEMORY_READ:{ 
+            case OP_KS_KM_MEMORY_READ: {
                 t_list* paquete_lectura = recibir_paquete(socket_conexion);
-                int pid        = *((int*)list_get(paquete_lectura, 0));
-                int dir_logica = *((int*)list_get(paquete_lectura, 1));
-                int size_a_leer = *((int*)list_get(paquete_lectura, 2));
+
+                int pid = *((int*) list_get(paquete_lectura, 0));
+                int dir_logica = *((int*) list_get(paquete_lectura, 1));
+                int size_a_leer = *((int*) list_get(paquete_lectura, 2));
 
                 void* buffer = malloc(size_a_leer);
-                int resultado = read_in_memory(pid, dir_logica, size_a_leer, buffer);
 
-                t_paquete* respuesta = crear_paquete(OP_KM_KS_READ_RESP, crear_buffer());
-                agregar_a_paquete(respuesta, buffer, size_a_leer);
-                enviar_paquete(respuesta, socket_conexion);
-                destruir_paquete(respuesta);
+                t_acceso_memory_resultado resultado = read_in_memory(pid, dir_logica, size_a_leer, buffer, logger);
+
+                if (resultado == MEMORY_ACCESS_OK) {
+                    t_paquete* respuesta = crear_paquete(OP_KM_KS_READ_RESP, crear_buffer());
+                    agregar_a_paquete(respuesta, buffer, size_a_leer);
+                    enviar_paquete(respuesta, socket_conexion);
+                    destruir_paquete(respuesta);
+                }
+                else if (resultado == MEMORY_ACCESS_SEG_FAULT) {
+                    enviar_cod_op(socket_conexion, OP_KM_KS_SEG_FAULT);
+                }
+                else {
+                    enviar_cod_op(socket_conexion, OP_KM_KS_MEMORY_ERROR);
+                }
 
                 free(buffer);
                 list_destroy_and_destroy_elements(paquete_lectura, free);

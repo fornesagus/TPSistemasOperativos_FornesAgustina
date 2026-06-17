@@ -106,7 +106,8 @@ typedef enum {
     // KS <-> KM
     
     OP_KM_KS_MEMORY_CORRUPTION, // Se desconectó un Memory Stick
-
+    OP_KM_KS_SEG_FAULT,
+    OP_KM_KS_MEMORY_ERROR,
 
     ///Lectura
     OP_KS_KM_READ,
@@ -133,7 +134,7 @@ typedef enum {
     OP_MS_KM_SIZE,                   // paquete = [size_memoria stick]
 
     OP_KM_MS_WRITE,                  // paquete = [dir_fisica, size_a_escribir , datos_a_escribir]
-    OP_MS_KM_WRITE_OK,               // Respuesta de escritura OK --> por ahi poner ACK
+    OP_MS_KM_WRITE_ACK,               // Respuesta de escritura OK 
     OP_MS_KM_WRITE_FAIL,             // escritura fallida
 
     OP_KM_MS_READ,                   // paquete = [dir_fisica, size_a_leer]

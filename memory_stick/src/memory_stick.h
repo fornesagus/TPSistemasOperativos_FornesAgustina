@@ -6,7 +6,7 @@
 
 #include <commons/log.h>
 #include <commons/config.h>
-
+#include <pthread.h>
 #include "conexion.h"
 #include "protocolo.h"
 
@@ -35,7 +35,9 @@ void* atender_cliente(void* args);
 int atender_write_memory_stick(int socket, t_memory_stick_datos* runtime);
 int atender_read_memory_stick(int socket, t_memory_stick_datos* runtime);
 
+//Para validar que la lectura o escritura que te piden entre dentro del tamaño real del Memory Stick:
 bool rango_valido(t_memory_stick_datos* runtime, int dir_fisica, int size);
+
 int calcular_offset_local(t_memory_stick_datos* runtime, int dir_fisica);
 
 

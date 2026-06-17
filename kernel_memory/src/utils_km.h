@@ -60,8 +60,8 @@ void t_physical_memory_destroy(t_physical_memory* physical_memory);
 t_swap* t_swap_create (int socket_conexion, int size_total, int size_block);
 t_segmento* t_segmento_create(int id_segmento, int id_proceso, int size, int base_fisica);
 
-t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void* buffer_datos);
-t_acceso_memory_resultado write_in_memory(int pid, int dir_logica, int size, void* buffer_datos);
+t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger);
+t_acceso_memory_resultado write_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger);
 
 //enviar y recibir paquetes con la info necesaria para que MS realice la operacion
 int write_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_datos, int size);

@@ -450,7 +450,7 @@ void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
 
 
 //LECTURA y ESCRITURA MEMORIA
-t_acceso_memory_resultado write_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_datos, int size)
+int write_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_datos, int size)
 {
     t_paquete* paquete = crear_paquete(OP_KM_MS_WRITE, crear_buffer());
     agregar_a_paquete(paquete, &offset, sizeof(int));
@@ -462,12 +462,12 @@ t_acceso_memory_resultado write_in_memory_stick(t_memory_stick* stick, int offse
 
     int cod_respuesta = recibir_cod_op(stick->socket_conexion);
 
-    if (cod_respuesta == OP_MS_KM_WRITE_OK) return 0;
+    if (cod_respuesta == OP_MS_KM_WRITE_ACK) return 0;
 
     return -1;
 }
 
-int write_in_memory(int pid, int dir_logica, int size, void* buffer_datos){ //preguntar,
+t_acceso_memory_resultado write_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger){ //preguntar,
     int bytes_restantes = size;
     int offset_buffer = 0;
     int dir_fisica_actual;
@@ -514,6 +514,12 @@ int write_in_memory(int pid, int dir_logica, int size, void* buffer_datos){ //pr
             return MEMORY_ACCESS_ERROR;
         }
 
+        log_info(logger, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d",
+            pid,
+            dir_fisica_actual,
+            bytes_a_escribir
+        );
+
         dir_fisica_actual += bytes_a_escribir;
         offset_buffer += bytes_a_escribir;
         bytes_restantes -= bytes_a_escribir;
@@ -544,7 +550,7 @@ int read_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_salida,
     return 0;
 }
 
-t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void* buffer_datos)
+t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger)
 {
     int bytes_restantes = size;
     int offset_buffer = 0;
@@ -586,6 +592,13 @@ t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void
         if (resultado != 0) {
             return MEMORY_ACCESS_ERROR;
         }
+
+        log_info (logger, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d",
+            pid,
+            dir_fisica_actual,
+            bytes_a_leer
+        );
+
         dir_fisica_actual += bytes_a_leer;
         offset_buffer     += bytes_a_leer;
         bytes_restantes   -= bytes_a_leer;

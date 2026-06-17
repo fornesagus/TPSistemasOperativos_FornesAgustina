@@ -67,7 +67,7 @@ int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
 
     log_info(datos_stick->logger, "## Escritura de %d bytes", size);
 
-    enviar_cod_op(socket, OP_MS_KM_WRITE_OK);
+    enviar_cod_op(socket, OP_MS_KM_WRITE_ACK);
 
     list_destroy_and_destroy_elements(paquete_data, free);
     return 0;
@@ -80,7 +80,7 @@ int atender_read_memory_stick(int socket, t_memory_stick_datos* datos_stick)
     int dir_fisica = *((int*) list_get(paquete_data, 0));
     int size = *((int*) list_get(paquete_data, 1));
 
-    if (!rango_valido_en_stick(datos_stick, dir_fisica, size))
+    if (!rango_valido(datos_stick, dir_fisica, size))
     {
         log_error(
             datos_stick->logger,
