@@ -38,44 +38,50 @@ void *atender_cpu(void *arg)
         // Syscall, fin de proceso, bloquero por IO, etc
         switch (cod_op) //importante. Cada syscall implica pasar el proceso a estado BLOCK.
         {
-        case OP_CPU_KS_QUANTUM: //revisar.Valido solo si cpu nos avisa que fue interrumpido por quantum. Si no es el caso entonces agregar liberacion de cpu.
-            manejar_quantum_completo(cpu);
-            break;
-        case OP_CPU_KS_SLEEP_REQUEST:
-            manejar_sleep(cpu);
-            break;
-
-        case OP_CPU_KS_STDIN_REQUEST:
-            manejar_stdin(cpu);
-            break;
-
-        case OP_CPU_KS_STDOUT_REQUEST:
-            manejar_stdout(cpu);
-            break;
-
-        case OP_CPU_KS_INIT_PROC_REQUEST:
-            manejar_init_proc(cpu);
-            break;
-
-        case OP_CPU_KS_EXIT_REQUEST:
-            manejar_exit(cpu);
-            break;
-
-        case OP_CPU_KS_MUTEX_CREATE_REQUEST:
-            manejar_mutex_create(cpu);
-            break;
-
-        case OP_CPU_KS_MUTEX_LOCK_REQUEST:
-            manejar_mutex_lock(cpu);
-            break;
-
-        case OP_CPU_KS_MUTEX_UNLOCK_REQUEST:
-            manejar_mutex_unlock(cpu);
-            break;
-
-        default:
-            log_error(logger, "Opcode no reconocido desde CPU: %d", cod_op);
-            break;
+            case OP_CPU_KS_QUANTUM:{ //revisar.Valido solo si cpu nos avisa que fue interrumpido por quantum. Si no es el caso entonces agregar liberacion de cpu.
+                manejar_quantum_completo(cpu);
+                break;
+            }
+            case OP_CPU_KS_SLEEP_REQUEST:{
+                manejar_sleep(cpu);
+                break;
+            }
+            case OP_CPU_KS_STDIN_REQUEST:{
+                manejar_stdin(cpu);
+                break;
+            }
+            case OP_CPU_KS_STDOUT_REQUEST:{
+                manejar_stdout(cpu);
+                break;
+            }
+            case OP_CPU_KS_INIT_PROC_REQUEST:{
+                manejar_init_proc(cpu);
+                break;
+            }
+            case OP_CPU_KS_EXIT_REQUEST:{
+                manejar_exit(cpu);
+                break;
+            }
+            case OP_CPU_KS_MUTEX_CREATE_REQUEST:{
+                manejar_mutex_create(cpu);
+                break;
+            }
+            case OP_CPU_KS_MUTEX_LOCK_REQUEST:{
+                manejar_mutex_lock(cpu);
+                break;
+            }
+            case OP_CPU_KS_MUTEX_UNLOCK_REQUEST:{
+                manejar_mutex_unlock(cpu);
+                break;
+            }
+            case OP_CPU_KS_MUTEX_UNLOCK_REQUEST:{
+                manejar_mutex_unlock(cpu);
+                break;
+            }
+            default:{
+                log_error(logger, "Opcode no reconocido desde CPU: %d", cod_op);
+                break;
+            }
         }
     }
 
@@ -139,23 +145,11 @@ void *atender_io(void *arg)
 
             t_pedido_io_destroy(pcb->syscall);
             pcb->syscall=NULL;
+
             desbloquear_proceso(pcb);
+            set_io_libre(io);
 
-            //ante de marcar io como libre verificamos cola de ios
-
-            t_pedido_io_sleep* pedido_io=(t_pedido_io_sleep*) pop_pedido_cola_io(IO_SLEEP);//dentro de usan mutex
-            if (pedido_io==NULL) //NULL -> no existen pedidos.
-            {
-                set_io_libre(io);
-                list_destroy_and_destroy_elements(paquete_data,free);
-                break;
-            }
-            //no lo agregamos a pcb->syscall, este ya fue agregado antes de entrar a la cola.
-
-            t_paquete* paquete= crear_paquete(OP_KS_IO_SLEEP);
-            agregar_a_paquete(paquete,pedido_io->sleep_ms,sizeof(int));
-            enviar_paquete(paquete,io_libre->socket);
-
+            list_destroy_and_destroy_elements(paquete_data, free);
             break;
         }
         case OP_IO_KS_STDIN_RESP:
@@ -170,14 +164,17 @@ void *atender_io(void *arg)
             int pid=*(int*)list_get(paquete_data,0);
             char* texto=(char*)list_get(paquete_data,1);
 
-            t_syscall_io_stdin* syscall_io_stdin=(t_syscall_io_stdin*)io->pcb_bloqueado->syscall;
+            t_syscall* syscall = (t_syscall*)io->pcb_bloqueado->syscall;
+            t_list* args_syscall = syscall->syscall_args;
+            int pid_syscall = *((int*)list_get(args_syscall, 0));
+            int dir_fisica = *((int*)list_get(args_syscall, 2));
 
-            t_paquete* paquete=crear_paquete(OP_KS_KM_WRITE,crear_buffer());
-            agregar_a_paquete(paquete,&pid,sizeof(int));
-            agregar_a_paquete(paquete,texto,string_length(texto)+1);//+1 para agregar el /0
-            agregar_a_paquete(paquete,syscall_io_stdin->dir_fisica,sizeof(int));
-            enviar_paquete(paquete,conexion_memoria);
-            list_destroy_and_destroy_elements(valores, free);
+            t_paquete* paquete = crear_paquete(OP_KS_KM_WRITE, crear_buffer());
+            agregar_a_paquete(paquete, &pid_syscall, sizeof(int));
+            agregar_a_paquete(paquete, texto, string_length(texto) + 1);//+1 para agregar el /0
+            agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
+            enviar_paquete(paquete, conexion_memoria);
+            list_destroy_and_destroy_elements(paquete_data, free);
 
             set_io_libre(io);
     

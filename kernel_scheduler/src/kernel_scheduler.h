@@ -43,11 +43,11 @@ extern t_dictionary* g_pcb_table;
 extern t_queue_io* cola_pedidos_io_sleep;
 extern t_queue_io* cola_pedidos_io_stdin;
 extern t_queue_io* cola_pedidos_io_stdout;
-extern t_list* g_colas_ready;
+extern t_list* lista_colas_ready;
 extern t_list* cpus_conectadas;
 extern t_list* ios_conectadas;
 extern t_list* lista_mutex;
-extern t_list* g_procesos_susp;
+extern t_list* lista_procesos_susp;
 
 extern t_queue* cola_new;
 extern t_queue* cola_ready;
@@ -63,6 +63,9 @@ extern pthread_mutex_t mutex_CPUs;
 extern pthread_mutex_t mutex_exit;
 extern pthread_mutex_t mutex_IOs;
 extern pthread_mutex_t mutex_procesos_susp;
+extern pthread_mutex_t mutex_cola_pedidos_syscalls;//protege cola de syscalls
+
+extern pthread_cond_t cond_cola_block;
 
 extern sem_t sem_procesos_new;
 extern sem_t sem_procesos_ready;
@@ -76,6 +79,7 @@ extern sem_t sem_pedidos_io_sleep;
 extern sem_t sem_pedidos_io_stdin;
 extern sem_t sem_pedidos_io_stdout;
 
+sem_t sem_pedidos_syscalls;
 
 
 // Prototipos generales

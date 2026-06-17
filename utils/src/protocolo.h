@@ -106,15 +106,19 @@ typedef enum {
     // KS <-> KM
 
     ///Lectura
-    OP_KS_KM_READ,
-    OP_KM_KS_READ_RESP,
+    OP_KS_KM_READ,// paquete = [pid, size_a_leer, dir_fisica].
+    OP_KM_KS_READ_RESP, //paquete = [pid, valor_leido].
 
     /// Escritura
-    OP_KS_KM_WRITE,
-    OP_KM_KS_WRITE_DONE,
+    OP_KS_KM_WRITE,//paquete = [pid, texto_a_escribir, dir_fisica]
+    OP_KM_KS_WRITE_DONE, //paquete = [pid]
 
     OP_KS_KM_NEW_PROCESS, // paquete = [pid, size_proceso]
     OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
+
+    //MEM
+    OP_KS_KM_CREATE_SEGMENT,//paquete = 
+    OP_KM_KS_CREATE_SEGMENT_
 
     //KS <-> SWAP
     OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]
@@ -123,12 +127,15 @@ typedef enum {
     OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
 
     // IO <-> Kernel Scheduler
-    OP_KS_IO_STDIN,
-    OP_KS_IO_STDIN_RESP,
-    OP_KS_IO_STDOUT,
-    OP_IO_STDOUT_DONE,
-    OP_KS_IO_SLEEP,
-    OP_KS_IO_SLEEP_DONE,
+    OP_KS_IO_STDIN, //paquete = [pid,tamanio_texto_a_obtener]
+    OP_IO_KS_STDIN_RESP,//paquete = [pid,texto_obtenido]
+
+    OP_KS_IO_STDOUT, //paquete = [pid,texto_a_mostrar]
+    OP_IO_KS_STDOUT_DONE,//paquete = [pid]
+
+    OP_KS_IO_SLEEP, //paquete = [pid, sleep_ms]
+    OP_IO_KS_SLEEP_DONE, //paquete = [pid]
+
     OP_IO_KS_REGISTER,
 
     // SWAP <-> KM
