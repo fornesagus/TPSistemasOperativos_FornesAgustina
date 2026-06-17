@@ -68,7 +68,6 @@ typedef enum {
     OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
     
 
-
     OP_CPU_KM_SET_CONTEXTO, // paquete = [pid, [PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ]
     OP_KM_CPU_SET_CONTEXTO_DONE,
 
@@ -76,7 +75,8 @@ typedef enum {
     OP_CPU_KM_GET_FREE,
     OP_KM_CPU_FREE_RESP,
 
-    
+    //CPU -> MS
+    OP_CPU_MS_REGISTER, //[id_cpu]
 
     //solicitud de contexto
     OP_CPU_KM_CONTEXT_REQUEST, // paquete = [PID]
@@ -104,7 +104,6 @@ typedef enum {
     OP_CPU_KS_QUANTUM,    // CPU devuelve proceso por interrupción de quantum
 
     // KS <-> KM
-    
     OP_KM_KS_MEMORY_CORRUPTION, // Se desconectó un Memory Stick
     OP_KM_KS_SEG_FAULT,
     OP_KM_KS_MEMORY_ERROR,

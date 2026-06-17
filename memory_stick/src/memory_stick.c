@@ -28,14 +28,26 @@ void recibir_datos_registro(int socket_km, t_memory_stick_datos *datos_stick)
 }
 
 bool rango_valido(t_memory_stick_datos* datos_stick, int dir_fisica, int size){
+    //ahora dir_fisica es global
     if (datos_stick == NULL) return false;
-    if (dir_fisica < 0) return false;
     if (size < 0) return false;
-    if (dir_fisica + size > datos_stick->tamanio) return false;
+
+    int inicio_stick = datos_stick->base_fisica;
+    int fin_stick = datos_stick->base_fisica + datos_stick->tamanio;
+
+    if (dir_fisica < inicio_stick) return false;
+    if (dir_fisica + size > fin_stick) return false;
 
     return true;
 }
 
+int calcular_offset_local(t_memory_stick_datos* datos_stick, int dir_fisica)
+{
+    return dir_fisica - datos_stick->base_fisica;
+}
+
+
+//=== WRITE ===
 int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
 {
     t_list* paquete_data = recibir_paquete(socket);
@@ -44,11 +56,8 @@ int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
     int size = *((int*) list_get(paquete_data, 1));
     void* datos = list_get(paquete_data, 2);
 
-    if (!rango_valido(datos_stick, dir_fisica, size))
-    {
-        log_error(
-            datos_stick->logger,
-            "Escritura inválida - Dir: %d - Tamaño: %d - Tamaño Stick: %d",
+    if (!rango_valido(datos_stick, dir_fisica, size)){
+        log_error(datos_stick->logger, "Escritura inválida - Dir: %d - Tamaño: %d - Tamaño Stick: %d",
             dir_fisica,
             size,
             datos_stick->tamanio
@@ -59,10 +68,12 @@ int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
         return -1;
     }
 
+    int offset_local = calcular_offset_local(datos_stick, dir_fisica);
+
     usleep(datos_stick->memory_delay * 1000);
 
     pthread_mutex_lock(&datos_stick->mutex_memoria);
-    memcpy(datos_stick->memoria + dir_fisica, datos, size);
+    memcpy((char*)datos_stick->memoria + offset_local, datos, size);
     pthread_mutex_unlock(&datos_stick->mutex_memoria);
 
     log_info(datos_stick->logger, "## Escritura de %d bytes", size);
@@ -73,6 +84,7 @@ int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
     return 0;
 }
 
+//=== READ ===
 int atender_read_memory_stick(int socket, t_memory_stick_datos* datos_stick)
 {
     t_list* paquete_data = recibir_paquete(socket);
@@ -80,8 +92,7 @@ int atender_read_memory_stick(int socket, t_memory_stick_datos* datos_stick)
     int dir_fisica = *((int*) list_get(paquete_data, 0));
     int size = *((int*) list_get(paquete_data, 1));
 
-    if (!rango_valido(datos_stick, dir_fisica, size))
-    {
+    if (!rango_valido(datos_stick, dir_fisica, size)){
         log_error(
             datos_stick->logger,
             "Lectura inválida - Dir: %d - Tamaño: %d - Tamaño Stick: %d",
@@ -95,12 +106,14 @@ int atender_read_memory_stick(int socket, t_memory_stick_datos* datos_stick)
         return -1;
     }
 
+    int offset_local = calcular_offset_local(datos_stick, dir_fisica);
+
     void* datos_leidos = malloc(size);
 
     usleep(datos_stick->memory_delay * 1000);
-
+    
     pthread_mutex_lock(&datos_stick->mutex_memoria);
-    memcpy(datos_leidos, datos_stick->memoria + dir_fisica, size);
+    memcpy(datos_leidos, (char*)datos_stick->memoria + offset_local, size);
     pthread_mutex_unlock(&datos_stick->mutex_memoria);
 
     log_info(datos_stick->logger, "## Lectura de %d bytes", size);
@@ -311,15 +324,21 @@ int main(int argc, char *argv[])
 
         int modulos_permitidos[] = {MODULE_CPU, MODULE_KERNEL_MEMORY};
 
-        int modulo = handshake_servidor(
-            cliente,
-            logger,
-            modulos_permitidos,
-            2);
+        int modulo = handshake_servidor(cliente, logger, modulos_permitidos, 2);
 
         if (modulo == MODULE_CPU)
-        {
-            log_info(logger, "CPU conectada a Memory Stick");
+        {   
+            int cod_registro = recibir_cod_op(cliente);
+
+            if (cod_registro == OP_CPU_MS_REGISTER)
+            {
+                t_list* datos_cpu = recibir_paquete(cliente);
+                int id_cpu = *((int*) list_get(datos_cpu, 0));
+
+                log_info(logger, "## CPU %d Conectada", id_cpu);
+
+                list_destroy_and_destroy_elements(datos_cpu, free);
+            }
         }
         else if (modulo == MODULE_KERNEL_MEMORY)
         {

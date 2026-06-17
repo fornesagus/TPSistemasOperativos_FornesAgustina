@@ -450,10 +450,12 @@ void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
 
 
 //LECTURA y ESCRITURA MEMORIA
-int write_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_datos, int size)
+//offset_stick nos puede llegar a servir para saber cuánto espacio queda dentro del stick
+
+int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_datos, int size)
 {
     t_paquete* paquete = crear_paquete(OP_KM_MS_WRITE, crear_buffer());
-    agregar_a_paquete(paquete, &offset, sizeof(int));
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
     agregar_a_paquete(paquete, &size, sizeof(int));
     agregar_a_paquete(paquete, buffer_datos, size);
 
@@ -505,8 +507,8 @@ t_acceso_memory_resultado write_in_memory(int pid, int dir_logica, int size, voi
         // enviar escritura al stick
         int resultado = write_in_memory_stick(
             stick,
-            offset_stick,
-            (void*)buffer_datos + offset_buffer,
+            dir_fisica_actual,
+            (char*)buffer_datos + offset_buffer,
             bytes_a_escribir
         );
 
@@ -529,10 +531,10 @@ t_acceso_memory_resultado write_in_memory(int pid, int dir_logica, int size, voi
 
 
 //LECTURA DE MEMORY
-int read_in_memory_stick(t_memory_stick* stick, int offset, void* buffer_salida, int size)
+int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_salida, int size)
 {
     t_paquete* paquete = crear_paquete(OP_KM_MS_READ, crear_buffer());
-    agregar_a_paquete(paquete, &offset, sizeof(int));
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
     agregar_a_paquete(paquete, &size, sizeof(int));
     enviar_paquete(paquete, stick->socket_conexion);
     destruir_paquete(paquete);
