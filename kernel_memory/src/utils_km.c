@@ -330,6 +330,7 @@ bool hay_memoria_total_para(int size_segmento) {
 
 //Debe contemplar 3 casos, si el segmento libre es continuo; si no le pide a KS compactacion; si no hay espacio en Memo rechaza
 //Retorna la dirección física global del hueco encontrado, o -1 si no se encontró un hueco adecuado.
+
 int buscar_hueco_libre(int size_segmento) {
     switch(g_algoritmo_asignacion) {
         case BEST_FIT:{
@@ -345,6 +346,7 @@ int buscar_hueco_libre(int size_segmento) {
             return -1;
     }
 }
+
 
 int get_algoritmo_asignacion_from_string(const char* algoritmo_str) {
     if (strcmp(algoritmo_str, "BEST") == 0) {
@@ -527,12 +529,13 @@ void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
 }
 
 
-//LECTURA y ESCRITURA MEMORIA
+//LECTURA y ESCRITURA MEMORIA EN MEMORY STICKS
 //offset_stick nos puede llegar a servir para saber cuánto espacio queda dentro del stick
 
 int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_datos, int size)
 {
     t_paquete* paquete = crear_paquete(OP_KM_MS_WRITE, crear_buffer());
+
     agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
     agregar_a_paquete(paquete, &size, sizeof(int));
     agregar_a_paquete(paquete, buffer_datos, size);
@@ -542,51 +545,83 @@ int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_da
 
     int cod_respuesta = recibir_cod_op(stick->socket_conexion);
 
-    if (cod_respuesta == OP_MS_KM_WRITE_ACK) return 0;
+    if (cod_respuesta == OP_MS_KM_WRITE_ACK) {
+        return 0;
+    }
 
     return -1;
 }
 
-t_acceso_memory_resultado write_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger){ //preguntar,
+
+int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_salida, int size)
+{
+    t_paquete* paquete = crear_paquete(OP_KM_MS_READ, crear_buffer());
+
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
+    agregar_a_paquete(paquete, &size, sizeof(int));
+
+    enviar_paquete(paquete, stick->socket_conexion);
+    destruir_paquete(paquete);
+
+    int cod_respuesta = recibir_cod_op(stick->socket_conexion);
+
+    if (cod_respuesta != OP_MS_KM_READ_RESP) {
+        return -1;
+    }
+
+    t_list* datos = recibir_paquete(stick->socket_conexion);
+
+    void* datos_leidos = list_get(datos, 0);
+
+    memcpy(buffer_salida, datos_leidos, size);
+
+    list_destroy_and_destroy_elements(datos, free);
+
+    return 0;
+}
+
+
+ 
+// hace el cruce de sticks para escritura, pero usando dirección física global.
+t_acceso_memory_resultado write_physical_memory(
+    int dir_fisica,
+    int size,
+    void* buffer_datos,
+    t_log* logger
+) {
+    if (size <= 0) {
+        return MEMORY_ACCESS_ERROR;
+    }
+
     int bytes_restantes = size;
     int offset_buffer = 0;
-    int dir_fisica_actual;
+    int dir_fisica_actual = dir_fisica;
 
-    int id_segmento= floor(dir_logica / g_segment_max_size);
-    int offset = dir_logica % g_segment_max_size;
-
-    t_segmento* segmento = find_segmento_de_proceso(pid, id_segmento);
-
-    if (segmento == NULL) return MEMORY_ACCESS_SEG_FAULT; //TODO:Checkear si no es solo ERROR y no SEG_FAULT
-
-    if (offset + size > segmento->size) return MEMORY_ACCESS_SEG_FAULT;
-
-
-    dir_fisica_actual = segmento->base_fisica + offset; 
-
-    while(bytes_restantes > 0) {
-        int bytes_a_escribir;
+    while (bytes_restantes > 0) {
         t_memory_stick* stick = get_memory_stick_por_direccion(dir_fisica_actual);
 
-        if(stick == NULL)
-            return -1;
+        if (stick == NULL) {
+            log_error(
+                logger,
+                "No se encontró Memory Stick para dirección física %d",
+                dir_fisica_actual
+            );
 
-        int offset_stick = dir_fisica_actual - stick->base_fisica; //representa el desplazamiento dentro del stick.
-
-        int espacio_disponible = stick->size_memoria - offset_stick;
-
-        if(bytes_restantes < espacio_disponible){
-            bytes_a_escribir = bytes_restantes;
-        }   
-        else{
-            bytes_a_escribir = espacio_disponible;
+            return MEMORY_ACCESS_ERROR;
         }
 
-        // enviar escritura al stick
+        int offset_stick = dir_fisica_actual - stick->base_fisica;
+        int espacio_disponible = stick->size_memoria - offset_stick;
+
+        int bytes_a_escribir =
+            bytes_restantes < espacio_disponible
+                ? bytes_restantes
+                : espacio_disponible;
+
         int resultado = write_in_memory_stick(
             stick,
             dir_fisica_actual,
-            (char*)buffer_datos + offset_buffer,
+            (char*) buffer_datos + offset_buffer,
             bytes_a_escribir
         );
 
@@ -594,77 +629,53 @@ t_acceso_memory_resultado write_in_memory(int pid, int dir_logica, int size, voi
             return MEMORY_ACCESS_ERROR;
         }
 
-        log_info(logger, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d",
-            pid,
-            dir_fisica_actual,
-            bytes_a_escribir
-        );
-
         dir_fisica_actual += bytes_a_escribir;
         offset_buffer += bytes_a_escribir;
         bytes_restantes -= bytes_a_escribir;
     }
-    return 0;
+
+    return MEMORY_ACCESS_OK;
 }
 
 
-//LECTURA DE MEMORY
-int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_salida, int size)
-{
-    t_paquete* paquete = crear_paquete(OP_KM_MS_READ, crear_buffer());
-    agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
-    agregar_a_paquete(paquete, &size, sizeof(int));
-    enviar_paquete(paquete, stick->socket_conexion);
-    destruir_paquete(paquete);
+t_acceso_memory_resultado read_physical_memory(
+    int dir_fisica,
+    int size,
+    void* buffer_datos,
+    t_log* logger
+) {
+    if (size <= 0) {
+        return MEMORY_ACCESS_ERROR;
+    }
 
-    int cod_respuesta = recibir_cod_op(stick->socket_conexion);
-
-    if (cod_respuesta != OP_MS_KM_READ_RESP)
-        return -1;
-
-    t_list* datos = recibir_paquete(stick->socket_conexion);
-    void* datos_leidos = list_get(datos, 0);
-    memcpy(buffer_salida, datos_leidos, size);
-    list_destroy_and_destroy_elements(datos, free);
-
-    return 0;
-}
-
-t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger)
-{
     int bytes_restantes = size;
     int offset_buffer = 0;
-
-    int id_segmento = floor(dir_logica / g_segment_max_size);
-    int offset = dir_logica % g_segment_max_size;
-
-    t_segmento* segmento = find_segmento_de_proceso(pid, id_segmento);
-
-    if (segmento == NULL) {
-        return MEMORY_ACCESS_SEG_FAULT;//TODO
-    }
-
-    if (offset + size > segmento->size) {
-        return MEMORY_ACCESS_SEG_FAULT;
-    }
-    int dir_fisica_actual = segmento->base_fisica + offset;
+    int dir_fisica_actual = dir_fisica;
 
     while (bytes_restantes > 0) {
         t_memory_stick* stick = get_memory_stick_por_direccion(dir_fisica_actual);
 
-        if (stick == NULL)
-            return -1;
+        if (stick == NULL) {
+            log_error(
+                logger,
+                "No se encontró Memory Stick para dirección física %d",
+                dir_fisica_actual
+            );
+
+            return MEMORY_ACCESS_ERROR;
+        }
 
         int offset_stick = dir_fisica_actual - stick->base_fisica;
         int espacio_disponible = stick->size_memoria - offset_stick;
 
-        int bytes_a_leer = (bytes_restantes < espacio_disponible)
-                           ? bytes_restantes
-                           : espacio_disponible;
+        int bytes_a_leer =
+            bytes_restantes < espacio_disponible
+                ? bytes_restantes
+                : espacio_disponible;
 
         int resultado = read_in_memory_stick(
             stick,
-            offset_stick,
+            dir_fisica_actual,
             (char*) buffer_datos + offset_buffer,
             bytes_a_leer
         );
@@ -673,22 +684,182 @@ t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void
             return MEMORY_ACCESS_ERROR;
         }
 
-        log_info (logger, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d",
-            pid,
-            dir_fisica_actual,
-            bytes_a_leer
-        );
-
         dir_fisica_actual += bytes_a_leer;
-        offset_buffer     += bytes_a_leer;
-        bytes_restantes   -= bytes_a_leer;
+        offset_buffer += bytes_a_leer;
+        bytes_restantes -= bytes_a_leer;
     }
 
-    return 0;
+    return MEMORY_ACCESS_OK;
 }
 
 
+t_acceso_memory_resultado write_in_memory(
+    int pid,
+    int dir_logica,
+    int size,
+    void* buffer_datos,
+    t_log* logger
+) {
+    if (size <= 0) {
+        return MEMORY_ACCESS_ERROR;
+    }
 
+    int id_segmento = floor(dir_logica / g_segment_max_size);
+    int offset = dir_logica % g_segment_max_size;
 
+    t_segmento* segmento = find_segmento_de_proceso(pid, id_segmento);
 
+    if (segmento == NULL) {
+        return MEMORY_ACCESS_SEG_FAULT;
+    }
 
+    if (offset + size > segmento->size) {
+        return MEMORY_ACCESS_SEG_FAULT;
+    }
+
+    int dir_fisica = segmento->base_fisica + offset;
+
+    t_acceso_memory_resultado resultado = write_physical_memory(
+        dir_fisica,
+        size,
+        buffer_datos,
+        logger
+    );
+
+    if (resultado == MEMORY_ACCESS_OK) {
+        log_info(
+            logger, 
+            "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", //hice que loguee por operacion, no por cada stick -->CONSULTAR
+            pid,
+            dir_fisica,
+            size
+        );
+    }
+
+    return resultado;
+}
+
+t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger) {
+    if (size <= 0) {
+        return MEMORY_ACCESS_ERROR;
+    }
+
+    int id_segmento = floor(dir_logica / g_segment_max_size);
+    int offset = dir_logica % g_segment_max_size;
+
+    t_segmento* segmento = find_segmento_de_proceso(pid, id_segmento);
+
+    if (segmento == NULL) {
+        return MEMORY_ACCESS_SEG_FAULT;
+    }
+
+    if (offset + size > segmento->size) {
+        return MEMORY_ACCESS_SEG_FAULT;
+    }
+
+    int dir_fisica = segmento->base_fisica + offset;
+
+    t_acceso_memory_resultado resultado = read_physical_memory(
+        dir_fisica,
+        size,
+        buffer_datos,
+        logger
+    );
+
+    if (resultado == MEMORY_ACCESS_OK) {
+        log_info(
+            logger,
+            "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d",
+            pid,
+            dir_fisica,
+            size
+        );
+    }
+
+    return resultado;
+}
+
+// === COMPACTACION ===
+int compactar_memoria(t_log* logger) {
+    int proxima_base = 0;
+
+    list_sort(g_physical_memory->segmentos, segmento_menor_base);
+
+    for (int i = 0; i < list_size(g_physical_memory->segmentos); i++) {
+        t_segmento* segmento = list_get(g_physical_memory->segmentos, i);
+
+        int base_vieja = segmento->base_fisica;
+        int base_nueva = proxima_base;
+
+        if (base_vieja == base_nueva) {
+            proxima_base += segmento->size;
+            continue;
+        }
+
+        void* buffer = malloc(segmento->size);
+
+        if (buffer == NULL) {
+            log_error(logger, "Error al reservar buffer para compactación");
+            return -1;
+        }
+
+        t_acceso_memory_resultado lectura = read_physical_memory(
+            base_vieja,
+            segmento->size,
+            buffer,
+            logger
+        );
+
+        if (lectura != MEMORY_ACCESS_OK) {
+            log_error(
+                logger,
+                "Error leyendo segmento PID %d SEG %d desde base física %d",
+                segmento->id_proceso,
+                segmento->id_segmento,
+                base_vieja
+            );
+
+            free(buffer);
+            return -1;
+        }
+
+        t_acceso_memory_resultado escritura = write_physical_memory(
+            base_nueva,
+            segmento->size,
+            buffer,
+            logger
+        );
+
+        if (escritura != MEMORY_ACCESS_OK) {
+            log_error(
+                logger,
+                "Error escribiendo segmento PID %d SEG %d en base física %d",
+                segmento->id_proceso,
+                segmento->id_segmento,
+                base_nueva
+            );
+
+            free(buffer);
+            return -1;
+        }
+
+        segmento->base_fisica = base_nueva;
+
+        log_info(
+            logger,
+            "Compactación - PID: %d - Segmento: %d - Base anterior: %d - Base nueva: %d",
+            segmento->id_proceso,
+            segmento->id_segmento,
+            base_vieja,
+            base_nueva
+        );
+
+        free(buffer);
+
+        proxima_base += segmento->size;
+    }
+
+    list_sort(g_physical_memory->segmentos, segmento_menor_base);
+
+    return 0;
+}

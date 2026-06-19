@@ -40,6 +40,9 @@ bool hay_memoria_total_para(int size_segmento);
 int buscar_hueco_libre(int size_segmento);
 bool segmento_menor_base(void* a, void* b);
 
+
+
+
 // INICIALIZADORES Y CONSTRUCTORES
 // *_create: crea e inicializa la estructura a partir de parámetros.
 // *_new: crea e inicializa la estructura con valores por defecto.
@@ -66,8 +69,15 @@ t_segmento* t_segmento_create(int id_segmento, int id_proceso, int size, int bas
 t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger);
 t_acceso_memory_resultado write_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger);
 
+//Funciones internas del Km. Trabajan con dirección física global. Sirven para cruzar Memory Sticks y para compactación.
+t_acceso_memory_resultado read_physical_memory(int dir_fisica, int size, void* buffer_datos, t_log* logger);
+t_acceso_memory_resultado write_physical_memory(int dir_fisica, int size, void* buffer_datos, t_log* logger);
+
 //enviar y recibir paquetes con la info necesaria para que MS realice la operacion
 int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_datos, int size);
 int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_salida, int size);
+
+//Compactación
+int compactar_memoria(t_log* logger);
 
 #endif

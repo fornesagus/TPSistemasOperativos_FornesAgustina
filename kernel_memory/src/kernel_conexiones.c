@@ -126,12 +126,49 @@ void* atender_kernel_scheduler(void* args) {
             case OP_KS_KM_CREATE_SEGMENT_REQUEST: { 
                 t_list* paquete_data = recibir_paquete(socket_conexion);
 
-                int id_segmento = *((int*)list_get(paquete_data, 0));
-                int size_segmento = *((int*)list_get(paquete_data, 1));
-                int id_proceso = *((int*)list_get(paquete_data, 2));
+                int id_segmento = *((int*) list_get(paquete_data, 0));
+                int size_segmento = *((int*) list_get(paquete_data, 1));
+                int id_proceso = *((int*) list_get(paquete_data, 2));
 
                 t_rta_creacion_segmento resultado =
                     crear_segmento_a_proceso(id_segmento, size_segmento, id_proceso);
+
+                //Si no hay hueco contiguo pero sí hay memoria total disponible, 
+                //KM tiene q compacta y luego reintentar crear el segmento.
+                if (resultado == KM_SEGMENTO_REQUIERE_COMPACTACION) {
+                    log_info(
+                        logger,
+                        "PID: %d - No hay hueco contiguo para segmento %d de tamaño %d. Requiere compactación.",
+                        id_proceso,
+                        id_segmento,
+                        size_segmento
+                    );
+
+                    log_info(logger, "## Inicio de compactación");
+
+                    // TODO: CLAVE, antes de compactar hay que pedirle al Kernel Scheduler que desaloje las CPUs y esperar su confirmación.
+                    int compactacion_ok = compactar_memoria(logger);
+
+                    if (compactacion_ok == 0) {
+                        log_info(logger, "## Fin de compactación");
+
+                        //Reintenta crear segmento, deberia haber hueco continuo
+                        resultado = crear_segmento_a_proceso(
+                            id_segmento,
+                            size_segmento,
+                            id_proceso
+                        );
+                    } else {
+                        log_error(
+                            logger,
+                            "PID: %d - Error durante la compactación para crear segmento %d",
+                            id_proceso,
+                            id_segmento
+                        );
+
+                        resultado = KM_SEGMENTO_SIN_MEMORIA;
+                    }
+                }
 
                 switch (resultado) {
                     case KM_SEGMENTO_OK:
@@ -145,12 +182,13 @@ void* atender_kernel_scheduler(void* args) {
                         break;
 
                     case KM_SEGMENTO_REQUIERE_COMPACTACION:
-                        log_info(
+                        //Si después de compactar sigue entrando acá, o falló la compactación o no se liberó memoria suficiente.
+                        
+                        log_error(
                             logger,
-                            "PID: %d - No hay hueco contiguo para segmento %d de tamaño %d. Requiere compactación.",
+                            "PID: %d - El segmento %d sigue requiriendo compactación luego de compactar",
                             id_proceso,
-                            id_segmento,
-                            size_segmento
+                            id_segmento
                         );
                         break;
 
@@ -183,8 +221,17 @@ void* atender_kernel_scheduler(void* args) {
                         break;
                 }
 
-                t_paquete* respuesta = crear_paquete(OP_KM_KS_CREATE_SEGMENT_RESP, crear_buffer());
-                agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_creacion_segmento));
+                t_paquete* respuesta = crear_paquete(
+                    OP_KM_KS_CREATE_SEGMENT_RESP,
+                    crear_buffer()
+                );
+
+                agregar_a_paquete(
+                    respuesta,
+                    &resultado,
+                    sizeof(t_rta_creacion_segmento)
+                );
+
                 enviar_paquete(respuesta, socket_conexion);
                 destruir_paquete(respuesta);
 
@@ -196,7 +243,7 @@ void* atender_kernel_scheduler(void* args) {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
 
                 int id_segmento = *((int*) list_get(paquete_data, 0));
-                int id_proceso = *((int*) listg_get(paquete_data, 1));
+                int id_proceso = *((int*) list_get(paquete_data, 1));
 
                 t_rta_eliminacion_segmento resultado =
                     eliminar_segmento_de_proceso(id_segmento, id_proceso);
@@ -356,6 +403,7 @@ void* atender_memory_stick(void* args) {
             list_destroy_and_destroy_elements(paquete_data, free);
             log_info(logger, "## Memory Stick de %d bytes Conectada", size_memory);
             break;
+
         default:
             break;
         }
@@ -461,17 +509,54 @@ void* atender_cpu(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
-            // CPU pide contexto de ejecucion, con el PID obtenemos registros y se los manda.
-            case OP_CPU_KM_CONTEXT_REQUEST: { 
-                
+            // CPU pide contexto de ejecucion, con el PID obtenemos registros y la tabla de segmentos 
+            case OP_CPU_KM_CONTEXT_REQUEST: {
                 t_list* paquete_data = recibir_paquete(socket_cliente);
-                int* pid = (int*)list_get(paquete_data, 0);
 
-                log_info(logger,"## PID: %d - Solicitud de contexto de ejecución", *pid);
-                t_exec_context* contexto_exec = obtener_contexto_ejecucion(*pid, logger);
+                int pid = *((int*) list_get(paquete_data, 0));
+
+                log_info(logger, "## PID: %d - Solicitud de contexto de ejecución", pid);
+
+                char* pid_str = string_itoa(pid);
+                t_pcb_memoria* pcb = dictionary_get(g_diccionario_procesos, pid_str);
+                free(pid_str);
+
+                if (pcb == NULL || pcb->contexto_exec == NULL) {
+                    log_error(logger, "PID: %d - No existe contexto de ejecución", pid);
+
+                    t_paquete* resp_error = crear_paquete(OP_KM_CPU_CONTEXT_REQUEST_RESP, crear_buffer());
+
+                    int resultado = -1;
+                    agregar_a_paquete(resp_error, &resultado, sizeof(int));
+
+                    enviar_paquete(resp_error, socket_cliente);
+                    destruir_paquete(resp_error);
+
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
+
+                t_exec_context* contexto_exec = pcb->contexto_exec;
+
                 t_paquete* resp = crear_paquete(OP_KM_CPU_CONTEXT_REQUEST_RESP, crear_buffer());
 
-                agregar_a_paquete(resp, pid, sizeof(int));
+                /*
+                    Formato de respuesta:
+                    [resultado,
+                    pid,
+                    PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI,
+                    cantidad_segmentos,
+                    id_segmento, base_fisica, size,
+                    id_segmento, base_fisica, size, ...]
+                VER SI EXISTE UN MEJOR FORMATO*/
+
+                int resultado = 1;
+                agregar_a_paquete(resp, &resultado, sizeof(int));
+
+                // PID
+                agregar_a_paquete(resp, &pid, sizeof(int));
+
+                // Registros
                 agregar_a_paquete(resp, &contexto_exec->PC, sizeof(uint32_t));
                 agregar_a_paquete(resp, &contexto_exec->AX, sizeof(uint8_t));
                 agregar_a_paquete(resp, &contexto_exec->BX, sizeof(uint8_t));
@@ -483,16 +568,29 @@ void* atender_cpu(void* args) {
                 agregar_a_paquete(resp, &contexto_exec->EDX, sizeof(uint32_t));
                 agregar_a_paquete(resp, &contexto_exec->SI, sizeof(uint32_t));
                 agregar_a_paquete(resp, &contexto_exec->DI, sizeof(uint32_t));
-                            
+
+                // Tabla de segmentos
+                int cantidad_segmentos = list_size(pcb->segmentos);
+                agregar_a_paquete(resp, &cantidad_segmentos, sizeof(int));
+
+                for (int i = 0; i < cantidad_segmentos; i++) {
+                    t_segmento* segmento = list_get(pcb->segmentos, i);
+
+                    agregar_a_paquete(resp, &segmento->id_segmento, sizeof(int));
+                    agregar_a_paquete(resp, &segmento->base_fisica, sizeof(int));
+                    agregar_a_paquete(resp, &segmento->size, sizeof(int));
+                }
+
                 enviar_paquete(resp, socket_cliente);
                 destruir_paquete(resp);
 
                 list_destroy_and_destroy_elements(paquete_data, free);
 
                 break;
-            }  
+            }
 
-            // CPU nos envía el contexto actualizado (los registros actualizados) debido a una interrupcion.  
+            // CPU nos envía el contexto actualizado, solo los registros actualizados)
+            // el contexto son los registros y la tabla pero los registros si lo puede modificar la CPU. En cambio, la tabla es parte de la administracion de la memoria.  
             case OP_CPU_KM_CONTEXT_UPDATE: {
                 t_list* paquete_data = recibir_paquete(socket_cliente);
 
