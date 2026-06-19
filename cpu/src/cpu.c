@@ -5,7 +5,7 @@ typedef enum {
 
 t_config* config;
 t_log* logger;
-
+int id_cpu;
 t_exec_context* g_contexto_ejecucion;// Contexto de ejecución global para el proceso actual.
 uint32_t g_pid_actual; 
 t_instruccion* g_instruccion_actual;
@@ -21,6 +21,12 @@ void* valor_leido;
 
 uint8_t memeoriaCheckpoint2[1024];
 sem_t sem;
+
+
+// para controlar peticiones de segmento
+sem_t sem2;
+int* base;
+int* limite;
 
 
 void* conexion_kernel_memory (void* args);
@@ -84,13 +90,15 @@ int main(int argc, char* argv[]) {
     g_instruccion_actual->tokens = NULL;
     g_instruccion_actual->funcion = NULL;
     sem_init(&sem,0,0);
+    sem_init(&sem2,0,0);
+
 
     if(argc < 2){
         printf("Uso: ./cpu [config] [id_proceso]\n");
         return EXIT_FAILURE;
     }
 
-    int id_cpu = atoi(argv[2]);
+    id_cpu = atoi(argv[2]);
     char nombre_cpu_log[32];
     snprintf(nombre_cpu_log, sizeof(nombre_cpu_log), "CPU-id[%d].log", id_cpu);
 
@@ -127,7 +135,11 @@ void* conexion_kernel_memory (void* args) {
     }
 
     socket_conexion_kernel_memory = socket_conexion;
-    
+
+    //envio del id del cpu
+    t_paquete* paquete = crear_paquete(OP_CPU_KM_CPU_ID_SEND,crear_buffer());
+    agregar_a_paquete(paquete,&id_cpu,sizeof(int));
+    enviar_paquete(paquete,socket_conexion_kernel_memory);
 
     while (1) {
         int cod_op = recibir_cod_op(socket_conexion);
@@ -153,30 +165,6 @@ void* conexion_kernel_memory (void* args) {
                 uint32_t pid = *(uint32_t*)list_get(valores, 0);
                 t_exec_context* contexto_recibido = deserializar_t_exec_context(list_get(valores, 1));
 
-                //========TABLA DE SEGMENTOS=================
-                // talba_de_segmentos = list_get(valores,2);
-
-                // //=======IDEA================================
-                // EJEMPLO
-
-                // TABLA
-                // ________________________________________________
-
-                // [SEGMENTO | BASE | LIMITE]
-                // [  0      |  0   |   100 ]
-                // [  1      |  300 |   200 ]
-                // [  2      |  800 |   150 ]
-
-                // talba_de_segmentos = [seg0|seg1,seg2]
-
-                // seg1 {
-                //     base = 300;
-                //     limite = 200;
-                // }
-                // ________________________________________________
-
-                // LIST = [0,1,2]
-                //===========================================
                 if (pid != g_pid_actual) {
                     log_warning(logger, "El PID recibido en la respuesta de contexto no coincide con el PID actual. Se ignorará esta respuesta.");
                     list_destroy_and_destroy_elements(valores, free);
@@ -216,6 +204,14 @@ void* conexion_kernel_memory (void* args) {
                 list_destroy(valores);
 
                 sem_post(&sem);
+                break;
+            }
+            case OP_CPU_KM_SEGMENT_REQUEST_RESP :{
+                t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
+                base = list_get(valores,0);
+                limite = list_get(valores,1);
+                list_destroy(valores);
+                sem_post(&sem2);
                 break;
             }
             default:{
@@ -263,6 +259,12 @@ void* conexion_kernel_scheduler (void* args) {
         return NULL;
     }
     socket_conexion_kernel_scheduler = socket_conexion;
+
+    //envio del id del cpu
+    t_paquete* paquete = crear_paquete(OP_CPU_KS_CPU_ID_SEND,crear_buffer());
+    agregar_a_paquete(paquete,&id_cpu,sizeof(int));
+    enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+
     int pid_actual;//variable necesaria para manejar en caso de que se pida contexto, sucedda interrupcion, se cambie de procesos, llega contexto viejo.
     while (1) {
         int cod_op = recibir_cod_op(socket_conexion);
@@ -650,12 +652,13 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     agregar_a_paquete(paquete,&(tam), sizeof(int));
     enviar_paquete(paquete,socket_conexion_kernel_memory);
 
+
     destruir_paquete(paquete);
 
     //espera a respuesta del valor | sincronizacion con semaforos
     sem_wait(&sem);
     memcpy(parametro,valor_leido,tam);
-
+    log_info(logger, "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica,*(int*)parametro);
     parametro = NULL;
     registroSI = NULL;
 
@@ -679,6 +682,8 @@ void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
     direccion_fisica = mmu(*registroDI, tam);
 
     // enviar datos de escritura a km [COD_OP|DIR.FISICA|CONTENIDO A ESCRIBIR]
+    log_info(logger, "PID: <%d> - Acción: <ESCRIBIR> - Dirección  Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica,*(int*)parametro);
+
     t_paquete* paquete = crear_paquete(OP_CPU_KM_WRITE_MEMORY_REQUEST,crear_buffer());
     agregar_a_paquete(paquete,&direccion_fisica,sizeof(int));
     agregar_a_paquete(paquete,parametro,tam);
@@ -970,18 +975,25 @@ void devolver_motivo_interrupcion_a_ks(){
 int mmu(int direccion_logica, int tam_a_leer_o_escribir){
     int segmento;
     int desplazamiento;
-    segment* segmento_actual;
     int direccion_fisica;
 
     int tam_max_segment = config_get_int_value(config,"SEGMENT_MAX_SIZE");
 
     segmento = floor(direccion_logica/tam_max_segment);
     desplazamiento = direccion_logica % tam_max_segment;
-    segmento_actual = list_get(tabla_de_segmentos,segmento);
+
+    t_paquete* paquete = crear_paquete(OP_CPU_KM_SEGMENT_REQUEST,crear_buffer());
+    agregar_a_paquete(paquete,&segmento,sizeof(int));
+    enviar_paquete(paquete,socket_conexion_kernel_memory);
+    // esperamos a que nos llegue la base y segmento a variables globales "base" y "limite"
+    sem_wait(&sem2);
+    // ya fueron inicializados
+    // base;
+    // limite;
 
     // verificacion de #SEGMENT FAULT
-    if(desplazamiento + tam_a_leer_o_escribir < segmento_actual->limite){
-        direccion_fisica = segmento_actual->base + desplazamiento;
+    if(desplazamiento + tam_a_leer_o_escribir < *limite){
+        direccion_fisica = *base + desplazamiento;
         return direccion_fisica;
     }else {
         log_error(logger,"#SEGMENT FAULT");
