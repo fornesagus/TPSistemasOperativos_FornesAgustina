@@ -210,6 +210,50 @@ t_segmento* find_segmento_de_proceso(int pid, int id_segmento) {
     return list_find(pcb->segmentos, _match_segmento);
 }
 
+t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_proceso){
+    char* id_proceso_str = string_itoa(id_proceso);
+
+    t_pcb_memoria* pcb = (t_pcb_memoria*) dictionary_get(g_diccionario_procesos, id_proceso_str);
+
+    free(id_proceso_str);
+
+    if(pcb == NULL){
+        return KM_DELETE_SEGMENTO_PROCESO_NO_EXISTE;
+    }
+
+    t_segmento* segmento = NULL;
+
+    for(int i= 0; i < list_size(pcb->segmentos); i++){
+        t_segmento* seg = list_get(pcb->segmentos, i);
+
+        if(seg->id_segmento == id_segmento) {
+            segmento = list_remove(pcb->segmentos, i);
+            break;
+        }
+    }
+
+    if(segmento == NULL){
+        return KM_DELETE_SEGMENTO_NO_EXISTE;
+    }
+
+    for(int i = 0; i < list_size(g_physical_memory->segmentos); i++){
+        t_segmento* seg = list_get(g_physical_memory->segmentos, i);
+
+        if(seg == segmento){
+            list_remove(g_physical_memory->segmentos, i);
+            break;
+        }
+    }
+
+    if(g_physical_memory->cant_segmentos > 0){
+        g_physical_memory->cant_segmentos--;
+    }
+
+    free(segmento);
+
+    return KM_DELETE_SEGMENTO_OK;
+}
+
 bool segmento_menor_base(void* a, void* b) {
     t_segmento* seg_a =(t_segmento*) a;
     t_segmento* seg_b = (t_segmento*) b;
@@ -250,7 +294,7 @@ bool hay_memoria_total_para(int size_segmento) {
 }
 
 
-//Debe contenplar 3 casos, si el segmento libre es continuo; si no le pide a KS compactacion; si no hay espacio en Memo rechaza
+//Debe contemplar 3 casos, si el segmento libre es continuo; si no le pide a KS compactacion; si no hay espacio en Memo rechaza
 //Retorna la dirección física global del hueco encontrado, o -1 si no se encontró un hueco adecuado.
 int buscar_hueco_libre(int size_segmento) {
     switch(g_algoritmo_asignacion) {

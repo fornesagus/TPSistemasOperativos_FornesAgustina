@@ -125,6 +125,8 @@ typedef enum {
     //PROCESOS
     OP_KS_KM_CREATE_SEGMENT_REQUEST, // paquete = [id_segmento, size_segmento, id_proceso]
     OP_KM_KS_CREATE_SEGMENT_RESP,    // Paquete = [t_rta_creacion_segmento] (un num)
+    OP_KS_KM_DELETE_SEGMENT_REQUEST, // paquete = [id_segmento, id_proceso]
+    OP_KM_KS_DELETE_SEGMENT_RESP,    // paquete = [t_rta_eliminacion_segmento]
 
     //KS <-> SWAP
     OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]
@@ -133,7 +135,7 @@ typedef enum {
     OP_MS_KM_SIZE,                   // paquete = [size_memoria stick]
 
     OP_KM_MS_WRITE,                  // paquete = [dir_fisica, size_a_escribir , datos_a_escribir]
-    OP_MS_KM_WRITE_ACK,               // Respuesta de escritura OK 
+    OP_MS_KM_WRITE_ACK,              // Respuesta de escritura OK 
     OP_MS_KM_WRITE_FAIL,             // escritura fallida
 
     OP_KM_MS_READ,                   // paquete = [dir_fisica, size_a_leer]

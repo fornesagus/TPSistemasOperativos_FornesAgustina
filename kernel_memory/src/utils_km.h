@@ -30,6 +30,8 @@ int add_segmento_a_physical_memory(t_segmento* segmento);
 int add_segmento_a_proceso (t_segmento* segmento, int id_proceso);
 
 t_rta_creacion_segmento crear_segmento_a_proceso (int id_segmento, int size_segmento, int id_proceso);
+t_rta_eliminacion_segmento(int id_segmento, int id_proceso);
+
 int memoria_ocupada_total();
 int memoria_libre_total();
 bool hay_memoria_total_para(int size_segmento);

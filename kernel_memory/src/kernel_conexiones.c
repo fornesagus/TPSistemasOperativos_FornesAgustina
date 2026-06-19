@@ -192,6 +192,34 @@ void* atender_kernel_scheduler(void* args) {
 
                 break;
             }
+            case OP_KS_KM_DELETE_SEGMENT_REQUEST: {
+                t_list* paquete_data = recibir_paquete(socket_conexion);
+
+                int id_segmento = *((int*) list_get(paquete_data, 0));
+                int id_proceso = *((int*) listg_get(paquete_data, 1));
+
+                t_rta_eliminacion_segmento resultado =
+                    eliminar_segmento_de_proceso(id_segmento, id_proceso);
+
+                if(resultado == KM_DELETE_SEGMENTO_OK){
+                    log_info(logger, "## PID: %d - Segmento Eliminado %d", id_proceso, id_segmento);
+                }
+                else if(resultado == KM_DELETE_SEGMENTO_PROCESO_NO_EXISTE){
+                    log_error(logger, "PID: %d - No existe el proceso para eliminar el segmento %d", id_proceso, id_segmento);
+                }
+                else if(resultado == KM_DELETE_SEGMENTO_NO_EXISTE){
+                    log_error(logger, "PID: %d - No existe el segmento %d", id_proceso, id_segmento);
+                }
+
+                t_paquete* respuesta = crear_paquete(OP_KM_KS_DELETE_SEGMENT_RESP, crear_buffer());
+                agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_eliminacion_segmento));
+                enviar_paquete(respuesta, socket_conexion);
+                destruir_paquete(respuesta);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+
+                break;
+            }
             case OP_KS_KM_MEMORY_WRITE: {
                 t_list* paquete_escritura = recibir_paquete(socket_conexion);
 
