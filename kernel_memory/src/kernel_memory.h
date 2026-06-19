@@ -18,6 +18,8 @@ extern t_physical_memory* g_physical_memory; //representa la memoria física tot
 extern char* g_scripts_basepath;
 extern t_dictionary* g_diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
 extern t_dictionary* g_diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
+extern int g_instruction_delay;
+extern int g_compaction_delay;
 
 //estructura para mandar argumentos al hilo de atención a clientes, que incluye el socket del cliente y el logger.
 typedef struct {

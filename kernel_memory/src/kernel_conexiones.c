@@ -83,9 +83,9 @@ void* atender_kernel_scheduler(void* args) {
 
 
     int socket_conexion = cliente_args->socket_cliente;
+    log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", g_socket_conexion_scheduler);
 
     //Recibir y manejar solicitudes en un bucle infinito
-
     while (1) // ---- TODO: hacer funciones por cada case para delegar un poco y se vea mejor
     {
         int cod_op = recibir_cod_op(socket_conexion);
@@ -98,29 +98,50 @@ void* atender_kernel_scheduler(void* args) {
 
         switch (cod_op)
         {
-            case OP_KS_KM_NEW_PROCESS:{
-            
-                t_list* paquete_data= recibir_paquete(socket_conexion);
-                int pid = *((int*)list_get(paquete_data,0));
-                //creamos nuevo pcb.
+            //KM debe crear estruccturas internas correspondinte para ese proceso
+            case OP_KS_KM_NEW_PROCESS: {
+                t_list* paquete_data = recibir_paquete(socket_conexion);
+                int pid = *((int*) list_get(paquete_data, 0));
+                char* path_instrucciones = (char*) list_get(paquete_data, 1); //TODO: revisar si KS envia el path
+
                 t_pcb_memoria* new_pcb = t_pcb_memoria_new();
-                new_pcb->path_instrucciones = strdup((char*)list_get(paquete_data,1));
-                //agregamos el nuevo pcb al diccionario de procesos, con el PID como clave.
-                dictionary_put(g_diccionario_procesos, string_itoa(pid), new_pcb);
-                //agregamos las intrucciones (programa/codigo) del proceso al diccionario de programas.
-                t_programa* programa= t_programa_new();
+                new_pcb->path_instrucciones = strdup(path_instrucciones);
+
+                char* pid_str = string_itoa(pid);
+                dictionary_put(g_diccionario_procesos, pid_str, new_pcb);
+
+                t_programa* programa = t_programa_new();
+
                 int resultado = cargar_instrucciones_a_programa(programa, new_pcb->path_instrucciones, logger);
+
                 if (resultado != 1) {
                     log_error(logger, "Error al cargar instrucciones del proceso %d", pid);
+
+                    dictionary_remove(g_diccionario_procesos, pid_str);
+                    free(pid_str);
+
                     t_pcb_memoria_destroy(new_pcb);
                     t_programa_destroy(programa);
+
                     list_destroy_and_destroy_elements(paquete_data, free);
-                    return NULL;
+                    break;
                 }
-                dictionary_put(g_diccionario_programas, string_itoa(pid), programa);
-                log_info(logger,"Se agregaron %d instrucciones del proceso %d al diccionario",programa->cantidad,pid);
+
+                char* pid_programa_str = string_itoa(pid);
+                dictionary_put(g_diccionario_programas, pid_programa_str, programa);
+
+                log_info(
+                    logger,
+                    "Se agregaron %d instrucciones del proceso %d al diccionario",
+                    programa->cantidad,
+                    pid
+                );
+
+                //LOG OBLIGATORIO !!
+                log_info(logger, "## PID: %d - Proceso Creado", pid);
 
                 list_destroy_and_destroy_elements(paquete_data, free);
+
                 break;
             }
             case OP_KS_KM_CREATE_SEGMENT_REQUEST: { 
@@ -150,6 +171,7 @@ void* atender_kernel_scheduler(void* args) {
                     int compactacion_ok = compactar_memoria(logger);
 
                     if (compactacion_ok == 0) {
+                        usleep(g_compaction_delay * 1000);
                         log_info(logger, "## Fin de compactación");
 
                         //Reintenta crear segmento, deberia haber hueco continuo
@@ -465,7 +487,6 @@ void* atender_cpu(void* args) {
     t_log* logger = cliente_args->logger;
 
     //Recibir y manejar solicitudes en un bucle infinito
-
     while (1)
     {
         int cod_op = recibir_cod_op(socket_cliente);
@@ -500,6 +521,8 @@ void* atender_cpu(void* args) {
                     break;
                 }
 
+                usleep(g_instruction_delay * 1000);
+
                 log_info(logger, "## PID: %d - Obtener instruccion: %d - Instruccion: %s", pid, pc, instruccion);
                 t_paquete* resp = crear_paquete(OP_KM_CPU_INSTR_REQUEST_RESP, crear_buffer());
                 agregar_a_paquete(resp, instruccion, strlen(instruccion)+1);
@@ -510,7 +533,7 @@ void* atender_cpu(void* args) {
                 break;
             }
             // CPU pide contexto de ejecucion, con el PID obtenemos registros y la tabla de segmentos 
-            case OP_CPU_KM_CONTEXT_REQUEST: {
+            case OP_CPU_KM_CONTEXT_REQUEST: { //cambiar esto en cpu
                 t_list* paquete_data = recibir_paquete(socket_cliente);
 
                 int pid = *((int*) list_get(paquete_data, 0));
@@ -621,10 +644,10 @@ void* atender_cpu(void* args) {
 
             // CPU pide espacio libre (MOCK)
             case OP_CPU_KM_GET_FREE: {
-                int memoria_libre_mock = 1024; // valor fijo
+                int memoria_libre = memoria_libre_total();
 
                 t_paquete* resp = crear_paquete(OP_KM_CPU_FREE_RESP, crear_buffer());
-                agregar_a_paquete(resp, &memoria_libre_mock, sizeof(int));
+                agregar_a_paquete(resp, &memoria_libre, sizeof(int));
                 enviar_paquete(resp, socket_cliente);
                 destruir_paquete(resp);
 

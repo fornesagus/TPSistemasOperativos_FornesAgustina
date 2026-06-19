@@ -19,7 +19,9 @@ int get_algoritmo_asignacion_from_string(const char* algoritmo_str);
 int algoritmo_best_fit(int size_segmento) ;
 int algoritmo_worst_fit(int size_segmento);
 
+//carga en memoria las instrucciones del archivo de pseudocódigo del proceso:
 int cargar_instrucciones_a_programa(t_programa* programa, char* path_instrucciones, t_log* logger);
+
 char* obtener_instruccion(int pid, int pc, t_log* logger);
 t_exec_context* obtener_contexto_ejecucion(int pid, t_log* logger);
 void actualizar_contexto_ejecucion(int pid, t_exec_context* contexto_actualizado, t_log* logger);

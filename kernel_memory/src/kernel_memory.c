@@ -10,6 +10,9 @@ char* g_scripts_basepath;
 t_dictionary* g_diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
 t_dictionary* g_diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
 
+int g_instruction_delay;
+int g_compaction_delay;
+
 int main(int argc, char* argv[]) {
 
     if(argc < 2){
@@ -24,7 +27,10 @@ int main(int argc, char* argv[]) {
     g_scripts_basepath = config_get_string_value(config, "SCRIPTS_BASEPATH"); 
     char* algoritmo_asignacion_str = config_get_string_value(config, "ALLOCATION_STRATEGY");
     g_algoritmo_asignacion = get_algoritmo_asignacion_from_string(algoritmo_asignacion_str);
-    g_segment_max_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
+    g_segment_max_size = config_get_int_value(config, "SEGMENT_MAX_SIZE"); //Pq las variables se llaman así
+    g_instruction_delay = config_get_int_value(config, "INSTRUCTION_DELAY");
+    g_compaction_delay = config_get_int_value(config, "COMPACTION_DELAY");
+
 
     g_diccionario_procesos = dictionary_create();
     g_diccionario_programas = dictionary_create();
