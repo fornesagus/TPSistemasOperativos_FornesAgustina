@@ -133,19 +133,25 @@ t_rta_creacion_segmento crear_segmento_a_proceso(int id_segmento, int size_segme
     char* id_proceso_str = string_itoa(id_proceso);
 
     t_pcb_memoria* pcb = (t_pcb_memoria*) dictionary_get(g_diccionario_procesos, id_proceso_str);
-
+    //Si el proceso existe
     if (pcb == NULL) {
         free(id_proceso_str);
         return KM_SEGMENTO_PROCESO_NO_EXISTE;
     }
 
+    //Valida tamaño
     if (size_segmento <= 0 || size_segmento > g_segment_max_size) {
         free(id_proceso_str);
         return KM_SEGMENTO_TAMANIO_INVALIDO;
     }
 
-    int base_fisica_hueco = buscar_hueco_libre(size_segmento);
+    //valida que no sea un segmento duplicado
+    if (find_segmento_de_proceso(id_proceso, id_segmento) != NULL) {
+        free(id_proceso_str);
+        return KM_SEGMENTO_YA_EXISTE;
+    }
 
+    int base_fisica_hueco = buscar_hueco_libre(size_segmento);
     if (base_fisica_hueco == -1) {
         free(id_proceso_str);
 

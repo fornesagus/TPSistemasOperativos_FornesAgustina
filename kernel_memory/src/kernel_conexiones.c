@@ -241,6 +241,14 @@ void* atender_kernel_scheduler(void* args) {
                             size_segmento
                         );
                         break;
+                    case KM_SEGMENTO_YA_EXISTE:
+                        log_error(
+                            logger,
+                            "PID: %d - Ya existe el segmento %d",
+                            id_proceso,
+                            id_segmento
+                        );
+                    break;
                 }
 
                 t_paquete* respuesta = crear_paquete(
