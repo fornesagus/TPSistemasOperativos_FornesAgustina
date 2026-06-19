@@ -146,7 +146,8 @@ void *atender_io(void *arg)
             t_pedido_io_destroy(pcb->syscall);
             pcb->syscall=NULL;
 
-            desbloquear_proceso(pcb);
+            t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
+            push_cola_st_scheduler(request);
             set_io_libre(io);
 
             list_destroy_and_destroy_elements(paquete_data, free);
@@ -165,17 +166,15 @@ void *atender_io(void *arg)
             char* texto=(char*)list_get(paquete_data,1);
 
             t_syscall* syscall = (t_syscall*)io->pcb_bloqueado->syscall;
-            t_list* args_syscall = syscall->syscall_args;
-            int pid_syscall = *((int*)list_get(args_syscall, 0));
-            int dir_fisica = *((int*)list_get(args_syscall, 2));
+            t_syscall_stdin_args* args = (t_syscall_stdin_args*) syscall->args;//necesario para obtener la dir_fisica.
 
             t_paquete* paquete = crear_paquete(OP_KS_KM_WRITE, crear_buffer());
-            agregar_a_paquete(paquete, &pid_syscall, sizeof(int));
+            agregar_a_paquete(paquete, &(args->pid), sizeof(int));
             agregar_a_paquete(paquete, texto, string_length(texto) + 1);//+1 para agregar el /0
-            agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
+            agregar_a_paquete(paquete, &(args->dir_fisica), sizeof(int));
             enviar_paquete(paquete, conexion_memoria);
             list_destroy_and_destroy_elements(paquete_data, free);
-
+            //no pedimos desbloqueo por que aun falta cosas en KM
             set_io_libre(io);
     
             break;
@@ -184,11 +183,13 @@ void *atender_io(void *arg)
         case OP_IO_KS_STDOUT_DONE:{
             t_list* paquete_data=recibir_paquete(socket_io);
             int pid=*(int*)list_get(paquete_data,0);
-            t_pcb* pcb_io_terminada= io->pcb_bloqueado;
+            t_pcb* cambiar_estado_pcb= io->pcb_bloqueado;
 
-            t_syscall_destroy(pcb_io_terminada->syscall);
-            pcb_io_terminada->syscall=NULL;
-            desbloquear_proceso(pcb_io_terminada);
+            t_syscall_destroy(pcb->syscall);
+            pcb->syscall=NULL;
+
+            t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
+            push_cola_st_scheduler(request);
             set_io_libre(io);
             list_destroy_and_destroy_elements(paquete_data, free);
             break;
@@ -224,37 +225,33 @@ void* atender_kernel_memory (void* arg){
 
         switch (cod_op) 
         {
-        case OP_KM_KS_READ_RESP: //respuesta de pedido de lectura provocado por syscall stdout.
+        case OP_KM_KS_READ_RESP:{ //respuesta de pedido de lectura provocado por syscall stdout.
             t_list* paquete_data= recibir_paquete(socket_io);
             int pid= *(int*)list_get(paquete_data,0);
             char* valor_leido=(char*)list_get(paquete_data,0); 
-            //t_pcb* pcb=get_pcb_por_id(pid);
-
-            //verficamos si el pedido es por una syscall.
-            //Redundante de momento ya que READ_MEMORY solo la disparan syscalls. Tal vez posible uso en futuro
-            /* if (pcb->syscall==NULL)
-            {
-                
-            } */
-            t_io_kernel* io_libre= get_io_libre(IO_STDOUT);
-
-            if (io_libre==NULL)// -> guadarmos pedido en cola.
-            {   
-                t_pedido_io_stdout* pedido_io= t_pedido_io_stdout_create(pid,string_length(valor_leido));
-                push_pedido_cola_io(pedido_io,IO_STDOUT);
-                list_destroy_and_destroy_elements(paquete_data);
-                break;
-            }
-
-            t_paquete* paquete= crear_paquete(OP_KS_IO_STDOUT,crear_buffer());
-            agregar_a_paquete(paquete,&pid,sizeof(int));
-            agregar_a_paquete(paquete,valor_leido,string_length(valor_leido)+1);//sumamos +1 para el /0
-            enviar_paquete(paquete,io_libre->socket);
+            t_pcb* pcb=get_pcb_por_id(pid);
+        
+            t_syscall_stdout_args* args= (t_syscall_stdout_args*) (pcb->syscall->args);
+            args->texto_a_mostrar= strdup(valor_leido);
+            push_pedido_cola_io(pcb->syscall,IO_STDOUT);
             list_destroy_and_destroy_elements(paquete_data);
-
             break;
-        case OP_KM_KS_WRITE_DONE://respúesta de memoria ante pedido de escritura provocado por syscalls io_stdin
-           
+        }
+        case OP_KM_KS_WRITE_DONE:{//respúesta de memoria ante pedido de escritura provocado por syscalls io_stdin
+            t_list* paquete_data= recibir_paquete(socket_io);
+            int pid= *(int*)list_get(paquete_data,0);
+            t_pcb* pcb= get_pcb_por_id(pid);
+
+            t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
+            push_cola_st_scheduler(request);
+
+            t_syscall_destroy(pcb->syscall);
+            pcb->syscall=NULL;
+        }
+    
+        
+        case OP_KM_KS_COMPACT_MEMORY_DONE:
+            pthread_mutex_unlock(mutex_compactacion_finalizada);
             break;
         }
     }

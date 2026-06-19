@@ -11,13 +11,14 @@ t_algoritmo_planificacion algoritmo_planificacion;
 int rr_quantum;//en ms
 int suspension_timeout;//en ms
 int conexion_memoria;
+bool queue_preemption;
 
 int contador_pid = 0;
 int contador_cpu = 0;
 
 t_dictionary* g_pcb_table;
 
-t_list* lista_colas_ready; //dentro tiene t_queue_ready
+t_list* lista_colas_ready; //dentro tiene t_list_ready
 t_list *cpus_conectadas;
 t_list *ios_conectadas;
 t_list *lista_mutex;
@@ -29,9 +30,10 @@ t_queue_io* cola_pedidos_io_sleep;
 t_queue_io* cola_pedidos_io_stdin;
 t_queue_io* cola_pedidos_io_stdout;
 
+t_queue* cola_pedidos_st_scheduler;
 t_queue* cola_pedidos_syscalls;
 t_queue *cola_new;
-t_queue *cola_ready;
+t_queue* cola_ready;
 t_queue *cola_block;
 t_queue *cola_exit;
 
@@ -48,6 +50,13 @@ pthread_mutex_t mutex_CPUs; // para protejer la lista de cpus_conectadas.
 pthread_mutex_t mutex_IOs;//proteger lista de ios.
 pthread_mutex_t mutex_procesos_susp; //proteger lista g_procesos_susp_block;
 pthread_mutex_t mutex_cola_pedidos_syscalls;//protege cola de syscalss
+pthread_mutex_t mutex_cola_pedidos_st_scheduler;//protege cola de syscalss
+
+pthread_mutex_t mutex_dispatch; // necesario para que durante pedido de compactacion los dispatch no ocurran. 
+//pthread_mutex_t mutex_planificador_mediano_plazo; no necesario, se encargaria kernel_memory de recibir esa peticion pero no ejecutarla hasta termniar de compactar
+//pthread_mutex_t mutex_atender_syscalls; preguntar si hace falta
+
+
 
 pthread_cond_t cond_cola_block;
 
@@ -131,7 +140,7 @@ int main(int argc, char *argv[])
 
     // # Creacion colas #
     cola_new = queue_create();
-    cola_ready = queue_create();
+    //cola_ready = queue_create(); //se maneja por lista ya que necesitamos poder buscar en esta para desalojo.
     cola_block = queue_create();
     cola_exit = queue_create();
     log_info(logger, "Colas inicializadas");
@@ -179,6 +188,8 @@ int main(int argc, char *argv[])
 
     sem_init(sem_pedidos_syscalls,0,0) ;
     log_info(logger, "Semaforos inicializados");
+
+    
 
 
 

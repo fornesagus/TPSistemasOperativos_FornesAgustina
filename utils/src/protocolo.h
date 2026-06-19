@@ -116,10 +116,15 @@ typedef enum {
     OP_KS_KM_NEW_PROCESS, // paquete = [pid, size_proceso]
     OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
 
-    //MEM
-    OP_KS_KM_CREATE_SEGMENT,//paquete = 
-    OP_KM_KS_CREATE_SEGMENT_
-
+    //Creacion de memoria.
+    OP_KS_KM_SEGMENT_CREATE_REQUEST,// paquete = [pid, id_segmento, size_segmento]
+    OP_KM_KS_SEGMENT_CREATE_DONE,// paquete = [--]
+    OP_KM_KS_SEGMENT_CREATE_FAIL,//paquete = [--]
+    OP_KM_KS_COMPACT_MEMORY_REQUEST,//paquete = [--] //KM indica a KS que quiere compactar
+    OP_KS_KM_COMPACT_MEMORY_READY,//paquete = [--] //KS indica a KM que puede compactar.
+    OP_KM_KS_COMPACT_MEMORY_DONE,//paquete = [--] //KM indica a KS que finalizo compactacion.
+    //Liberacion de memoria
+    OP_KS_KM_SEGMENT_FREE_REQUEST,//paquete = [pid, id_segmento]
     //KS <-> SWAP
     OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]
 

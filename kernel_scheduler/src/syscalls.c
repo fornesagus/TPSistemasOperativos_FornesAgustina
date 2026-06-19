@@ -228,7 +228,9 @@ void* atender_syscalls(void* args)
                 break;
             }
             case SYSCALL_STDOUT: {
-                push_pedido_cola_io(syscall, IO_STDOUT);
+                t_paquete* paquete = crear_paquete(OP_KS_KM_READ,crear_buffer());
+                agregar_a_paquete
+                //push_pedido_cola_io(syscall, IO_STDOUT);
                 break;
             }
             case SYSCALL_MUTEX_CREATE: {
@@ -344,12 +346,22 @@ void* atender_syscalls(void* args)
             case SYSCALL_MEM_ALLOC: {
                 t_syscall_mem_alloc_args* args= (t_syscall_mem_alloc_args*) syscall->syscall_args;
                 t_pcb* pcb = get_pcb_por_id(args->pid);
-
-                t_paquete* paquete= crear_paquete(OP_KS_KM_)
-
+                t_paquete* paquete= crear_paquete(OP_KS_KM_SEGMENT_CREATE_REQUEST);
+                agregar_a_paquete(paquete, &(args->pid), sizeof(int));
+                agregar_a_paquete(paquete, &(args->id_segmento), sizeof(int));   
+                agregar_a_paquete(paquete, &(args->size_segmento), sizeof(int));   
+                enviar_paquete(paquete, conexion_memoria);
+                
                 break;
             }
             case SYSCALL_MEM_FREE: {
+                t_syscall_mem_free_args* args= (t_syscall_mem_free_args*) syscall->syscall_args;
+                t_pcb* pcb = get_pcb_por_id(args->pid);
+                t_paquete* paquete= crear_paquete(OP_KS_KM_SEGMENT_FREE_REQUEST);
+                agregar_a_paquete(paquete, &(args->pid), sizeof(int));
+                agregar_a_paquete(paquete, &(args->id_segmento), sizeof(int));    
+                enviar_paquete(paquete, conexion_memoria);
+                
                 break;
             }
             case SYSCALL_INIT_PROC: {
@@ -429,11 +441,12 @@ t_syscall* syscall_stdin_create(int pid, int id_origin_cpu, int size, int dir_fi
 }
 
 t_syscall* syscall_stdout_create(int pid, int id_origin_cpu, int size, int dir_fisica){
-    t_syscall_stdin_args* args= malloc(sizeof(t_syscall_stdout_args));
+    t_syscall_stdout_args* args= malloc(sizeof(t_syscall_stdout_args));
     args->pid=pid;
     args->id_origin_cpu=id_origin_cpu;
     args->size=size;
     args->dir_fisica=dir_fisica;
+    args->texto_a_mostrar=NULL;
 
     t_syscall* syscall=malloc(sizeof(t_syscall));
     syscall->syscall_code=SYSCALL_STDOUT;
