@@ -127,6 +127,8 @@ typedef enum {
     OP_KM_KS_CREATE_SEGMENT_RESP,    // Paquete = [t_rta_creacion_segmento] (un num)
     OP_KS_KM_DELETE_SEGMENT_REQUEST, // paquete = [id_segmento, id_proceso]
     OP_KM_KS_DELETE_SEGMENT_RESP,    // paquete = [t_rta_eliminacion_segmento]
+    OP_KS_KM_FINISH_PROCESS_REQUEST, // paquete = [pid]
+    OP_KM_KS_FINISH_PROCESS_RESP,    // paquete = [t_rta_finalizacion_proceso]
 
     //KS <-> SWAP
     OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]

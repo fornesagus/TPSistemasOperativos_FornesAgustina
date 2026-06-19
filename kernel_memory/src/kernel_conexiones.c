@@ -220,6 +220,29 @@ void* atender_kernel_scheduler(void* args) {
 
                 break;
             }
+            case OP_KS_KM_FINISH_PROCESS_REQUEST: {
+                t_list* paquete_data = recibir_paquete(socket_conexion);
+
+                int pid = *((int*) list_get(paquete_data, 0));
+
+                t_rta_finalizacion_proceso resultado = finalizar_proceso(pid);
+
+                if(resultado == KM_FINALIZAR_PROCESO_OK) {
+                    log_info(logger, "## PID: %d - Proceso Finalizado", pid);
+                }
+                else if(resultado == KM_FINALIZAR_PROCESO_NO_EXISTE){
+                    log_error(logger, "PID: %d - No existe el proceso a finalizar", pid);
+                }
+
+                t_paquete* respuesta = crear_paquete(OP_KM_KS_FINISH_PROCESS_RESP, crear_buffer());
+                agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_finalizacion_proceso));
+                enviar_paquete(respuesta, socket_conexion);
+                destruir_paquete(respuesta);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+
+                break;
+            }
             case OP_KS_KM_MEMORY_WRITE: {
                 t_list* paquete_escritura = recibir_paquete(socket_conexion);
 

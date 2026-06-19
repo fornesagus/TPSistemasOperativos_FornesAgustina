@@ -254,6 +254,40 @@ t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_
     return KM_DELETE_SEGMENTO_OK;
 }
 
+t_rta_finalizacion_proceso finalizar_proceso(int pid) {
+    char* pid_str = string_itoa(pid);
+
+    t_pcb_memoria* pcb = dictionary_get(g_diccionario_procesos, pid_str);
+
+    if(pcb == NULL){
+        free(pid_str); 
+        return KM_FINALIZAR_PROCESO_NO_EXISTE;
+    }
+
+    while(list_size(pcb->segmentos) > 0) {
+        t_segmento* segmento = list_get(pcb->segmentos, 0);
+
+        eliminar_segmento_de_proceso(segmento->id_segmento, pid);
+    }
+
+    dictionary_remove(g_diccionario_procesos, pid_str);
+
+    t_programa* programa = (t_programa*) dictionary_remove(g_diccionario_programas, pid_str);
+
+    if(programa != NULL){
+        t_programa_destroy(programa);
+    }
+
+    free(pid_str);
+
+    free(pcb->path_instrucciones);
+    free(pcb->contexto_exec);
+    list_destroy(pcb->segmentos);
+    free(pcb);
+
+    return KM_FINALIZAR_PROCESO_OK;
+}
+
 bool segmento_menor_base(void* a, void* b) {
     t_segmento* seg_a =(t_segmento*) a;
     t_segmento* seg_b = (t_segmento*) b;

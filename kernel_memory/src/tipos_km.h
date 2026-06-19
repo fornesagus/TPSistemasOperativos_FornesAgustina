@@ -36,6 +36,11 @@ typedef enum {
     KM_DELETE_SEGMENTO_NO_EXISTE = -2
 } t_rta_eliminacion_segmento;
 
+typedef enum {
+    KM_FINALIZAR_PROCESO_OK = 1,
+    KM_FINALIZAR_PROCESO_NO_EXISTE = -1
+} t_rta_finalizacion_proceso;
+
 typedef struct {
     //int PID; se supone que esta el la clave del diccionario, no hace falta que esté acá también, pero si se quiere poner no hay problema.
     char* path_instrucciones;
