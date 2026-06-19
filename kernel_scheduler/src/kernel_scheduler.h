@@ -7,26 +7,102 @@
 #include <pthread.h>
 #include <semaphore.h>
 #include <time.h>
-
 #include <commons/log.h>
 #include <commons/config.h>
 #include <commons/collections/list.h>
 #include <commons/collections/queue.h>
-
 #include "protocolo.h"
 #include "conexion.h"
+#include "syscalls.h"
+
+// Prototipos generales
+void inicializar_estructuras(void);
+void finalizar_kernel(void);
+
+//Estructuras
+typedef enum {
+    REPLANIFICAR,
+    BLOCK_PROCESS,
+    UNBLOCK_PROCESS,
+    COMPACTACION_REQUEST
+} code_st_scheduler;
+
+typedef struct{
+    code_st_scheduler code;
+    void* arg;
+}t_st_scheduler_request;
+
+typedef enum {
+    NEW,
+    READY,
+    EXEC,
+    BLOCK,
+    SUSP_READY,
+    SUSP_BLOCK,
+    EXIT
+} estadoProceso;
+//modificar los nombres de los structs
+typedef enum {
+    IO_STDIN,
+    IO_STDOUT,
+    IO_SLEEP
+} tipo_io_KS; 
+
+typedef enum {
+    FIFO,
+    RR,
+    CMN
+}t_algoritmo_planificacion;
 typedef struct {
     t_queue* queue;//dentro tiene t_pedido_io
     tipo_io_KS tipo_io;
     pthread_mutex_t mutex;
 }t_queue_io;
+typedef struct t_pcb {
+    int pid;
+    int pc;
+    int prioridad_original;
+    int prioridad_actual;
+    estadoProceso estado;
+    char* path;//direccion relativa donde se encunetran sus intrucciones (util para KM)
+    t_list* mutex_poseidos; //recursos tomados.(necesario para herencia de prioridades y manejar mutex)
+    struct timespec blocked_since; //guarda el instante en que se bloqueo.
+    struct timespec suspended_since; //guarda el instante en que se suspendio.
+    struct t_cpu* cpu;//si esta en EXEC este es el CPU que lo ejecuta
+    t_syscall* syscall;
+} t_pcb; //revisar. talvez un mutex por cada pcb? ya que puede ocurrir condicion de carrera al leer/cambiar el estado, solucion usar el mutex en cambiar_estado() y agregar un leer_estado().
+
+typedef struct t_cpu {
+    int id_cpu;
+    int socket_dispatch;
+    int socket_interrupt;
+    bool libre;
+    t_pcb* pcb_ejecutando;
+    int dispatch_id; // puede ser un timmer_id , pero la funcion es que en RR al hacer sleep verifique que corresponde.
+} t_cpu;
 
 
-t_config* config;
+typedef struct {
+    tipo_io_KS tipo;
+    int socket;
+    bool libre;
+    t_pcb* pcb_bloqueado;
+} t_io_kernel;
+
+typedef struct {
+    char* nombre;
+    int pid_proceso_actual;
+    t_queue* cola_bloqueados;
+} t_mutex_kernel;
+
+typedef struct {
+    t_list* lista;
+    t_algoritmo_planificacion algoritmo;
+    pthread_mutex_t mutex;
+}t_list_ready;
 
 // Variables globales compartidas
 extern t_log* logger;
-
 
 extern t_algoritmo_planificacion algoritmo_planificacion;
 extern char** algoritmos_cmn;
@@ -69,6 +145,7 @@ extern pthread_mutex_t mutex_cola_pedidos_syscalls;//protege cola de syscalls
 extern pthread_mutex_t mutex_cola_pedidos_st_scheduler;
 
 extern pthread_cond_t cond_cola_block;
+pthread_mutex_t mutex_compactacion_finalizada;
 
 extern sem_t sem_procesos_new;
 extern sem_t sem_procesos_ready;
@@ -82,92 +159,7 @@ extern sem_t sem_pedidos_io_sleep;
 extern sem_t sem_pedidos_io_stdin;
 extern sem_t sem_pedidos_io_stdout;
 
-sem_t sem_pedidos_syscalls;
-
-
-// Prototipos generales
-void inicializar_estructuras(void);
-void finalizar_kernel(void);
-
-//Estructuras
-typedef enum {
-    REPLANIFICAR,
-    BLOCK_PROCESS,
-    UNBLOCK_PROCESS,
-    COMPACTACION
-} code_st_scheduler;
-
-typedef struct{
-    code_st_scheduler code;
-    void* arg;
-}t_st_scheduler_request;
-
-typedef enum {
-    NEW,
-    READY,
-    EXEC,
-    BLOCK,
-    SUSP_READY,
-    SUSP_BLOCK,
-    EXIT
-} estadoProceso;
-//modificar los nombres de los structs
-typedef enum {
-    IO_STDIN,
-    IO_STDOUT,
-    IO_SLEEP
-} tipo_io_KS; 
-
-typedef enum {
-    FIFO,
-    RR,
-    CMN
-}t_algoritmo_planificacion;
-
-typedef struct {
-    int id_cpu;
-    int socket_dispatch;
-    int socket_interrupt;
-    bool libre;
-    t_pcb* pcb_ejecutando;
-    int dispatch_id; // puede ser un timmer_id , pero la funcion es que en RR al hacer sleep verifique que corresponde.
-} t_cpu;
-
-typedef struct {
-    int pid;
-    int pc;
-    int prioridad;
-    estadoProceso estado;
-    char* path;//direccion relativa donde se encunetran sus intrucciones (util para KM)
-    t_list* mutex_poseidos; //recursos tomados.(necesario para herencia de prioridades y manejar mutex)
-    struct timespec blocked_since; //guarda el instante en que se bloqueo.
-    struct timespec suspended_since; //guarda el instante en que se suspendio.
-    t_cpu* cpu;//si esta en EXEC este es el CPU que lo ejecuta
-    t_syscall* syscall;
-} t_pcb; //revisar. talvez un mutex por cada pcb? ya que puede ocurrir condicion de carrera al leer/cambiar el estado, solucion usar el mutex en cambiar_estado() y agregar un leer_estado().
-
-
-typedef struct {
-    tipo_io_KS tipo;
-    int socket;
-    bool libre;
-    t_pcb* pcb_bloqueado;
-} t_io_kernel;
-
-typedef struct {
-    char* nombre;
-    int pid_proceso_actual;
-    t_queue* cola_bloqueados;
-} t_mutex_kernel;
-
-typedef struct {
-    t_list* lista;
-    t_algoritmo_planificacion algoritmo;
-    pthread_mutex_t mutex;
-}t_list_ready;
-
-
-
+extern sem_t sem_pedidos_syscalls;
 
 
 #endif

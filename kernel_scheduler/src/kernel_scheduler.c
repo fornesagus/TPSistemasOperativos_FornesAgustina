@@ -1,8 +1,6 @@
 #include "kernel_scheduler.h"
-
 #include "planificacion.h"
 #include "conexiones_modulos.h"
-#include "syscalls_io.h"
 #include "mutex_KS.h"
 
 t_log *logger;
@@ -53,6 +51,7 @@ pthread_mutex_t mutex_cola_pedidos_syscalls;//protege cola de syscalss
 pthread_mutex_t mutex_cola_pedidos_st_scheduler;//protege cola de syscalss
 
 pthread_mutex_t mutex_dispatch; // necesario para que durante pedido de compactacion los dispatch no ocurran. 
+pthread_mutex_t mutex_compactacion_finalizada;
 //pthread_mutex_t mutex_planificador_mediano_plazo; no necesario, se encargaria kernel_memory de recibir esa peticion pero no ejecutarla hasta termniar de compactar
 //pthread_mutex_t mutex_atender_syscalls; preguntar si hace falta
 
@@ -131,7 +130,7 @@ int main(int argc, char *argv[])
     handshake_cliente(MODULE_KERNEL_SCHEDULER, conexion_memoria, logger, "KERNEL MEMORIA");
 
     pthread_t hilo_atender_kernel_memory;
-    pthread_create(&hilo_atender_kernel_memory, NULL, atender_kernel_memory &conexion_memoria);
+    pthread_create(&hilo_atender_kernel_memory, NULL, atender_kernel_memory, &conexion_memoria);
     pthread_detach(hilo_atender_kernel_memory);
 
     
@@ -178,19 +177,16 @@ int main(int argc, char *argv[])
 
     sem_init(&sem_cpus_libres, 0, 0);
 
-    sem_init(sem_io_libres_sleep,0,0) ;
-    sem_init(sem_io_libres_stdin,0,0) ;
-    sem_init(sem_io_libres_stdout,0,0) ;
+    sem_init(&sem_io_libres_sleep,0,0) ;
+    sem_init(&sem_io_libres_stdin,0,0) ;
+    sem_init(&sem_io_libres_stdout,0,0) ;
 
-    sem_init(sem_pedidos_io_sleep,0,0) ;
-    sem_init(sem_pedidos_io_stdin,0,0) ;
-    sem_init(sem_pedidos_io_stdout,0,0) ;
+    sem_init(&sem_pedidos_io_sleep,0,0) ;
+    sem_init(&sem_pedidos_io_stdin,0,0) ;
+    sem_init(&sem_pedidos_io_stdout,0,0) ;
 
-    sem_init(sem_pedidos_syscalls,0,0) ;
+    sem_init(&sem_pedidos_syscalls,0,0) ;
     log_info(logger, "Semaforos inicializados");
-
-    
-
 
 
     // # Proceso inicial (PID 0) #

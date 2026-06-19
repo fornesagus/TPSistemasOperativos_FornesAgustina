@@ -6,6 +6,7 @@ void manejar_mutex_create(t_cpu *cpu)
 {
     t_list *valores = recibir_paquete(cpu->socket_dispatch);
     char *nombre = strdup((char *)list_get(valores, 1));
+    t_pcb* pcb= cpu->pcb_ejecutando;
 
     pthread_mutex_lock(&mutex_mutexes);
 
@@ -84,9 +85,9 @@ void recalcular_prioridad(t_pcb* pcb) {
     // revisa los recursos tomados por el proceso y si existe algun proceso bloqueado de mayor prioridad (menor numero) por alguno de los recursos tomados entonces heredara la mayor prioridad.
     int prioridad = pcb->prioridad_original;
 
-    for(int i = 0; i < list_size(pcb->mutexes_poseidos); i++)
+    for(int i = 0; i < list_size(pcb->mutex_poseidos); i++)
     {
-        t_mutex_kernel* mutex = list_get(pcb->mutexes_poseidos, i);
+        t_mutex_kernel* mutex = list_get(pcb->mutex_poseidos, i);
 
         int cantidad_bloqueados =queue_size(mutex->cola_bloqueados);
 

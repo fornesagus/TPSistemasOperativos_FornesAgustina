@@ -1,6 +1,6 @@
 #include "conexiones_modulos.h"
 #include "planificacion.h"
-#include "syscalls_io.h"
+#include "syscalls.h"
 #include "mutex_KS.h"
 
 // Atender CPU
@@ -74,8 +74,10 @@ void *atender_cpu(void *arg)
                 manejar_mutex_unlock(cpu);
                 break;
             }
-            case OP_CPU_KS_MUTEX_UNLOCK_REQUEST:{
-                manejar_mutex_unlock(cpu);
+        
+            case OP_CPU_KS_MEM_FREE_REQUEST:{
+                //despertar hilo que maneja desuspensiones.
+
                 break;
             }
             default:{
@@ -143,7 +145,7 @@ void *atender_io(void *arg)
             int pid=*(int*)list_get(paquete_data,0);
             t_pcb* pcb= get_pcb_por_id(pid);
 
-            t_pedido_io_destroy(pcb->syscall);
+            t_syscall_destroy(pcb->syscall);
             pcb->syscall=NULL;
 
             t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
@@ -166,7 +168,7 @@ void *atender_io(void *arg)
             char* texto=(char*)list_get(paquete_data,1);
 
             t_syscall* syscall = (t_syscall*)io->pcb_bloqueado->syscall;
-            t_syscall_stdin_args* args = (t_syscall_stdin_args*) syscall->args;//necesario para obtener la dir_fisica.
+            t_syscall_stdin_args* args = (t_syscall_stdin_args*) syscall->syscall_args;//necesario para obtener la dir_fisica.
 
             t_paquete* paquete = crear_paquete(OP_KS_KM_WRITE, crear_buffer());
             agregar_a_paquete(paquete, &(args->pid), sizeof(int));
@@ -183,7 +185,7 @@ void *atender_io(void *arg)
         case OP_IO_KS_STDOUT_DONE:{
             t_list* paquete_data=recibir_paquete(socket_io);
             int pid=*(int*)list_get(paquete_data,0);
-            t_pcb* cambiar_estado_pcb= io->pcb_bloqueado;
+            t_pcb* pcb= io->pcb_bloqueado;
 
             t_syscall_destroy(pcb->syscall);
             pcb->syscall=NULL;
@@ -215,46 +217,73 @@ void* atender_kernel_memory (void* arg){
 
     while (1){
         
-        int cod_op = recibir_cod_op(socket_cpu);
+        int cod_op = recibir_cod_op(conexion_memoria);
 
         if (cod_op == -1)
         {
-            log_info(logger, "Kernel_memory %d Desconectada");
+            log_info(logger, "Kernel_memory Desconectada");
             break;
         }
 
         switch (cod_op) 
         {
-        case OP_KM_KS_READ_RESP:{ //respuesta de pedido de lectura provocado por syscall stdout.
-            t_list* paquete_data= recibir_paquete(socket_io);
-            int pid= *(int*)list_get(paquete_data,0);
-            char* valor_leido=(char*)list_get(paquete_data,0); 
-            t_pcb* pcb=get_pcb_por_id(pid);
-        
-            t_syscall_stdout_args* args= (t_syscall_stdout_args*) (pcb->syscall->args);
-            args->texto_a_mostrar= strdup(valor_leido);
-            push_pedido_cola_io(pcb->syscall,IO_STDOUT);
-            list_destroy_and_destroy_elements(paquete_data);
-            break;
-        }
-        case OP_KM_KS_WRITE_DONE:{//respúesta de memoria ante pedido de escritura provocado por syscalls io_stdin
-            t_list* paquete_data= recibir_paquete(socket_io);
-            int pid= *(int*)list_get(paquete_data,0);
-            t_pcb* pcb= get_pcb_por_id(pid);
+            case OP_KM_KS_READ_RESP:{ //respuesta de pedido de lectura provocado por syscall stdout.
+                t_list* paquete_data= recibir_paquete(conexion_memoria);
+                int pid= *(int*)list_get(paquete_data,0);
+                char* valor_leido=(char*)list_get(paquete_data,0); 
+                t_pcb* pcb=get_pcb_por_id(pid);
+            
+                t_syscall_stdout_args* args= (t_syscall_stdout_args*) (pcb->syscall->syscall_args);
+                args->texto_a_mostrar= strdup(valor_leido);
+                push_pedido_cola_io(pcb->syscall,IO_STDOUT);
+                list_destroy_and_destroy_elements(paquete_data,free);
+                break;
+            }
+            case OP_KM_KS_WRITE_DONE:{//respúesta de memoria ante pedido de escritura provocado por syscalls io_stdin
+                t_list* paquete_data= recibir_paquete(conexion_memoria);
+                int pid= *(int*)list_get(paquete_data,0);
+                t_pcb* pcb= get_pcb_por_id(pid);
 
-            t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
-            push_cola_st_scheduler(request);
+                t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
+                push_cola_st_scheduler(request);
 
-            t_syscall_destroy(pcb->syscall);
-            pcb->syscall=NULL;
-        }
-    
-        
-        case OP_KM_KS_COMPACT_MEMORY_DONE:
-            pthread_mutex_unlock(mutex_compactacion_finalizada);
-            break;
+                t_syscall_destroy(pcb->syscall);
+                pcb->syscall=NULL;
+
+                list_destroy_and_destroy_elements(paquete_data,free);
+            }
+            case OP_KM_KS_COMPACT_MEMORY_DONE:{
+                pthread_mutex_unlock(&mutex_compactacion_finalizada);
+                //despertar hilo que maneja desuspensiones.
+                break;
+            }
+            case OP_KM_KS_SEGMENT_CREATE_DONE:{
+                t_list* paquete_data= recibir_paquete(conexion_memoria);
+                int pid= *(int*)list_get(paquete_data,0);
+                t_pcb* pcb= get_pcb_por_id(pid);
+                t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
+                push_cola_st_scheduler(request);
+
+                t_syscall_destroy(pcb->syscall);//tal vez pasar directamente el pcb?
+                pcb->syscall=NULL;
+
+                break;
+            }
+            case OP_KM_KS_SEGMENT_CREATE_FAIL:{
+                t_list* paquete_data= recibir_paquete(conexion_memoria);
+                int pid= *(int*)list_get(paquete_data,0);
+                t_pcb* pcb= get_pcb_por_id(pid);
+                //logica //revisar. Que se debe hacer? se manda a exit?, se bloquea ? si se bloquea como lo despertamos despues.
+                break;
+            }
+            case OP_KM_KS_NEW_STICK_MEMORY:{
+                //despertar hilo que maneja desuspensiones.
+                break;
+            }
+
         }
     }
+    return NULL;
 }
 
 //para atender_io

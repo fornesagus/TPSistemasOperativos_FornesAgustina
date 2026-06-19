@@ -1,6 +1,5 @@
 #include "planificacion.h"
-#include "kernel_scheduler.h"
-#include "syscalls.h"
+
 
 
 //PLANIFICADORES CORTO, MEDIANO y LARGO PLAZO
@@ -24,7 +23,7 @@ void *planificador_largo_plazo(void *arg)
 }
 
 //planificador solo hace de BLOCK -> SUSP. BLOCK   
-//para SUSP.READY-> READY se dispara cuando se libera memoria, stick nuevo, compactacion, se debera verificar que el de mas prioridad cuenta con espacio suficiente en memoria
+//para SUSP.READY-> READY se dispara cuando se libera memoria, stick nuevo, compactacion, se debera verificar que el de mas prioridad_actual cuenta con espacio suficiente en memoria
 //no puede ir de SUSP BLOCK -> READY, no es posible segun documento.
 //de SUSP BLOCK -> SUSP READY ,sucede cuando el evento que lo bloqueo se completo/termino. en ese momento se debe cambiar el estado.
 void *planificador_mediano_plazo(void *arg){
@@ -86,7 +85,7 @@ void *planificador_corto_plazo(void *arg){
                         if (best_ready != NULL &&
                             worst_cpu != NULL &&
                             worst_cpu->pcb_ejecutando != NULL &&
-                            best_ready->prioridad < worst_cpu->pcb_ejecutando->prioridad)
+                            best_ready->prioridad_actual < worst_cpu->pcb_ejecutando->prioridad_actual)
                         {
                             interrumpir_proceso(worst_cpu->pcb_ejecutando);
                             //no marcamos como libre, se mantiene ocupado y cambia de proceso.
@@ -123,7 +122,7 @@ void *planificador_corto_plazo(void *arg){
                 // RR dentro de CMN
                 if (algoritmo_planificacion == CMN)
                 {
-                    t_list_ready* cola = list_get(lista_colas_ready, pcb->prioridad);
+                    t_list_ready* cola = list_get(lista_colas_ready, pcb->prioridad_actual);
 
                     if (cola != NULL && cola->algoritmo == RR)
                     {
@@ -147,7 +146,7 @@ void *planificador_corto_plazo(void *arg){
                 desbloquear_proceso(pcb);
                 break;
             }
-            case COMPACTACION:{
+            case COMPACTACION_REQUEST:{
                 pthread_mutex_lock(mutex_CPUs);
                 for (int i = 0; i < list_size(cpus_conectadas); i++)
                 {
@@ -222,7 +221,8 @@ t_pcb *crear_pcb(char *path, int prioridad)
     t_pcb *pcb = malloc(sizeof(t_pcb));
     pcb->pid = generar_pid();
     pcb->pc = 0;
-    pcb->prioridad = prioridad;
+    pcb->prioridad_original = prioridad;
+    pcb->prioridad_actual=prioridad;
     pcb->estado = NEW;
     pcb->path = strdup(path); // Duplicamos el string para que tenga su propia memoria
     pcb->mutex_poseidos=list_create();
@@ -436,7 +436,7 @@ void push_cola_ready(t_pcb* pcb){
             break;
         }
         case CMN: {
-            t_list_ready* lista_ready =(t_list_ready*) list_get(lista_colas_ready,pcb->prioridad); //revisar. Que sucede si nos da un pid no contemplado en la lista de colas.
+            t_list_ready* lista_ready =(t_list_ready*) list_get(lista_colas_ready,pcb->prioridad_actual); //revisar. Que sucede si nos da un pid no contemplado en la lista de colas.
             pthread_mutex_lock(&lista_ready->mutex);
             list_add(lista_ready, pcb);
             pthread_mutex_unlock(&lista_ready->mutex);
@@ -506,34 +506,34 @@ t_list_ready* t_queue_ready_create(t_algoritmo_planificacion algoritmo) {
     return cola;
 }
 
-void inicializar_colas_ready(const char** algoritmos_cmn) {
+void inicializar_colas_ready(char** algoritmos_cmn) {
 
     lista_colas_ready = list_create();
     switch (algoritmo_planificacion)
     {
-    case FIFO:{
-        t_list_ready* lista_ready =t_queue_ready_create(FIFO);
-        list_add(lista_colas_ready, lista_ready);
-    }
-    case RR: {
-        t_list_ready* lista_ready =t_queue_ready_create(RR);
-        list_add(lista_colas_ready, lista_ready);
-        break;
-    }
-    case CMN:{
-        for(int i = 0; algoritmos_cmn[i] != NULL; i++) {
-
-            t_algoritmo_planificacion algoritmo =
-                algoritmo_from_string(algoritmos_cmn[i]);
-
-            t_list_ready* lista_ready =
-                t_queue_ready_create(algoritmo);
-
+        case FIFO:{
+            t_list_ready* lista_ready =t_queue_ready_create(FIFO);
             list_add(lista_colas_ready, lista_ready);
         }
-        break;
-    }
+        case RR: {
+            t_list_ready* lista_ready =t_queue_ready_create(RR);
+            list_add(lista_colas_ready, lista_ready);
+            break;
+        }
+        case CMN:{
+            for(int i = 0; algoritmos_cmn[i] != NULL; i++) {
 
+                t_algoritmo_planificacion algoritmo =
+                    algoritmo_from_string(algoritmos_cmn[i]);
+
+                t_list_ready* lista_ready =
+                    t_queue_ready_create(algoritmo);
+
+                list_add(lista_colas_ready, lista_ready);
+            }
+            break;
+        }
+    }
     
 }
 
@@ -770,9 +770,9 @@ bool comparador_prioridad_time_susp(void* a, void* b)//ordena segun prioridad, s
     t_pcb* pcb_a =(t_pcb*)a;
     t_pcb* pcb_b = (t_pcb*)b;
 
-    if (pcb_a->prioridad != pcb_b->prioridad)
+    if (pcb_a->prioridad_original != pcb_b->prioridad_original)
     {
-        return pcb_a->prioridad < pcb_b->prioridad;
+        return pcb_a->prioridad_original < pcb_b->prioridad_original;
     }
 
     if (pcb_a->suspended_since.tv_sec != pcb_b->suspended_since.tv_sec)
@@ -828,7 +828,7 @@ t_pcb* get_best_ready(void){
     {
         t_pcb* pcb = list_get(lista_ready->lista, i);
 
-        if (pcb->prioridad < best->prioridad)
+        if (pcb->prioridad_actual < best->prioridad_actual)
         {
             best = pcb;
         }
@@ -851,7 +851,7 @@ t_cpu* get_cpu_with_worst_exec()
             continue;
 
         if (worst_cpu == NULL ||
-            cpu->pcb_ejecutando->prioridad > worst_cpu->pcb_ejecutando->prioridad)
+            cpu->pcb_ejecutando->prioridad_actual > worst_cpu->pcb_ejecutando->prioridad_actual)
         {
             worst_cpu = cpu;
         }
