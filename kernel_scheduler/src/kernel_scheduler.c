@@ -146,7 +146,6 @@ int main(int argc, char *argv[])
     cola_exit = queue_create();
     log_info(logger, "Colas inicializadas");
 
-    
     //Listas
     cpus_conectadas = list_create();
     ios_conectadas = list_create();
