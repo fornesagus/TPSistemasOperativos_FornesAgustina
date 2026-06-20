@@ -11,15 +11,15 @@
 #include "conexion.h"
 #include "protocolo.h"
 
-extern e_algoritmo_asignacion g_algoritmo_asignacion;
-extern int g_segment_max_size;
-extern t_swap* g_swap; 
-extern t_physical_memory* g_physical_memory; //representa la memoria física total del sistema, incluyendo los memory sticks conectados, con su cantidad total de memoria y la lista de memorias conectadas.
-extern char* g_scripts_basepath;
-extern t_dictionary* g_diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
-extern t_dictionary* g_diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
-extern int g_instruction_delay;
-extern int g_compaction_delay;
+extern e_algoritmo_asignacion algoritmo_asignacion;
+extern int segment_max_size;
+extern t_swap* swap; 
+extern t_physical_memory* physical_memory; //representa la memoria física total del sistema, incluyendo los memory sticks conectados, con su cantidad total de memoria y la lista de memorias conectadas.
+extern char* scripts_basepath;
+extern t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
+extern t_dictionary* diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
+extern int instruction_delay;
+extern int compaction_delay;
 
 //estructura para mandar argumentos al hilo de atención a clientes, que incluye el socket del cliente y el logger.
 typedef struct {

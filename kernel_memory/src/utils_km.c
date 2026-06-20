@@ -101,9 +101,9 @@ void t_physical_memory_destroy(t_physical_memory* physical_memory) {
 //MEMORY_STICKS
 int add_memory_stick(t_memory_stick* new_memory_stick) {
     //seccion critica.
-    list_add(g_physical_memory->lista_sticks, new_memory_stick);
-    g_physical_memory->cant_memory_sticks++;
-    g_physical_memory->total_physical_memory += new_memory_stick->size_memoria;
+    list_add(physical_memory->lista_sticks, new_memory_stick);
+    physical_memory->cant_memory_sticks++;
+    physical_memory->total_physical_memory += new_memory_stick->size_memoria;
     return 1;
 }
 
@@ -112,9 +112,9 @@ int add_memory_stick(t_memory_stick* new_memory_stick) {
 
 t_memory_stick* get_memory_stick_por_direccion(int dir_fisica) {
 
-    for(int i = 0; i < g_physical_memory->cant_memory_sticks; i++) {
+    for(int i = 0; i < physical_memory->cant_memory_sticks; i++) {
 
-        t_memory_stick* stick = list_get(g_physical_memory->lista_sticks, i);
+        t_memory_stick* stick = list_get(physical_memory->lista_sticks, i);
 
         int inicio = stick->base_fisica;
         int fin = stick->base_fisica + stick->size_memoria;
@@ -132,7 +132,7 @@ t_memory_stick* get_memory_stick_por_direccion(int dir_fisica) {
 t_rta_creacion_segmento crear_segmento_a_proceso(int id_segmento, int size_segmento, int id_proceso) {
     char* id_proceso_str = string_itoa(id_proceso);
 
-    t_pcb_memoria* pcb = (t_pcb_memoria*) dictionary_get(g_diccionario_procesos, id_proceso_str);
+    t_pcb_memoria* pcb = (t_pcb_memoria*) dictionary_get(diccionario_procesos, id_proceso_str);
     //Si el proceso existe
     if (pcb == NULL) {
         free(id_proceso_str);
@@ -140,7 +140,7 @@ t_rta_creacion_segmento crear_segmento_a_proceso(int id_segmento, int size_segme
     }
 
     //Valida tamaño
-    if (size_segmento <= 0 || size_segmento > g_segment_max_size) {
+    if (size_segmento <= 0 || size_segmento > segment_max_size) {
         free(id_proceso_str);
         return KM_SEGMENTO_TAMANIO_INVALIDO;
     }
@@ -179,7 +179,7 @@ t_rta_creacion_segmento crear_segmento_a_proceso(int id_segmento, int size_segme
 
 int add_segmento_a_proceso (t_segmento* segmento, int id_proceso) {
     char* id_proceso_str = string_itoa(id_proceso);//liberar
-    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(g_diccionario_procesos, id_proceso_str);
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(diccionario_procesos, id_proceso_str);
     if (pcb == NULL) {
         free(id_proceso_str);
         return -1; // No se encontró el proceso
@@ -191,8 +191,8 @@ int add_segmento_a_proceso (t_segmento* segmento, int id_proceso) {
 
 int add_segmento_a_physical_memory(t_segmento* segmento) {
     //Se agrega en orden ya que es necesario para los algoritmos de busqueda de hueco libre.
-    list_add_sorted(g_physical_memory->segmentos, segmento, segmento_menor_base);
-    g_physical_memory->cant_segmentos++; //necesario para los algoritmos
+    list_add_sorted(physical_memory->segmentos, segmento, segmento_menor_base);
+    physical_memory->cant_segmentos++; //necesario para los algoritmos
     return 1;
     
 }
@@ -201,7 +201,7 @@ t_segmento* find_segmento_de_proceso(int pid, int id_segmento) {
 
     char* pid_str = string_itoa(pid);
 
-    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(g_diccionario_procesos, pid_str);
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(diccionario_procesos, pid_str);
 
     free(pid_str);
 
@@ -219,7 +219,7 @@ t_segmento* find_segmento_de_proceso(int pid, int id_segmento) {
 t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_proceso){
     char* id_proceso_str = string_itoa(id_proceso);
 
-    t_pcb_memoria* pcb = (t_pcb_memoria*) dictionary_get(g_diccionario_procesos, id_proceso_str);
+    t_pcb_memoria* pcb = (t_pcb_memoria*) dictionary_get(diccionario_procesos, id_proceso_str);
 
     free(id_proceso_str);
 
@@ -242,17 +242,17 @@ t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_
         return KM_DELETE_SEGMENTO_NO_EXISTE;
     }
 
-    for(int i = 0; i < list_size(g_physical_memory->segmentos); i++){
-        t_segmento* seg = list_get(g_physical_memory->segmentos, i);
+    for(int i = 0; i < list_size(physical_memory->segmentos); i++){
+        t_segmento* seg = list_get(physical_memory->segmentos, i);
 
         if(seg == segmento){
-            list_remove(g_physical_memory->segmentos, i);
+            list_remove(physical_memory->segmentos, i);
             break;
         }
     }
 
-    if(g_physical_memory->cant_segmentos > 0){
-        g_physical_memory->cant_segmentos--;
+    if(physical_memory->cant_segmentos > 0){
+        physical_memory->cant_segmentos--;
     }
 
     free(segmento);
@@ -263,7 +263,7 @@ t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_
 t_rta_finalizacion_proceso finalizar_proceso(int pid) {
     char* pid_str = string_itoa(pid);
 
-    t_pcb_memoria* pcb = dictionary_get(g_diccionario_procesos, pid_str);
+    t_pcb_memoria* pcb = dictionary_get(diccionario_procesos, pid_str);
 
     if(pcb == NULL){
         free(pid_str); 
@@ -276,9 +276,9 @@ t_rta_finalizacion_proceso finalizar_proceso(int pid) {
         eliminar_segmento_de_proceso(segmento->id_segmento, pid);
     }
 
-    dictionary_remove(g_diccionario_procesos, pid_str);
+    dictionary_remove(diccionario_procesos, pid_str);
 
-    t_programa* programa = (t_programa*) dictionary_remove(g_diccionario_programas, pid_str);
+    t_programa* programa = (t_programa*) dictionary_remove(diccionario_programas, pid_str);
 
     if(programa != NULL){
         t_programa_destroy(programa);
@@ -306,12 +306,12 @@ bool segmento_menor_base(void* a, void* b) {
 int memoria_ocupada_total() {
     int total = 0;
 
-    if (g_physical_memory == NULL || g_physical_memory->segmentos == NULL) {
+    if (physical_memory == NULL || physical_memory->segmentos == NULL) {
         return 0;
     }
 
-    for (int i = 0; i < g_physical_memory->cant_segmentos; i++) {
-        t_segmento* seg = list_get(g_physical_memory->segmentos, i);
+    for (int i = 0; i < physical_memory->cant_segmentos; i++) {
+        t_segmento* seg = list_get(physical_memory->segmentos, i);
 
         if (seg != NULL) {
             total += seg->size;
@@ -322,11 +322,11 @@ int memoria_ocupada_total() {
 }
 
 int memoria_libre_total() {
-    if (g_physical_memory == NULL) {
+    if (physical_memory == NULL) {
         return 0;
     }
 
-    return g_physical_memory->total_physical_memory - memoria_ocupada_total();
+    return physical_memory->total_physical_memory - memoria_ocupada_total();
 }
 
 bool hay_memoria_total_para(int size_segmento) {
@@ -338,7 +338,7 @@ bool hay_memoria_total_para(int size_segmento) {
 //Retorna la dirección física global del hueco encontrado, o -1 si no se encontró un hueco adecuado.
 
 int buscar_hueco_libre(int size_segmento) {
-    switch(g_algoritmo_asignacion) {
+    switch(algoritmo_asignacion) {
         case BEST_FIT:{
            return algoritmo_best_fit(size_segmento); 
            break;
@@ -371,9 +371,9 @@ int algoritmo_best_fit(int size_segmento) {
 
     int inicio_libre = 0;
 
-    for(int i = 0; i < g_physical_memory->cant_segmentos; i++) {
+    for(int i = 0; i < physical_memory->cant_segmentos; i++) {
 
-        t_segmento* seg = list_get(g_physical_memory->segmentos, i);
+        t_segmento* seg = list_get(physical_memory->segmentos, i);
 
         int hueco_size = seg->base_fisica - inicio_libre;
 
@@ -387,7 +387,7 @@ int algoritmo_best_fit(int size_segmento) {
         inicio_libre = seg->base_fisica + seg->size;
     }
 
-    int hueco_final = g_physical_memory->total_physical_memory - inicio_libre;
+    int hueco_final = physical_memory->total_physical_memory - inicio_libre;
 
     if(hueco_final >= size_segmento &&
        (mejor_hueco == -1 || hueco_final < mejor_hueco)) {
@@ -404,9 +404,9 @@ int algoritmo_worst_fit(int size_segmento) {
 
     int inicio_libre = 0;
 
-    for(int i = 0; i < g_physical_memory->cant_segmentos; i++) {
+    for(int i = 0; i < physical_memory->cant_segmentos; i++) {
 
-        t_segmento* seg = list_get(g_physical_memory->segmentos, i);
+        t_segmento* seg = list_get(physical_memory->segmentos, i);
 
         int hueco_size = seg->base_fisica - inicio_libre;
 
@@ -420,7 +420,7 @@ int algoritmo_worst_fit(int size_segmento) {
         inicio_libre = seg->base_fisica + seg->size;
     }
 
-    int hueco_final = g_physical_memory->total_physical_memory - inicio_libre;
+    int hueco_final = physical_memory->total_physical_memory - inicio_libre;
 
     if(hueco_final >= size_segmento &&
        (peor_hueco == -1 || hueco_final > peor_hueco)) {
@@ -439,7 +439,7 @@ int algoritmo_worst_fit(int size_segmento) {
 
 char* obtener_instruccion(int pid, int pc, t_log* logger) {
     // Aquí iría la lógica para obtener la instrucción correspondiente al PC recibido del CPU.
-    t_programa* programa = dictionary_get(g_diccionario_programas, string_itoa(pid));
+    t_programa* programa = dictionary_get(diccionario_programas, string_itoa(pid));
     if (programa == NULL) {
         log_error(logger, "No se encontró el programa con PID: %d", pid);
         return NULL;
@@ -458,7 +458,7 @@ int cargar_instrucciones_a_programa(t_programa* programa, char* path_instruccion
         path_completo,
         sizeof(path_completo),
         "%s/%s",
-        g_scripts_basepath,
+        scripts_basepath,
         path_instrucciones
     );
 
@@ -508,32 +508,38 @@ int cargar_instrucciones_a_programa(t_programa* programa, char* path_instruccion
 
 t_exec_context* obtener_contexto_ejecucion(int pid, t_log* logger) {
     char* pid_str = string_itoa(pid);
-    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(g_diccionario_procesos, pid_str);
+    t_pcb_memoria* pcb = (t_pcb_memoria*) dictionary_get(diccionario_procesos, pid_str);
 
-    if (pcb == NULL) {
+    if (pcb == NULL) {//si el KM no tiene ese PID en el diccionario
         log_error(logger, "No se encontró el contexto para PID: %d", pid);
+        free(pid_str);
         return NULL;
     }
+
     log_info(logger, "Contexto de ejecución obtenido para PID: %d", pid);
-    free(pid_str);  
-    return (pcb->contexto_exec);
+
+    free(pid_str);
+
+    return pcb->contexto_exec;
 }
 
 
 void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizados, t_log* logger) {
     char* pid_str = string_itoa(pid);
-    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(g_diccionario_procesos, pid_str);
+    t_pcb_memoria* pcb = (t_pcb_memoria*) dictionary_get(diccionario_procesos, pid_str);
 
     if (pcb == NULL) {
         log_error(logger, "No se encontró el PCB para PID: %d", pid);
+        free(pid_str);
         return;
     }
+
     *(pcb->contexto_exec) = *(registros_actualizados);
 
     log_info(logger, "Contexto actualizado para PID: %d", pid);
+
     free(pid_str);
 }
-
 
 //LECTURA y ESCRITURA MEMORIA EN MEMORY STICKS
 //offset_stick nos puede llegar a servir para saber cuánto espacio queda dentro del stick
@@ -710,8 +716,8 @@ t_acceso_memory_resultado write_in_memory(
         return MEMORY_ACCESS_ERROR;
     }
 
-    int id_segmento = floor(dir_logica / g_segment_max_size);
-    int offset = dir_logica % g_segment_max_size;
+    int id_segmento = floor(dir_logica / segment_max_size);
+    int offset = dir_logica % segment_max_size;
 
     t_segmento* segmento = find_segmento_de_proceso(pid, id_segmento);
 
@@ -750,8 +756,8 @@ t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void
         return MEMORY_ACCESS_ERROR;
     }
 
-    int id_segmento = floor(dir_logica / g_segment_max_size);
-    int offset = dir_logica % g_segment_max_size;
+    int id_segmento = floor(dir_logica / segment_max_size);
+    int offset = dir_logica % segment_max_size;
 
     t_segmento* segmento = find_segmento_de_proceso(pid, id_segmento);
 
@@ -789,10 +795,10 @@ t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void
 int compactar_memoria(t_log* logger) {
     int proxima_base = 0;
 
-    list_sort(g_physical_memory->segmentos, segmento_menor_base);
+    list_sort(physical_memory->segmentos, segmento_menor_base);
 
-    for (int i = 0; i < list_size(g_physical_memory->segmentos); i++) {
-        t_segmento* segmento = list_get(g_physical_memory->segmentos, i);
+    for (int i = 0; i < list_size(physical_memory->segmentos); i++) {
+        t_segmento* segmento = list_get(physical_memory->segmentos, i);
 
         int base_vieja = segmento->base_fisica;
         int base_nueva = proxima_base;
@@ -865,7 +871,7 @@ int compactar_memoria(t_log* logger) {
         proxima_base += segmento->size;
     }
 
-    list_sort(g_physical_memory->segmentos, segmento_menor_base);
+    list_sort(physical_memory->segmentos, segmento_menor_base);
 
     return 0;
 }

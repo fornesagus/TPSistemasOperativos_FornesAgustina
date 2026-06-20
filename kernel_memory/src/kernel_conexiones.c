@@ -2,8 +2,8 @@
 
 //Variables Globales
 int modulos_permitidos[] = {MODULE_MEMORY_STICK, MODULE_SWAP, MODULE_KERNEL_SCHEDULER,MODULE_CPU};
-int g_socket_conexion_scheduler; 
-int g_siguiente_id_stick_memory = 0; //para asignar IDs incrementales únicos a las memorias conectadas.
+int socket_conexion_scheduler = -1;
+int siguiente_id_stick_memory = 0; //para asignar IDs incrementales únicos a las memorias conectadas.
 
 int atender_cliente(int socket_cliente, t_log* logger) { //posible implementacion de la misma pero en hilos para no bloquearse por no recibir handshake de un cliente, y para poder atender a varios clientes a la vez
 
@@ -74,16 +74,175 @@ int atender_cliente(int socket_cliente, t_log* logger) { //posible implementacio
     return 0;
 }
 
+//Funciones para manejar CREACIÓN DE SEGMENTO Y COMPACTACIÓN
+t_rta_creacion_segmento manejar_compactacion(int socket_scheduler, int id_proceso, int id_segmento, int size_segmento, t_log* logger) {
+    log_info(
+        logger,
+        "PID: %d - No hay hueco contiguo para segmento %d de tamaño %d. Se solicita compactación.",
+        id_proceso,
+        id_segmento,
+        size_segmento
+    );
+
+    bool scheduler_listo = solicitar_desalojo_para_compactacion(socket_scheduler, id_proceso, logger);
+    
+    if (!scheduler_listo) return KM_SEGMENTO_SIN_MEMORIA;
 
 
+    bool compactacion_ok = ejecutar_compactacion(logger);
+
+    if (!compactacion_ok) {
+        return KM_SEGMENTO_SIN_MEMORIA;
+    }
+
+    notificar_fin_compactacion(socket_scheduler, logger);
+
+    return crear_segmento_a_proceso(
+        id_segmento,
+        size_segmento,
+        id_proceso
+    ); //Esto hacerlo afuera
+
+}
+
+bool solicitud_desalojo_para_compactacion(int socket_scheduler, int id_proceso, t_log* logger) {
+    t_paquete* paquete = crear_paquete(
+        OP_KM_KS_COMPACTACION_REQUEST,
+        crear_buffer()
+    );
+
+    agregar_a_paquete(paquete, &id_proceso, sizeof(int));
+
+    enviar_paquete(paquete, socket_scheduler);
+    destruir_paquete(paquete);
+
+    int confirmacion = recibir_cod_op(socket_scheduler);
+
+    if (confirmacion != OP_KS_KM_COMPACTACION_READY) {
+        log_error(
+            logger,
+            "Kernel Scheduler no confirmó desalojo para compactación. Código recibido: %d",
+            confirmacion
+        );
+
+        return false;
+    }
+
+    return true;
+}
+
+bool ejecutar_compactacion(t_log* logger) {
+    log_info(logger, "## Inicio de compactación");
+
+    int compactacion_ok = compactar_memoria(logger);
+
+    if (compactacion_ok != 0) {
+        log_error(logger, "Error durante la compactación");
+        return false;
+    }
+
+    usleep(compaction_delay * 1000);
+
+    log_info(logger, "## Fin de compactación");
+
+    return true;
+}
+
+
+void notificar_fin_compactacion(int socket_scheduler, t_log* logger) {
+    enviar_cod_op(socket_scheduler, OP_KM_KS_COMPACTACION_FINISHED);
+
+    log_info(logger, "Kernel Scheduler notificado de fin de compactación");
+}
+
+void log_resultado_creacion_segmento(t_rta_creacion_segmento resultado, int id_proceso, int id_segmento, int size_segmento, t_log* logger) {
+    switch (resultado) {
+        case KM_SEGMENTO_OK:
+            log_info(
+                logger,
+                "## PID: %d - Segmento Creado %d - Tamaño: %d",
+                id_proceso,
+                id_segmento,
+                size_segmento
+            );
+            break;
+
+        case KM_SEGMENTO_SIN_MEMORIA:
+            log_error(
+                logger,
+                "PID: %d - No hay memoria suficiente para segmento %d de tamaño %d",
+                id_proceso,
+                id_segmento,
+                size_segmento
+            );
+            break;
+
+        case KM_SEGMENTO_PROCESO_NO_EXISTE:
+            log_error(
+                logger,
+                "PID: %d - No existe el proceso en Kernel Memory",
+                id_proceso
+            );
+            break;
+
+        case KM_SEGMENTO_TAMANIO_INVALIDO:
+            log_error(
+                logger,
+                "PID: %d - Tamaño inválido para segmento %d: %d",
+                id_proceso,
+                id_segmento,
+                size_segmento
+            );
+            break;
+
+        case KM_SEGMENTO_YA_EXISTE:
+            log_error(
+                logger,
+                "PID: %d - Ya existe el segmento %d",
+                id_proceso,
+                id_segmento
+            );
+            break;
+
+        case KM_SEGMENTO_REQUIERE_COMPACTACION:
+            log_error(
+                logger,
+                "PID: %d - El segmento %d sigue requiriendo compactación luego de compactar",
+                id_proceso,
+                id_segmento
+            );
+            break;
+    }
+}
+
+void responder_creacion_segmento(
+    int socket_scheduler,
+    t_rta_creacion_segmento resultado
+) {
+    t_paquete* respuesta = crear_paquete(
+        OP_KM_KS_CREATE_SEGMENT_RESP,
+        crear_buffer()
+    );
+
+    agregar_a_paquete(
+        respuesta,
+        &resultado,
+        sizeof(t_rta_creacion_segmento)
+    );
+
+    enviar_paquete(respuesta, socket_scheduler);
+    destruir_paquete(respuesta);
+}
+
+// == Kernel Scheduler ==
 void* atender_kernel_scheduler(void* args) {
     t_cliente_args* cliente_args = (t_cliente_args*) args;
-    g_socket_conexion_scheduler = cliente_args->socket_cliente;
+    socket_conexion_scheduler = cliente_args->socket_cliente;
     t_log* logger = cliente_args->logger;
 
 
     int socket_conexion = cliente_args->socket_cliente;
-    log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", g_socket_conexion_scheduler);
+    log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_conexion_scheduler);
 
     //Recibir y manejar solicitudes en un bucle infinito
     while (1) // ---- TODO: hacer funciones por cada case para delegar un poco y se vea mejor
@@ -108,7 +267,7 @@ void* atender_kernel_scheduler(void* args) {
                 new_pcb->path_instrucciones = strdup(path_instrucciones);
 
                 char* pid_str = string_itoa(pid);
-                dictionary_put(g_diccionario_procesos, pid_str, new_pcb);
+                dictionary_put(diccionario_procesos, pid_str, new_pcb);
 
                 t_programa* programa = t_programa_new();
 
@@ -117,7 +276,7 @@ void* atender_kernel_scheduler(void* args) {
                 if (resultado != 1) {
                     log_error(logger, "Error al cargar instrucciones del proceso %d", pid);
 
-                    dictionary_remove(g_diccionario_procesos, pid_str);
+                    dictionary_remove(diccionario_procesos, pid_str);
                     free(pid_str);
 
                     t_pcb_memoria_destroy(new_pcb);
@@ -128,7 +287,7 @@ void* atender_kernel_scheduler(void* args) {
                 }
 
                 char* pid_programa_str = string_itoa(pid);
-                dictionary_put(g_diccionario_programas, pid_programa_str, programa);
+                dictionary_put(diccionario_programas, pid_programa_str, programa);
 
                 log_info(
                     logger,
@@ -144,129 +303,25 @@ void* atender_kernel_scheduler(void* args) {
 
                 break;
             }
-            case OP_KS_KM_CREATE_SEGMENT_REQUEST: { 
+            case OP_KS_KM_CREATE_SEGMENT_REQUEST: {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
 
                 int id_segmento = *((int*) list_get(paquete_data, 0));
                 int size_segmento = *((int*) list_get(paquete_data, 1));
                 int id_proceso = *((int*) list_get(paquete_data, 2));
 
-                t_rta_creacion_segmento resultado =
+                t_rta_creacion_segmento resultado = 
                     crear_segmento_a_proceso(id_segmento, size_segmento, id_proceso);
 
-                //Si no hay hueco contiguo pero sí hay memoria total disponible, 
-                //KM tiene q compacta y luego reintentar crear el segmento.
                 if (resultado == KM_SEGMENTO_REQUIERE_COMPACTACION) {
-                    log_info(
-                        logger,
-                        "PID: %d - No hay hueco contiguo para segmento %d de tamaño %d. Requiere compactación.",
-                        id_proceso,
-                        id_segmento,
-                        size_segmento
-                    );
-
-                    log_info(logger, "## Inicio de compactación");
-
-                    // TODO: CLAVE, antes de compactar hay que pedirle al Kernel Scheduler que desaloje las CPUs y esperar su confirmación.
-                    int compactacion_ok = compactar_memoria(logger);
-
-                    if (compactacion_ok == 0) {
-                        usleep(g_compaction_delay * 1000);
-                        log_info(logger, "## Fin de compactación");
-
-                        //Reintenta crear segmento, deberia haber hueco continuo
-                        resultado = crear_segmento_a_proceso(
-                            id_segmento,
-                            size_segmento,
-                            id_proceso
-                        );
-                    } else {
-                        log_error(
-                            logger,
-                            "PID: %d - Error durante la compactación para crear segmento %d",
-                            id_proceso,
-                            id_segmento
-                        );
-
-                        resultado = KM_SEGMENTO_SIN_MEMORIA;
-                    }
+                    resultado = manejar_compactacion(socket_conexion, id_proceso, id_segmento, size_segmento, logger);
                 }
 
-                switch (resultado) {
-                    case KM_SEGMENTO_OK:
-                        log_info(
-                            logger,
-                            "## PID: %d - Segmento Creado %d - Tamaño: %d",
-                            id_proceso,
-                            id_segmento,
-                            size_segmento
-                        );
-                        break;
+                log_resultado_creacion_segmento(resultado, id_proceso, id_segmento, size_segmento, logger);
 
-                    case KM_SEGMENTO_REQUIERE_COMPACTACION:
-                        //Si después de compactar sigue entrando acá, o falló la compactación o no se liberó memoria suficiente.
-                        
-                        log_error(
-                            logger,
-                            "PID: %d - El segmento %d sigue requiriendo compactación luego de compactar",
-                            id_proceso,
-                            id_segmento
-                        );
-                        break;
-
-                    case KM_SEGMENTO_SIN_MEMORIA:
-                        log_error(
-                            logger,
-                            "PID: %d - No hay memoria suficiente para segmento %d de tamaño %d",
-                            id_proceso,
-                            id_segmento,
-                            size_segmento
-                        );
-                        break;
-
-                    case KM_SEGMENTO_PROCESO_NO_EXISTE:
-                        log_error(
-                            logger,
-                            "PID: %d - No existe el proceso en Kernel Memory",
-                            id_proceso
-                        );
-                        break;
-
-                    case KM_SEGMENTO_TAMANIO_INVALIDO:
-                        log_error(
-                            logger,
-                            "PID: %d - Tamaño inválido para segmento %d: %d",
-                            id_proceso,
-                            id_segmento,
-                            size_segmento
-                        );
-                        break;
-                    case KM_SEGMENTO_YA_EXISTE:
-                        log_error(
-                            logger,
-                            "PID: %d - Ya existe el segmento %d",
-                            id_proceso,
-                            id_segmento
-                        );
-                    break;
-                }
-
-                t_paquete* respuesta = crear_paquete(
-                    OP_KM_KS_CREATE_SEGMENT_RESP,
-                    crear_buffer()
-                );
-
-                agregar_a_paquete(
-                    respuesta,
-                    &resultado,
-                    sizeof(t_rta_creacion_segmento)
-                );
-
-                enviar_paquete(respuesta, socket_conexion);
-                destruir_paquete(respuesta);
+                responder_creacion_segmento(socket_conexion, resultado);
 
                 list_destroy_and_destroy_elements(paquete_data, free);
-
                 break;
             }
             case OP_KS_KM_DELETE_SEGMENT_REQUEST: {
@@ -379,7 +434,7 @@ void* atender_kernel_scheduler(void* args) {
     }
 
     log_info(logger, "Finalizando atención al Kernel Scheduler.");
-    close(g_socket_conexion_scheduler);
+    close(socket_conexion_scheduler);
     free(cliente_args);
     return NULL;
 }
@@ -399,7 +454,11 @@ void* atender_memory_stick(void* args) {
             close(socket_cliente);
             free(cliente_args);
             //Avisar que se deconecto un MS:
-            enviar_cod_op(g_socket_conexion_scheduler, OP_KM_KS_MEMORY_CORRUPTION); //REVISAR ESTO DEL LADO DEL KS
+            if (socket_conexion_scheduler != -1) {
+                enviar_cod_op(socket_conexion_scheduler, OP_KM_KS_MEMORY_CORRUPTION);
+            } else {
+                log_error(logger, "Memory Stick desconectado, pero Kernel Scheduler no está conectado para notificar corrupción");
+            }
             return NULL;
         }
 
@@ -410,7 +469,7 @@ void* atender_memory_stick(void* args) {
             t_list* paquete_data = recibir_paquete(socket_cliente);
             int size_memory = *((int*)list_get(paquete_data,0));
 
-            t_memory_stick* new_memory_stick = t_memory_stick_create(socket_cliente, size_memory, g_physical_memory->total_physical_memory);
+            t_memory_stick* new_memory_stick = t_memory_stick_create(socket_cliente, size_memory, physical_memory->total_physical_memory);
             add_memory_stick(new_memory_stick);
         
 
@@ -426,8 +485,14 @@ void* atender_memory_stick(void* args) {
             log_info(logger, "Memoria agregada a la lista. Cantidad: %d", new_memory_stick->size_memoria);
             //avisamos al kernel_scheduler que se agregó una memoria nueva, para que pueda actualizar su información.
             t_paquete* paquete = crear_paquete(OP_KM_KS_NEW_STICK_MEMORY, crear_buffer()); //Código de operación para nuevo stick memory.
+
             agregar_a_paquete(paquete, &size_memory, sizeof(int));
-            enviar_paquete(paquete, g_socket_conexion_scheduler);
+
+            if (socket_conexion_scheduler != -1) {
+                enviar_paquete(paquete, socket_conexion_scheduler);
+            } else {
+                log_warning(logger, "No se notificó al Kernel Scheduler sobre el nuevo Memory Stick porque aún no está conectado");
+            }
 
             destruir_paquete(paquete);
             list_destroy_and_destroy_elements(paquete_data, free);
@@ -494,6 +559,8 @@ void* atender_cpu(void* args) {
     int socket_cliente = cliente_args->socket_cliente;
     t_log* logger = cliente_args->logger;
 
+    //TODO: falta log obligatorio con el ID del cpu
+
     //Recibir y manejar solicitudes en un bucle infinito
     while (1)
     {
@@ -549,7 +616,7 @@ void* atender_cpu(void* args) {
                 log_info(logger, "## PID: %d - Solicitud de contexto de ejecución", pid);
 
                 char* pid_str = string_itoa(pid);
-                t_pcb_memoria* pcb = dictionary_get(g_diccionario_procesos, pid_str);
+                t_pcb_memoria* pcb = dictionary_get(diccionario_procesos, pid_str);
                 free(pid_str);
 
                 if (pcb == NULL || pcb->contexto_exec == NULL) {
@@ -650,7 +717,7 @@ void* atender_cpu(void* args) {
                 break;
             }
 
-            // CPU pide espacio libre (MOCK)
+            // CPU pide espacio libre
             case OP_CPU_KM_GET_FREE: {
                 int memoria_libre = memoria_libre_total();
 
@@ -663,7 +730,7 @@ void* atender_cpu(void* args) {
             }
         
             default:{
-                log_warning(logger, "Opcode desconocido: %d", cod_op);
+                log_warning(logger, "OP_CODE desconocido: %d", cod_op);
                 break;
             }
         }
