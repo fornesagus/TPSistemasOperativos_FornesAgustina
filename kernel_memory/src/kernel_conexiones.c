@@ -553,8 +553,8 @@ void* atender_swap(void* args) {
         case OP_SW_KM_INIT:{ //recibe tamaño bloque y tamaño total.
             t_list* paquete_data = recibir_paquete(socket_conexion);
 
-            int* size_total_swap = list_get(paquete_data,0);
-            int* size_block_swap = list_get(paquete_data,1);
+            int* size_block_swap = list_get(paquete_data,0);
+            int* size_total_swap = list_get(paquete_data,1);
 
             swap = t_swap_create(socket_conexion, *size_total_swap, *size_block_swap);
 
@@ -563,7 +563,7 @@ void* atender_swap(void* args) {
             bloques_swap_ocupados = calloc(cantidad_bloques_swap, sizeof(bool));
 
             //avisamos al kernel_scheduler que se conectó el swap, para que pueda actualizar su información.
-            log_info(logger, "## Swap de %d bytes Conectado", *size_total_swap, cantidad_bloques_swap, *size_block_swap);
+            log_info(logger, "## Swap de %d bytes Conectado - Bloques: %d - Tamaño bloque: %d", *size_total_swap, cantidad_bloques_swap, *size_block_swap);
             
             list_destroy_and_destroy_elements(paquete_data, free);
             break;   
