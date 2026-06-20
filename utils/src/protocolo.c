@@ -149,8 +149,6 @@ t_list* recibir_paquete(int socket_cliente) {
     return valores;
 }
 
-
-
 void* serializar_t_exec_context (t_exec_context* registros) {
     void* stream = malloc(7*sizeof(uint32_t)+4*sizeof(uint8_t)); //tamaño total del stream de registros
     memcpy(stream, &registros->PC, sizeof(uint32_t));

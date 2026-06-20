@@ -1,55 +1,82 @@
+
 #include "kernel_scheduler.h"
-
-#include "planificacion.h"
 #include "conexiones_modulos.h"
-#include "syscalls_io.h"
 #include "mutex_KS.h"
-
+#include "conexion.h"
+#include "planificacion.h"
 t_log *logger;
 
 t_algoritmo_planificacion algoritmo_planificacion;
-int rr_quantum;
+int rr_quantum;//en ms
+int suspension_timeout;//en ms
 int conexion_memoria;
-
+bool queue_preemption;
+int cpus_libres=0;
 int contador_pid = 0;
 int contador_cpu = 0;
 
 t_dictionary* g_pcb_table;
 
-t_list* g_colas_ready; //dentro tiene t_queue_ready
+t_list* lista_colas_ready; //dentro tiene t_list_ready
 t_list *cpus_conectadas;
 t_list *ios_conectadas;
 t_list *lista_mutex;
+t_list* lista_procesos_susp; //simularemos cola ordenada segun pid y timepo de suispendido.
 
 // COLAS
 
-t_queue_io* g_cola_io_sleep;
-t_queue_io* g_cola_io_stdin;
-t_queue_io* g_cola_io_stdout;
+t_queue_io* cola_pedidos_io_sleep;
+t_queue_io* cola_pedidos_io_stdin;
+t_queue_io* cola_pedidos_io_stdout;
 
+t_queue* cola_pedidos_st_scheduler;
+t_queue* cola_pedidos_syscalls;
 t_queue *cola_new;
-t_queue *cola_ready;
+t_queue* cola_ready;
 t_queue *cola_block;
 t_queue *cola_exit;
 
 // MUTEX
+pthread_mutex_t mutex_mutexes; //proteger lista  mutexs_ficticios.
 
-
-pthread_mutex_t mutex_mutexes; //proteger lista de mutexs_ficticios.
 pthread_mutex_t mutex_new;//proteger cola new.
 pthread_mutex_t mutex_ready;//proteger cola ready.
 pthread_mutex_t mutex_block;//proteger cola block.
 pthread_mutex_t mutex_exec;//revisar. preguntar para que es.
-pthread_mutex_t mutex_CPUs; // para protejer la lista de cpus_conectadas.
 pthread_mutex_t mutex_exit; //para proteger cola de exits.
-pthread_mutex_t mutex_IOs;//proteger lista de ios
-//pthread_mutex_t mutex_modficar_io //mutex para proteger cualquier lectura o cambio en algun io.// revisar. tal vez mejor implementar uno a cada uno dentro del struct t_io_kernel?
+
+pthread_mutex_t mutex_CPUs; // para protejer la lista de cpus_conectadas.
+pthread_mutex_t mutex_IOs;//proteger lista de ios.
+pthread_mutex_t mutex_procesos_susp; //proteger lista g_procesos_susp_block;
+pthread_mutex_t mutex_cola_pedidos_syscalls;//protege cola de syscalss
+pthread_mutex_t mutex_cola_pedidos_st_scheduler;//protege cola de syscalss
+
+pthread_mutex_t mutex_dispatch; // necesario para que durante pedido de compactacion los dispatch no ocurran. 
+pthread_mutex_t mutex_compactacion_finalizada;
+//pthread_mutex_t mutex_planificador_mediano_plazo; no necesario, se encargaria kernel_memory de recibir esa peticion pero no ejecutarla hasta termniar de compactar
+//pthread_mutex_t mutex_atender_syscalls; preguntar si hace falta
+
+
+
+pthread_cond_t cond_cola_block;
+
 // SEMAFOROS - contador
 sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
 sem_t sem_procesos_block;
+
 sem_t sem_cpus_libres;
 
+sem_t sem_io_libres_sleep;
+sem_t sem_io_libres_stdin;
+sem_t sem_io_libres_stdout;
+
+sem_t sem_pedidos_io_sleep;
+sem_t sem_pedidos_io_stdin;
+sem_t sem_pedidos_io_stdout;
+
+sem_t sem_pedidos_syscalls;
+sem_t sem_pedidos_replanificar;
 
 // ======== MAIN ========
 int modulos_permitidos[] = {
@@ -84,8 +111,10 @@ int main(int argc, char *argv[])
 
     // para planificacion
     algoritmo_planificacion = algoritmo_from_string(config_get_string_value(config, "PLANIFICATION_ALGORITHM"));
-    rr_quantum = config_get_int_value(config, "RR_QUANTUM");
     char** algoritmos_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
+    suspension_timeout= config_get_int_value(config,"SUSPENSION_TIMEOUT");
+    rr_quantum = config_get_int_value(config, "RR_QUANTUM");
+    
     
 
     log_info(logger, "Iniciando Kernel Scheduler...");
@@ -101,40 +130,66 @@ int main(int argc, char *argv[])
     log_info(logger, "## Conectado a Kernel Memory");
 
     handshake_cliente(MODULE_KERNEL_SCHEDULER, conexion_memoria, logger, "KERNEL MEMORIA");
-    // handshake_cliente(1, conexion_memoria, logger, "MEMORIA");
 
+    pthread_t hilo_atender_kernel_memory;
+    pthread_create(&hilo_atender_kernel_memory, NULL, atender_kernel_memory, &conexion_memoria);
+    pthread_detach(hilo_atender_kernel_memory);
 
+    
     // #Creacion de diccionarios
     g_pcb_table=dictionary_create();
 
     // # Creacion colas #
     cola_new = queue_create();
-    cola_ready = queue_create();
+    //cola_ready = queue_create(); //se maneja por lista ya que necesitamos poder buscar en esta para desalojo.
     cola_block = queue_create();
     cola_exit = queue_create();
-    inicializar_colas_ready(algoritmos_cmn);
-
-    cpus_conectadas = list_create();
-    ios_conectadas = list_create();
-
     log_info(logger, "Colas inicializadas");
 
-    // # Mutex #
+    
+    //Listas
+    cpus_conectadas = list_create();
+    ios_conectadas = list_create();
     lista_mutex = list_create();
+    lista_procesos_susp=list_create();
+    inicializar_colas_ready(algoritmos_cmn);
+    log_info(logger, "Colas inicializadas");
+    // # Mutex #  
     pthread_mutex_init(&mutex_mutexes, NULL);
 
     pthread_mutex_init(&mutex_new, NULL);
     pthread_mutex_init(&mutex_ready, NULL);
     pthread_mutex_init(&mutex_block, NULL);
     pthread_mutex_init(&mutex_exec, NULL);
-    pthread_mutex_init(&mutex_CPUs, NULL);
     pthread_mutex_init(&mutex_exit, NULL);
+
+    pthread_mutex_init(&mutex_CPUs, NULL);
     pthread_mutex_init(&mutex_IOs, NULL);
+    pthread_mutex_init(&mutex_procesos_susp, NULL);
+    pthread_mutex_init(&mutex_cola_pedidos_syscalls, NULL);
+
+
+
+    log_info(logger, "Mutexs inicializados");
 
     // # Semáforos #
     sem_init(&sem_procesos_new, 0, 0);
     sem_init(&sem_procesos_ready, 0, 0);
+    sem_init (&sem_procesos_block,0,0);
+
     sem_init(&sem_cpus_libres, 0, 0);
+
+    sem_init(&sem_io_libres_sleep,0,0) ;
+    sem_init(&sem_io_libres_stdin,0,0) ;
+    sem_init(&sem_io_libres_stdout,0,0) ;
+
+    sem_init(&sem_pedidos_io_sleep,0,0) ;
+    sem_init(&sem_pedidos_io_stdin,0,0) ;
+    sem_init(&sem_pedidos_io_stdout,0,0) ;
+
+    sem_init(&sem_pedidos_syscalls,0,0) ;
+    log_info(logger, "Semaforos inicializados");
+
 
     // # Proceso inicial (PID 0) #
     char *path_inicial = argv[2];
@@ -157,9 +212,30 @@ int main(int argc, char *argv[])
     pthread_create(&hilo_largo_plazo, NULL, planificador_largo_plazo, NULL);
     pthread_detach(hilo_largo_plazo);
 
+    pthread_t hilo_mediano_plazo;
+    pthread_create(&hilo_mediano_plazo, NULL, planificador_mediano_plazo, NULL);
+    pthread_detach(hilo_mediano_plazo);
+
     pthread_t hilo_corto_plazo;
     pthread_create(&hilo_corto_plazo, NULL, planificador_corto_plazo, NULL);
     pthread_detach(hilo_corto_plazo);
+
+    // Hilos de atender
+    pthread_t hilo_atender_syscalls;
+    pthread_create(&hilo_atender_syscalls, NULL, atender_syscalls , NULL);
+    pthread_detach(hilo_atender_syscalls);
+
+    pthread_t hilo_pedidos_io_sleep;
+    pthread_create(&hilo_pedidos_io_sleep, NULL, atender_pedidos_io_sleep , NULL);
+    pthread_detach(hilo_pedidos_io_sleep);
+
+    pthread_t hilo_pedidos_io_stdin;
+    pthread_create(&hilo_pedidos_io_stdin, NULL, atender_pedidos_io_stdin , NULL);
+    pthread_detach(hilo_pedidos_io_stdin);
+
+    pthread_t hilo_pedidos_io_stdout;
+    pthread_create(&hilo_pedidos_io_stdout, NULL, atender_pedidos_io_stdout , NULL);
+    pthread_detach(hilo_pedidos_io_stdout);
 
     // # Inicio servidor para CPU y IO #
     int servidor = iniciar_servidor(logger, "KERNEL SCHEDULER", NULL, puerto_kernel);

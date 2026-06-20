@@ -90,9 +90,22 @@ typedef enum
     // envio de contexto actualizado
     OP_CPU_KM_CONTEXT_UPDATE, // paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
 
-    // CPU <-> Kernel Scheduler
+    // CPU <-> Kernel Scheduler--------------------------------------------------------
     OP_KS_CPU_DISPATCH,
-    OP_KS_CPU_INTERRUPT_CLOCK,
+    //INTERRUPCIONES
+    
+    //tal vez proponer lo siguiente -> OP_CPU_KS_INTERRUPT //paquete = [pid,motivo,dato1,dato2]  y se maneja con un switch extra.
+    //                                 OP_KS_CPU_INTERRUPT //paquete = [pid,motivo,dato1,dato2]
+    OP_CPU_KS_INTERRUPT_CLOCK,  
+    OP_CPU_KS_INTERRUPT_QUANTUM,
+    OP_CPU_KS_INTERRUPT_PREEMTION,
+    OP_CPU_KS_INTERRUPT_COMPACTATION,
+
+    OP_KS_CPU_INTERRUPT_CLOCK,  
+    OP_KS_CPU_INTERRUPT_QUANTUM,
+    OP_KS_CPU_INTERRUPT_PREEMTION,
+    OP_KS_CPU_INTERRUPT_COMPACTATION,
+
 
     //CPU->KM | KM->CPU PEDIR VALORES A KERNEL MEMORY
     OP_CPU_KM_READ_MEMORY_REQUEST,
@@ -118,13 +131,13 @@ typedef enum
     OP_KM_KS_SEG_FAULT,
     OP_KM_KS_MEMORY_ERROR,
 
-    /// Lectura
-    OP_KS_KM_READ,
-    OP_KM_KS_READ_RESP,
+    ///Lectura
+    OP_KS_KM_READ,// paquete = [pid, size_a_leer, dir_fisica].
+    OP_KM_KS_READ_RESP, //paquete = [pid, valor_leido].
 
     /// Escritura
-    OP_KS_KM_MEMORY_WRITE, // paquete=[pid, direccion_logica, size_a_escribir , datos_a_escribir]
-    OP_KM_KS_MEMORY_WRITE_DONE,
+    OP_KS_KM_WRITE,//paquete = [pid, texto_a_escribir, dir_fisica]
+    OP_KM_KS_WRITE_DONE, //paquete = [pid]
 
     // Lectura memoria
     OP_KS_KM_MEMORY_READ,      // paquete=[pid, direccion_logica, size_a_leer] → respuesta con paquete = [datos_leidos]
@@ -150,7 +163,7 @@ typedef enum
     OP_KM_KS_COMPACTACION_FINISHED,
 
     // KS <-> SWAP
-    OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]
+    OP_SW_KS_SIZE, // paquete = [size_total_swap, size_block_swap]
 
     // MS <-> KM
     OP_MS_KM_SIZE, // paquete = [size_memoria stick]
@@ -164,14 +177,37 @@ typedef enum
     OP_MS_KM_READ_FAIL, // Lectura fallida
 
     OP_KM_MS_REGISTER_RESP, // [id_stick, base_fisica, size_memoria]
+    //Creacion de memoria.
+    OP_KS_KM_SEGMENT_CREATE_REQUEST,// paquete = [pid, id_segmento, size_segmento]
+    OP_KM_KS_SEGMENT_CREATE_DONE,// paquete = [pid]
+    OP_KM_KS_SEGMENT_CREATE_FAIL,//paquete = [pid]
+    OP_KM_KS_COMPACT_MEMORY_REQUEST,//paquete = [--] //KM indica a KS que quiere compactar
+    OP_KS_KM_COMPACT_MEMORY_READY,//paquete = [--] //KS indica a KM que puede compactar.
+    OP_KM_KS_COMPACT_MEMORY_DONE,//paquete = [--] //KM indica a KS que finalizo compactacion.
+    //Liberacion de memoria
+    OP_KS_KM_SEGMENT_FREE_REQUEST,//paquete = [pid, id_segmento]
+    OP_KM_KS_MEM_FREE_DONE,
+
+    //desuspension de proceso
+    OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,
+    OP_KM_KS_UNSUSPEND_PROCESS_DONE,
+    OP_KM_KS_UNSUSPEND_PROCESS_FAIL,
+    //KS <-> SWAP
+    OP_SW_KS_SIZE, // paquete = [size_total_swap, size_block_swap]
+    OP_KS_KM_SUSPENDED_PROCESS,
+    // de MS a KM
+    OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
 
     // IO <-> Kernel Scheduler
-    OP_KS_IO_STDIN,
-    OP_KS_IO_STDIN_RESP,
-    OP_KS_IO_STDOUT,
-    OP_IO_STDOUT_DONE,
-    OP_KS_IO_SLEEP,
-    OP_KS_IO_SLEEP_DONE,
+    OP_KS_IO_STDIN, //paquete = [pid,tamanio_texto_a_obtener]
+    OP_IO_KS_STDIN_RESP,//paquete = [pid,texto_obtenido]
+
+    OP_KS_IO_STDOUT, //paquete = [pid,texto_a_mostrar]
+    OP_IO_KS_STDOUT_DONE,//paquete = [pid]
+
+    OP_KS_IO_SLEEP, //paquete = [pid, sleep_ms]
+    OP_IO_KS_SLEEP_DONE, //paquete = [pid]
+
     OP_IO_KS_REGISTER,
 
     // SWAP <-> KM
