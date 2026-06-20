@@ -1,0 +1,67 @@
+se penso que para que la cpu manipule datos de memory Stick
+utilize a kernel memory de intermediario, ya que (creo) tiene
+registro de los mem sticks conectados
+
+flujo 
+ ->OP_CPU_KM_MOVE_IN_VAL_REQUEST | por parte del CPU -> kernel_Memory
+ se envia una direccion fisica
+ pense en algo como que kernel_Memory tenia una tabla tipo:
+
+ [S1|S2|S3|S4.......SN] DONDE CADA S ES UN SEGMENTO Y PODRIA SER UNA ESTRUCTURA tipo
+ struct{
+    tamaño,
+    orden de llegada
+ }
+
+ y me imagino una ram tipo 
+ [S1|S2|S3|S4.......SN], yo le paso una estructura asi 
+ struct{
+    direccion fisica,
+    tamaño de lo que quiero que copies a partir de esa direccion
+ } o en general un flujo [DIRECCION FISICA|TAMAÑO A PASAR],
+ me retorna lo que quieria que copie y listo 
+
+ =======================================================================
+ SE PEDIA QUE ADEMAS DEL CONTEXTO SE PASE UNA TABLA DE SEGMENTOS POR PARTE DE KERNEL MEMORY en el cod_op OP_KM_CPU_CONTEXT_REQUEST_RESP
+
+
+   t_exec_context* contexto_recibido = deserializar_t_exec_context(list_get(valores, 1));
+
+                //========TABLA DE SEGMENTOS=================
+                // talba_de_segmentos = list_get(valores,2);
+
+                // //=======IDEA================================
+                // EJEMPLO
+
+                // TABLA
+                // ________________________________________________
+
+                // [SEGMENTO | BASE | LIMITE]
+                // [  0      |  0   |   100 ]
+                // [  1      |  300 |   200 ]
+                // [  2      |  800 |   150 ]
+
+                // talba_de_segmentos = [seg0|seg1,seg2]
+
+                // seg1 {
+                //     base = 300;
+                //     limite = 200;
+                // }
+                // ________________________________________________
+
+                // LIST = [0,1,2]
+                //===========================================
+                
+                la tabla podria ser una lista de struct
+
+
+==========================================================
+segment fault
+
+CPU -> KS 
+le paso pid con el cod_op SEGMENT FAULT 
+
+CPU -> KM
+le paso el contexto actualizado con el con_op OP_CPU_KM_CONTEXT_UPDATE
+
+==========================================================

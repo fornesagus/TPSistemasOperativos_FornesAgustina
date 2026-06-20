@@ -15,8 +15,8 @@
 
 #include "conexion.h"
 #include "protocolo.h"
-
-
+#include <semaphore.h>
+#include <math.h>
 
 
 typedef enum
@@ -69,24 +69,44 @@ struct t_instruccion {
     t_operando operandos[2];
     t_exec_fn funcion;
 };
+
+typedef struct
+{
+    int base;
+    int limite;
+}segment;
+
+typedef struct
+{
+    void* registro;
+    int tam;
+}instruccion_mov_in;
+
+
 //================================================
 
 
 
 
 
-void* conexion_kernel_memory(void* args);
-void* conexion_memory_stick(void* args);
-void* conexion_kernel_scheduler(void* args);
 
-int enviar_contexto_a_kernel_memory(void);
-void actualizar_contexto_ejecucion(t_exec_context* contexto_recibido);
 
-void* ejecutar_ciclo_intruccion(void* args);
-void fetch(void);
-void decode(void);
-void execute(void);
-void check_interrupt(void);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
