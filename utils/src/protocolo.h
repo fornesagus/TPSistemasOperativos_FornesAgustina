@@ -73,6 +73,9 @@ typedef enum
     OP_CPU_KM_SET_CONTEXTO, // paquete = [pid, [PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ]
     OP_KM_CPU_SET_CONTEXTO_DONE,
 
+    OP_CPU_KM_SEGMENT_REQUEST, // [base, limite]
+    OP_CPU_KM_SEGMENT_REQUEST_RESP,
+
     // Para ver ESpacio libre
     OP_CPU_KM_GET_FREE,
     OP_KM_CPU_FREE_RESP,
