@@ -577,7 +577,8 @@ void* atender_cpu(void* args) {
     int socket_cliente = cliente_args->socket_cliente;
     t_log* logger = cliente_args->logger;
 
-    //TODO: falta log obligatorio con el ID del cpu
+
+    int id_cpu = -1; //
 
     //Recibir y manejar solicitudes en un bucle infinito
     while (1)
@@ -600,6 +601,18 @@ void* atender_cpu(void* args) {
 
         switch (cod_op)
         {
+            case OP_CPU_KM_CPU_ID_SEND: {
+                t_list* paquete_data = recibir_paquete(socket_cliente);
+
+                id_cpu = *((int*) list_get(paquete_data, 0));
+
+                log_info(logger, "## CPU %d Conectada", id_cpu);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+
+                break;
+            }
+            
             // CPU pide instrucción, nos pasa como valor el PC, y le respondemos con la instrucción correspondiente a ese PC.
             case OP_CPU_KM_INSTR_REQUEST: { 
                 log_info(logger, "Solicitud de instrucción recibida desde CPU");
@@ -614,7 +627,7 @@ void* atender_cpu(void* args) {
                     break;
                 }
 
-                usleep(g_instruction_delay * 1000);
+                usleep(instruction_delay * 1000);
 
                 log_info(logger, "## PID: %d - Obtener instruccion: %d - Instruccion: %s", pid, pc, instruccion);
                 t_paquete* resp = crear_paquete(OP_KM_CPU_INSTR_REQUEST_RESP, crear_buffer());
