@@ -15,12 +15,18 @@ int main(int argc, char* argv[]) {
 
     logger = log_create("io.log", "IO", true, LOG_LEVEL_INFO);
 
-    if(argc < 2) {
+    if(argc < 3) {
         log_error(logger, "Falta archivo de configuración");
         return EXIT_FAILURE;
     }
 
     t_config* config = config_create(argv[1]);
+    if(config == NULL)
+    {
+    log_error(logger, "No se pudo leer el archivo de configuración");
+    return EXIT_FAILURE;
+   }
+
     TIPO_IO= argv[2];// STDIN, STDOUT, SLEEP
 
     char* ip_kernel = config_get_string_value(config, "IP_KERNEL");
@@ -106,10 +112,13 @@ void funcion_io_stdin() {
 
             log_info(logger, "## PID: <%d> - Ingrese <%d> caracteres:", pid, N);//## PID: <PID> - Ingrese <CANTIDAD A LEER> caracteres:
             
+           
             if (fgets(input, sizeof(input), stdin) == NULL) {
-                log_error(logger, "Error leyendo stdin");
-                continue;
+            log_error(logger, "Error leyendo stdin");
+            list_destroy_and_destroy_elements(paquete, free);
+            continue;
             }
+
 
             // eliminar '\n' si existe
             input[strcspn(input, "\n")] = '\0';
@@ -118,6 +127,7 @@ void funcion_io_stdin() {
             void* buffer = calloc(1, N);
             if (buffer == NULL) {
                 log_error(logger, "Error reservando memoria");
+                list_destroy_and_destroy_elements(paquete, free);
                 continue;
             }
 
@@ -133,6 +143,7 @@ void funcion_io_stdin() {
 
             free(buffer);
             destruir_paquete(resp);
+            list_destroy_and_destroy_elements(paquete, free);
 
             log_info(logger, "## PID: <%d> - Fin de IO", pid);
         }

@@ -97,7 +97,7 @@ typedef enum
     OP_CPU_KM_WRITE_MEMORY_REQUEST,
     OP_CPU_KM_WRITE_MEMORY_REQUEST_RESP,
 
-    //Para mandar sycall al KS
+    // Para mandar sycall al KS
     OP_CPU_KS_MUTEX_CREATE_REQUEST,
     OP_CPU_KS_MUTEX_LOCK_REQUEST,
     OP_CPU_KS_MUTEX_UNLOCK_REQUEST,

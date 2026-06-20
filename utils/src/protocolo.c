@@ -186,4 +186,3 @@ t_exec_context* deserializar_t_exec_context (void* stream) {
 
 }
 
-

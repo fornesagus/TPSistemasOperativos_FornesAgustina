@@ -1,26 +1,73 @@
-#ifndef KERNEL_SCHEDULER_H
-#define KERNEL_SCHEDULER_H
+#ifndef KERNEL_SCHEDULER_H_
+#define KERNEL_SCHEDULER_H_
 
 #include <stdio.h>
-#include <stdbool.h>
 #include <stdlib.h>
+#include <stdbool.h>
 #include <pthread.h>
 #include <semaphore.h>
+#include <time.h>
 
 #include <commons/log.h>
 #include <commons/config.h>
-#include <commons/collections/queue.h>
 #include <commons/collections/list.h>
-#include <commons/collections/dictionary.h>
+#include <commons/collections/queue.h>
 
-#include "conexion.h"
 #include "protocolo.h"
+#include "conexion.h"
 
-// module_type permitidos[] = {
-//     MODULE_CPU,
-//     MODULE_IO
-// };
 
+t_config* config;
+
+// Variables globales compartidas
+extern t_log* logger;
+
+
+extern t_algoritmo_planificacion algoritmo_planificacion;
+extern char** algoritmos_cmn;
+extern int rr_quantum;
+extern int suspension_timeout;
+extern int conexion_memoria;
+
+extern int contador_pid;
+extern int contador_cpu;
+
+extern t_dictionary* g_pcb_table;
+
+
+extern t_queue_io* g_cola_io_sleep;
+extern t_queue_io* g_cola_io_stdin;
+extern t_queue_io* g_cola_io_stdout;
+extern t_list* g_colas_ready;
+extern t_list* cpus_conectadas;
+extern t_list* ios_conectadas;
+extern t_list* lista_mutex;
+
+extern t_queue* cola_new;
+extern t_queue* cola_ready;
+extern t_queue* cola_block;
+extern t_queue* cola_exit;
+
+extern pthread_mutex_t mutex_mutexes;
+extern pthread_mutex_t mutex_new;
+extern pthread_mutex_t mutex_ready;
+extern pthread_mutex_t mutex_block;
+extern pthread_mutex_t mutex_exec;
+extern pthread_mutex_t mutex_CPUs;
+extern pthread_mutex_t mutex_exit;
+extern pthread_mutex_t mutex_IOs;
+
+extern sem_t sem_procesos_new;
+extern sem_t sem_procesos_ready;
+extern sem_t sem_cpus_libres;
+
+
+
+// Prototipos generales
+void inicializar_estructuras(void);
+void finalizar_kernel(void);
+
+//Estructuras
 typedef enum {
     NEW,
     READY,
@@ -30,14 +77,27 @@ typedef enum {
     SUSP_BLOCK,
     EXIT
 } estadoProceso;
+//modificar los nombres de los structs
+typedef enum {
+    IO_STDIN,
+    IO_STDOUT,
+    IO_SLEEP
+} tipo_io_KS; 
 
+typedef enum {
+    FIFO,
+    RR,
+    CMN
+}t_algoritmo_planificacion;
 typedef struct {
     int pid;
     int pc;
     int prioridad;
     estadoProceso estado;
     char* path;
-} t_pcb;
+    t_list* mutex_poseidos; //recursos tomados.
+    struct timespec blocked_since; //guarda el instante en que se bloqueo.
+} t_pcb; //revisar. talvez un mutex por cada pcb? ya que puede ocurrir condicion de carrera al leer/cambiar el estado, solucion usar el mutex en cambiar_estado() y agregar un leer_estado().
 
 typedef struct {
     int id_cpu;
@@ -45,13 +105,10 @@ typedef struct {
     int socket_interrupt;
     bool libre;
     t_pcb* pcb_ejecutando;
+    int dispatch_id; // puede ser un timmer_id , pero la funcion es que en RR al hacer sleep verifique que corresponde.
 } t_cpu;
-//modificar los nombres de los structs
-typedef enum {
-    IO_STDIN,
-    IO_STDOUT,
-    IO_SLEEP
-} tipo_io_KS; 
+
+
 
 typedef struct {
     tipo_io_KS tipo;
@@ -62,47 +119,22 @@ typedef struct {
 
 typedef struct {
     char* nombre;
-    int pid;
+    int pid_proceso_actual;
     t_queue* cola_bloqueados;
 } t_mutex_kernel;
 
-int generar_pid(void);
-t_pcb* crear_pcb(char* path, int prioridad);
-t_cpu* obtener_cpu_libre();
-char* estado_a_string(estadoProceso estado);
-void avisar_creacion_proceso_a_memoria(t_pcb* pcb);
 
+typedef struct {
+    t_queue* queue;
+    t_algoritmo_planificacion algoritmo;
+    pthread_mutex_t mutex;
+}t_queue_ready;
 
-void* atender_cpu(void* arg);
-void* atender_io(void* arg);//hacerlos!
-
-void* planificador_largo_plazo(void* arg);
-void* planificador_corto_plazo(void* arg);
-void* reloj_quantum(void* arg);
-
-void cambiar_estado(t_pcb* pcb, estadoProceso nuevo_estado);
-void interrumpir_cpu_por_quantum(t_cpu* cpu, int pid);
-void enviar_dispatch_a_cpu(t_cpu* cpu, t_pcb* pcb);
-void liberar_cpu(t_cpu* cpu);
-
-void manejar_exit(t_cpu* cpu);
-void manejar_quantum_completo(t_cpu* cpu);
-void manejar_io_desde_cpu(t_cpu* cpu);
-void manejar_init_proc(t_cpu* cpu);
-
-void manejar_sleep(t_cpu* cpu);
-void manejar_stdin(t_cpu* cpu);
-void manejar_stdout(t_cpu* cpu);
-
-tipo_io_KS tipo_io_desde_string(char* tipo);
-void bloqueado_io(t_cpu* cpu);
-void finalizar_io(t_io_kernel* io);
-t_io_kernel* io_libre(tipo_io_KS tipo);
-
-void manejar_mutex_create(t_cpu* cpu);
-void manejar_mutex_lock(t_cpu* cpu);
-void manejar_mutex_unlock(t_cpu* cpu);
-t_mutex_kernel* buscar_mutex(char* nombre);
+typedef struct {
+    t_queue* queue;
+    tipo_io_KS tipo_io;
+    pthread_mutex_t mutex;
+}t_queue_io;
 
 
 
