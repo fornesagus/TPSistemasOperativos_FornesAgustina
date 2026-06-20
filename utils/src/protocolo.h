@@ -121,13 +121,17 @@ typedef enum
     OP_KS_KM_NEW_PROCESS,      // paquete = [pid, size_proceso]
     OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
 
-    // operaciones con procesos
+    // Operaciones con procesos
     OP_KS_KM_CREATE_SEGMENT_REQUEST, // paquete = [id_segmento, size_segmento, id_proceso]
     OP_KM_KS_CREATE_SEGMENT_RESP,    // Paquete = [t_rta_creacion_segmento] (un num)
     OP_KS_KM_DELETE_SEGMENT_REQUEST, // paquete = [id_segmento, id_proceso]
     OP_KM_KS_DELETE_SEGMENT_RESP,    // paquete = [t_rta_eliminacion_segmento]
     OP_KS_KM_FINISH_PROCESS_REQUEST, // paquete = [pid]
     OP_KM_KS_FINISH_PROCESS_RESP,    // paquete = [t_rta_finalizacion_proceso]
+
+    //Suspension de proceso
+    OP_KS_KM_SUSPEND_PROCESS_REQUEST, // paquete = [pid]
+    OP_KM_KS_SUSPEND_PROCESS_RESP,    // paquete = [t_rta_suspension_proceso]
 
     // Compactacion
     OP_KM_KS_COMPACTACION_REQUEST,

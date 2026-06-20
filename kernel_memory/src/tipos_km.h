@@ -42,6 +42,14 @@ typedef enum {
     KM_FINALIZAR_PROCESO_NO_EXISTE = -1
 } t_rta_finalizacion_proceso;
 
+typedef enum {
+    KM_SUSPENDER_PROCESO_OK = 1,
+    KM_SUSPENDER_PROCESO_NO_EXISTE = -1,
+    KM_SUSPENDER_PROCESO_SWAP_NO_CONECTADO = -2,
+    KM_SUSPENDER_PROCESO_SIN_ESPACIO_SWAP = -3,
+    KM_SUSPENDER_PROCESO_ERROR_SWAP = -4
+} t_rta_suspension_proceso;
+
 typedef struct {
     //int PID; se supone que esta el la clave del diccionario, no hace falta que esté acá también, pero si se quiere poner no hay problema.
     char* path_instrucciones;
@@ -59,7 +67,6 @@ typedef struct {
     int socket_conexion; //socket de conexión con el memory stick.
     int size_memoria; //cantidad de memoria total que tiene la memoria.
     int base_fisica; //direccion global de la memoria, es donde comienza el stick.
-    
 } t_memory_stick;
 
 typedef struct {
@@ -68,7 +75,14 @@ typedef struct {
     int cant_segmentos;
     t_list* segmentos;
     int total_physical_memory;
-    
 }t_physical_memory;
+
+typedef struct {
+    int pid;
+    int id_segmento;
+    int size_segmento;
+    int cantidad_bloques;
+    t_list* bloques_swap; // Lista de int*
+} t_segmento_en_swap;
 
 #endif

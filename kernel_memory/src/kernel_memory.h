@@ -5,6 +5,8 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
+
 #include <commons/log.h>
 #include <commons/config.h>
 #include "tipos_km.h"
@@ -13,7 +15,10 @@
 
 extern e_algoritmo_asignacion algoritmo_asignacion;
 extern int segment_max_size;
-extern t_swap* swap; 
+extern t_swap* g_swap; 
+extern t_list* tabla_segmentos_swap;
+extern bool* bloques_swap_ocupados;
+extern int cantidad_bloques_swap;
 extern t_physical_memory* physical_memory; //representa la memoria física total del sistema, incluyendo los memory sticks conectados, con su cantidad total de memoria y la lista de memorias conectadas.
 extern char* scripts_basepath;
 extern t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
