@@ -1,7 +1,7 @@
 #ifndef PLANIFICACION_H_
 #define PLANIFICACION_H_
 
-#include "kernel_scheduler.h"
+#include "ks_types.h"
 #include "syscalls.h"
 
 typedef struct {
@@ -10,6 +10,7 @@ typedef struct {
 } t_quantum_args;
 
 t_quantum_args* t_quantum_args_create (t_cpu* cpu, int dispatch_id);
+
 //Funciones Proceso
 t_pcb* crear_pcb(char* path, int prioridad);
 char* estado_a_string(estadoProceso estado);
@@ -27,15 +28,14 @@ void *planificador_mediano_plazo(void *arg);
 void* planificador_corto_plazo(void* arg);
 void* reloj_quantum(void *arg);
 
-t_st_scheduler_request* t_st_scheduler_request_create(int code, void* arg );
-t_st_scheduler_request* pop_cola_st_scheduler();
-void push_cola_st_scheduler(t_st_scheduler_request* request);
 
 //Funciones CPU
 t_cpu* obtener_cpu_libre(void);
 void liberar_cpu(t_cpu* cpu);
+void bloquear_cpu(t_cpu* cpu);
 void enviar_dispatch_a_cpu(t_cpu* cpu, t_pcb* pcb);
 void interrumpir_cpu_por_quantum(t_cpu* cpu, int pid);
+t_cpu* get_cpu_por_pid(int pid);
 
 //Funciones Colas Ready
 void inicializar_colas_ready(char** algoritmos_cmn);

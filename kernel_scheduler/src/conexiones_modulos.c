@@ -1,4 +1,5 @@
 #include "conexiones_modulos.h"
+#include "kernel_scheduler.h"
 #include "planificacion.h"
 #include "syscalls.h"
 #include "mutex_KS.h"
@@ -42,26 +43,9 @@ void *atender_cpu(void *arg)
                 manejar_quantum_completo(cpu);
                 break;
             }
-            case OP_CPU_KS_SLEEP_REQUEST:{
-                manejar_sleep(cpu);
-                break;
-            }
-            case OP_CPU_KS_STDIN_REQUEST:{
-                manejar_stdin(cpu);
-                break;
-            }
-            case OP_CPU_KS_STDOUT_REQUEST:{
-                manejar_stdout(cpu);
-                break;
-            }
-            case OP_CPU_KS_INIT_PROC_REQUEST:{
-                manejar_init_proc(cpu);
-                break;
-            }
-            case OP_CPU_KS_EXIT_REQUEST:{
-                manejar_exit(cpu);
-                break;
-            }
+
+            //PEDIDOS DE SYSCALLS
+            
             case OP_CPU_KS_MUTEX_CREATE_REQUEST:{
                 manejar_mutex_create(cpu);
                 break;
@@ -74,41 +58,56 @@ void *atender_cpu(void *arg)
                 manejar_mutex_unlock(cpu);
                 break;
             }
-        
+            case OP_CPU_KS_MEM_ALLOC_REQUEST:{
+                manejar_mem_alloc(cpu)
+
+                break;
+            } 
             case OP_CPU_KS_MEM_FREE_REQUEST:{
                 //enviar pedido a memoria
 
                 break;
             }
-            case OP_CPU_KS_INTERRUPT:{
+            case OP_CPU_KS_SLEEP_REQUEST:{
+                manejar_sleep(cpu);
+                break;
+            }
+            case OP_CPU_KS_STDOUT_REQUEST:{
+                manejar_stdout(cpu);
+                break;
+            }
+            case OP_CPU_KS_STDIN_REQUEST:{
+                manejar_stdin(cpu);
+                break;
+            }
+            
+            case OP_CPU_KS_EXIT_REQUEST:{
+                manejar_exit(cpu);
+                break;
+            }
+            case OP_CPU_KS_INIT_PROC_REQUEST:{
+                manejar_init_proc(cpu);
+                break;
+            }
+            
+        //CONFIRMACIONES DE INTERRUPCIONES
+           
+            case OP_CPU_KS_INTERRUPT_QUANTUM:{
+                interrumpir_proceso(cpu->pcb_ejecutando);
+                break;
+            }
+            case OP_CPU_KS_INTERRUPT_PREEMTION:{
                 t_list* paquete_data=recibir_paquete(socket_cpu);
                 int pid=*(int*)list_get(paquete_data,0);
-                int motivo=*(int*)list_get(paquete_data,1);
-                t_pcb* pcb= get_pcb_por_id(pid);
+                int pid_best=*(int*)list_get(paquete_data,1);
+                desalojar_proceso(pid_best,cpu);
 
-                switch (motivo)
-                {
-                case FIN_QUANTUM:{
-                    t_st_scheduler_request* request= t_st_scheduler_request_create(INTERRUPTION_QUANTUM_DONE,pcb);
-                    push_cola_st_scheduler(request);
-                    break;
-                }
-                case DESALOJO_PRIORIDAD:{
-                    int pid_best=*(int*)list_get(paquete_data,2);
-                    t_list* args= list_create();
-                    list_add(args,cpu);
-                    list_add(pid_best);
-                    //la lista no se libera, la libera el st_cheduler.
-                    t_st_scheduler_request* request= t_st_scheduler_request_create(INTERRUPTION_PREEMTION_DONE,args);
-                    push_cola_st_scheduler(request);
-                    break;
-                }
-                case COMPACTACION:{
-                    t_st_scheduler_request* request= t_st_scheduler_request_create(INTERRUPTION_COMPACTATION_DONE,pcb);
-                    push_cola_st_scheduler(request);
-                    break;
-                }
-                list_destroy_and_destroy_elements(valores, free);
+                break;
+            }     
+            case OP_CPU_KS_INTERRUPT_COMPACTATION:{
+                bloquear_cpu(cpu);
+                //revisar.implementar forma de avisar al hilo que maneja las compactaciones
+                break;
             }
             default:{
                 log_error(logger, "Opcode no reconocido desde CPU: %d", cod_op);
@@ -116,7 +115,7 @@ void *atender_cpu(void *arg)
             }
         }
     }
-    }
+    
     close(socket_cpu);
     return NULL;
 }
@@ -275,10 +274,7 @@ void* atender_kernel_memory (void* arg){
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
 
-                t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
-                push_cola_st_scheduler(request);
-
-                t_syscall_destroy(pcb->syscall);
+                desbloquear_proceso(pcb);
                 pcb->syscall=NULL;
 
                 list_destroy_and_destroy_elements(paquete_data,free);
@@ -295,10 +291,7 @@ void* atender_kernel_memory (void* arg){
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
-                t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
-                push_cola_st_scheduler(request);
-
-                t_syscall_destroy(pcb->syscall);//tal vez pasar directamente el pcb?
+                desbloquear_proceso(pcb);
                 pcb->syscall=NULL;
 
                 break;
@@ -307,7 +300,7 @@ void* atender_kernel_memory (void* arg){
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
-                //logica //revisar. Que se debe hacer? se manda a exit?, se bloquea ? si se bloquea como lo despertamos despues.
+                //revisar. terminar_proceso(pcb);
                 break;
             }
             case OP_KM_KS_NEW_STICK_MEMORY:{
@@ -324,8 +317,7 @@ void* atender_kernel_memory (void* arg){
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
-                t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
-                push_cola_st_scheduler(request);
+                desbloquear_proceso(pcb);
                 list_destroy_and_destroy_elements(paquete,free);
 
                 t_pcb* pcb_2 =queue_peek(lista_procesos_susp);
@@ -346,7 +338,7 @@ void* atender_kernel_memory (void* arg){
             }
 
             case OP_KM_KS_UNSUSPEND_PROCESS_FAIL:{
-                
+                //revisar,preguntar qu se hace;
             }
             
 

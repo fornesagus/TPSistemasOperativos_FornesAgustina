@@ -1,6 +1,6 @@
 #ifndef KERNEL_SCHEDULER_H_
 #define KERNEL_SCHEDULER_H_
-
+#include "protocolo.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -11,100 +11,14 @@
 #include <commons/config.h>
 #include <commons/collections/list.h>
 #include <commons/collections/queue.h>
-#include "protocolo.h"
-#include "conexion.h"
 #include "syscalls.h"
+#include "ks_types.h"
 
 // Prototipos generales
 void inicializar_estructuras(void);
 void finalizar_kernel(void);
 
-//Estructuras
-typedef enum {
-    REPLANIFICAR,
-    BLOCK_PROCESS,
-    UNBLOCK_PROCESS,
-    INTERRUPTION_QUANTUM_CONFIRMED,
-    PREEMTION,
-    INTERRUPTION_COMPACTATION_CONFIRMED,
-    COMPACTATION_FINISH
-
-} code_st_scheduler;
-
-typedef struct{
-    code_st_scheduler code;
-    void* arg;
-}t_st_scheduler_request;
-
-typedef enum {
-    NEW,
-    READY,
-    EXEC,
-    BLOCK,
-    SUSP_READY,
-    SUSP_BLOCK,
-    EXIT
-} estadoProceso;
-//modificar los nombres de los structs
-typedef enum {
-    IO_STDIN,
-    IO_STDOUT,
-    IO_SLEEP
-} tipo_io_KS; 
-
-typedef enum {
-    FIFO,
-    RR,
-    CMN
-}t_algoritmo_planificacion;
-typedef struct {
-    t_queue* queue;//dentro tiene t_pedido_io
-    tipo_io_KS tipo_io;
-    pthread_mutex_t mutex;
-}t_queue_io;
-typedef struct t_pcb {
-    int pid;
-    int pc;
-    int prioridad_original;
-    int prioridad_actual;
-    estadoProceso estado;
-    char* path;//direccion relativa donde se encunetran sus intrucciones (util para KM)
-    t_list* mutex_poseidos; //recursos tomados.(necesario para herencia de prioridades y manejar mutex)
-    struct timespec blocked_since; //guarda el instante en que se bloqueo.
-    struct timespec suspended_since; //guarda el instante en que se suspendio.
-    struct t_cpu* cpu;//si esta en EXEC este es el CPU que lo ejecuta
-    t_syscall* syscall;
-} t_pcb; //revisar. talvez un mutex por cada pcb? ya que puede ocurrir condicion de carrera al leer/cambiar el estado, solucion usar el mutex en cambiar_estado() y agregar un leer_estado().
-
-typedef struct t_cpu {
-    int id_cpu;
-    int socket_dispatch;
-    int socket_interrupt;
-    bool libre;
-    t_pcb* pcb_ejecutando;
-    int dispatch_id; // puede ser un timmer_id , pero la funcion es que en RR al hacer sleep verifique que corresponde.
-} t_cpu;
-
-
-typedef struct {
-    tipo_io_KS tipo;
-    int socket;
-    bool libre;
-    t_pcb* pcb_bloqueado;
-} t_io_kernel;
-
-typedef struct {
-    char* nombre;
-    int pid_proceso_actual;
-    t_queue* cola_bloqueados;
-} t_mutex_kernel;
-
-typedef struct {
-    t_list* lista;
-    t_algoritmo_planificacion algoritmo;
-    pthread_mutex_t mutex;
-}t_list_ready;
-
+// Tipos compartidos en ks_types.h
 // Variables globales compartidas
 extern t_log* logger;
 

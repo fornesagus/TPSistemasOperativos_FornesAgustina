@@ -1,70 +1,11 @@
 #include "mutex_KS.h"
+#include "kernel_scheduler.h"
 #include "planificacion.h"
 #include "syscalls.h"
+#include <stdlib.h>
+#include <string.h>
 // REVISAR ESTAS FUNCIONES DE MUTEX
-void manejar_mutex_create(t_cpu *cpu)
-{
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
-    char *nombre = strdup((char *)list_get(valores, 1));
-    t_pcb* pcb= cpu->pcb_ejecutando;
 
-    pthread_mutex_lock(&mutex_mutexes);
-
-    t_mutex_kernel *existente = buscar_mutex(nombre);
-
-    if (existente != NULL)//intenta crear un mutex con nombre ya existente
-    {
-        pthread_mutex_unlock(&mutex_mutexes);
-        log_error(logger, "PID %d intentó crear mutex [%s] con nombre ya existente", pcb->pid, nombre);
-        free(nombre);
-        list_destroy_and_destroy_elements(valores, free);
-        return;
-    }
-
-    t_mutex_kernel *nuevo = malloc(sizeof(t_mutex_kernel));
-    nuevo->nombre = strdup(nombre);
-    nuevo->pid_proceso_actual = -1;
-    nuevo->cola_bloqueados = queue_create();
-    list_add(lista_mutex, nuevo);
-
-    pthread_mutex_unlock(&mutex_mutexes);
-
-    log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", cpu->pcb_ejecutando->pid);
-
-    free(nombre);
-    list_destroy_and_destroy_elements(valores, free);
-}
-
-void manejar_mutex_lock(t_cpu *cpu)
-{
-    t_pcb *pcb = cpu->pcb_ejecutando;
-
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
-    char *nombre = strdup((char *)list_get(valores, 1));
-
-    //bloquear_proceso(pcb); //puede pasar a BLOCK o READY, eso se decide al manejar la syscall.
-    liberar_cpu(cpu);
-
-    log_info(logger, "## (%d) - Solicitó syscall: MUTEX_LOCK", cpu->pcb_ejecutando->pid);
-    t_syscall* syscall= syscall_mutex_create(pcb->pid,cpu->id_cpu,SYSCALL_MUTEX_LOCK,nombre);
-    push_cola_pedidos_syscalls(syscall);
-
-    list_destroy_and_destroy_elements(valores, free);
-}
-
-void manejar_mutex_unlock(t_cpu *cpu)
-{
-    t_pcb *pcb = cpu->pcb_ejecutando;
-
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
-    char *nombre = strdup((char *)list_get(valores, 1));
-
-    log_info(logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK", cpu->pcb_ejecutando->pid);
-    t_syscall* syscall= syscall_mutex_create(pcb->pid,cpu->id_cpu,SYSCALL_MUTEX_UNLOCK,nombre);
-    push_cola_pedidos_syscalls(syscall);
-    
-    list_destroy_and_destroy_elements(valores, free);
-}
 
 t_mutex_kernel *buscar_mutex(char *nombre)
 {

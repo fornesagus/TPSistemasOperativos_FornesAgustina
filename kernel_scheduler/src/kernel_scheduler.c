@@ -1,8 +1,10 @@
+
 #include "kernel_scheduler.h"
-#include "planificacion.h"
 #include "conexiones_modulos.h"
 #include "mutex_KS.h"
+#include "conexion.h"
 
+#include "planificacion.h"
 t_log *logger;
 
 t_algoritmo_planificacion algoritmo_planificacion;
