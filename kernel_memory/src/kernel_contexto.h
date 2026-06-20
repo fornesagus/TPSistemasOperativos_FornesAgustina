@@ -1,0 +1,21 @@
+
+#ifndef KERNEL_CONTEXTO_H
+#define KERNEL_CONTEXTO_H
+
+#include "kernel_memory.h"
+
+t_registros_cpu* obtener_contexto_ejecucion(int pid, t_log* logger);
+
+void actualizar_contexto_ejecucion(
+    int pid,
+    t_registros_cpu* registros,
+    t_log* logger
+);
+
+void enviar_contexto_a_cpu(
+    int socket,
+    t_log* logger,
+    t_registros_cpu* registros
+);
+
+#endif
