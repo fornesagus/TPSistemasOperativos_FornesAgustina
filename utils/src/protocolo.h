@@ -92,6 +92,7 @@ typedef enum
 
     // CPU <-> Kernel Scheduler--------------------------------------------------------
     OP_KS_CPU_DISPATCH,
+    OP_CPU_KS_CPU_ID_SEND,
     //INTERRUPCIONES
     
     //tal vez proponer lo siguiente -> OP_CPU_KS_INTERRUPT //paquete = [pid,motivo,dato1,dato2]  y se maneja con un switch extra.
@@ -137,7 +138,7 @@ typedef enum
 
     /// Escritura
     OP_KS_KM_WRITE,//paquete = [pid, texto_a_escribir, dir_fisica]
-    OP_KM_KS_WRITE_DONE, //paquete = [pid]
+    OP_KM_KS_MEMORY_WRITE_DONE, //paquete = [pid]
 
     // Lectura memoria
     OP_KS_KM_MEMORY_READ,      // paquete=[pid, direccion_logica, size_a_leer] → respuesta con paquete = [datos_leidos]
@@ -162,13 +163,10 @@ typedef enum
     OP_KS_KM_COMPACTACION_READY,
     OP_KM_KS_COMPACTACION_FINISHED,
 
-    // KS <-> SWAP
-    OP_SW_KS_SIZE, // paquete = [size_total_swap, size_block_swap]
-
-    // MS <-> KM
-    OP_MS_KM_SIZE, // paquete = [size_memoria stick]
-
-    OP_KM_MS_WRITE,      // paquete = [dir_fisica, size_a_escribir , datos_a_escribir]
+    
+    
+    OP_KS_KM_MEMORY_WRITE,
+    OP_KM_MS_MEMORY_WRITE,      // paquete = [dir_fisica, size_a_escribir , datos_a_escribir]
     OP_MS_KM_WRITE_ACK,  // Respuesta de escritura OK
     OP_MS_KM_WRITE_FAIL, // escritura fallida
 
@@ -216,7 +214,7 @@ typedef enum
     OP_SW_KM_LECTURA_BLOQUE_RESP,  // paquete = [datos_bloque]
     OP_KM_SW_ESCRITURA_BLOQUE,     // paquete = [nro_bloque, datos_bloque]
     OP_SW_KM_ESCRITURA_BLOQUE_ACK, // paquete = [nro_bloque]
-
+    OP_SW_KM_SIZE,
     // Para manejar desconecion 
     OP_MS_DISCONNECT,
 
@@ -227,7 +225,7 @@ typedef enum
     OP_SEGMENT_FAULT,
 
     // mandar pid cpu -> ks por sycall
-    OP_CPU_KS_SEND_PID  //paquete = [PID]
+   
 
 
 } op_code;

@@ -758,7 +758,7 @@ void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
 
 int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_datos, int size)
 {
-    t_paquete* paquete = crear_paquete(OP_KM_MS_WRITE, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_KM_MS_MEMORY_WRITE, crear_buffer());
 
     agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
     agregar_a_paquete(paquete, &size, sizeof(int));

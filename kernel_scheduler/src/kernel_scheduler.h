@@ -132,7 +132,7 @@ extern pthread_mutex_t mutex_cola_pedidos_syscalls;//protege cola de syscalls
 extern pthread_mutex_t mutex_cola_pedidos_st_scheduler;
 
 extern pthread_cond_t cond_cola_block;
-pthread_mutex_t mutex_compactacion_finalizada;
+extern pthread_mutex_t mutex_compactacion_finalizada;
 
 extern sem_t sem_procesos_new;
 extern sem_t sem_procesos_ready;

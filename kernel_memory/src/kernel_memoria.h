@@ -15,13 +15,7 @@ void agregar_memoria_a_lista(
     int socket_cliente
 );
 
-typedef struct {
-    int id;
-    int socket_conexion; //socket de conexión con el memory stick.
-    int size_memoria; //cantidad de memoria total que tiene la memoria.
-    int base_global; //direccion global de la memoria, es donde comienza el stick.
-    
-} t_memory_stick;
+
 
 
 #endif

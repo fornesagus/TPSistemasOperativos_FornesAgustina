@@ -162,7 +162,6 @@ void* serializar_t_exec_context (t_exec_context* registros) {
     memcpy(stream + sizeof(uint32_t)*4 + 4*sizeof(uint8_t), &registros->EDX, sizeof(uint32_t));
     memcpy(stream + sizeof(uint32_t)*5 + 4*sizeof(uint8_t), &registros->SI, sizeof(uint32_t));
     memcpy(stream + sizeof(uint32_t)*6 + 4*sizeof(uint8_t), &registros->DI, sizeof(uint32_t));
-
     return stream;
 }
 

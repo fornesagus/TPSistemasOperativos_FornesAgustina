@@ -164,6 +164,7 @@ void* conexion_kernel_memory (void* args) {
                 t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
                 uint32_t pid = *(uint32_t*)list_get(valores, 0);
                 t_exec_context* contexto_recibido = deserializar_t_exec_context(list_get(valores, 1));
+                //revisar. Usar list_get()
 
                 if (pid != g_pid_actual) {
                     log_warning(logger, "El PID recibido en la respuesta de contexto no coincide con el PID actual. Se ignorará esta respuesta.");

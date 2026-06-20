@@ -105,7 +105,7 @@ t_rta_creacion_segmento manejar_compactacion(int socket_scheduler, int id_proces
 
 }
 
-bool solicitud_desalojo_para_compactacion(int socket_scheduler, int id_proceso, t_log* logger) {
+bool solicitar_desalojo_para_compactacion(int socket_scheduler, int id_proceso, t_log* logger) {
     t_paquete* paquete = crear_paquete(
         OP_KM_KS_COMPACTACION_REQUEST,
         crear_buffer()

@@ -268,7 +268,7 @@ void* atender_kernel_memory (void* arg){
                 list_destroy_and_destroy_elements(paquete_data,free);
                 break;
             }
-            case OP_KM_KS_WRITE_DONE:{//respúesta de memoria ante pedido de escritura provocado por syscalls io_stdin
+            case OP_KM_KS_MEMORY_WRITE_DONE:{//respúesta de memoria ante pedido de escritura provocado por syscalls io_stdin
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);

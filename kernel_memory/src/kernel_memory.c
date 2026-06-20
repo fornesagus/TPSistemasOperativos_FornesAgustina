@@ -12,7 +12,7 @@ t_physical_memory* physical_memory; //representa la memoria física total del si
 char* scripts_basepath;
 t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
 t_dictionary* diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
-
+t_list* lista_memorias;
 int instruction_delay;
 int compaction_delay;
 

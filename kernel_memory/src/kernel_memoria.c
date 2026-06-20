@@ -6,7 +6,7 @@ int socket_cliente_scheduler; // Variable global para almacenar el socket del Ke
 
 int base_fisica_global = 0; // Variable global para asignar la dirección física global a cada memoria conectada, se va incrementando a medida que se conectan memorias nuevas.
 
-int siguiente_id_stick_memory = 0; // Variable global para asignar IDs únicos a las memorias conectadas.
+//int siguiente_id_stick_memory = 0; // Variable global para asignar IDs únicos a las memorias conectadas.
 
 
 void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_cliente) {
@@ -18,7 +18,7 @@ void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_
     //seccion critica
     memoria->size_memoria = *cantidad_memoria;
     memoria->socket_conexion = socket_cliente;
-    memoria->base_global = base_fisica_global;
+    memoria->base_fisica = base_fisica_global;
     base_fisica_global += *cantidad_memoria; // Actualizamos la dirección física global para la próxima memoria que se conecte.
 
     list_add(lista_memorias, memoria); 

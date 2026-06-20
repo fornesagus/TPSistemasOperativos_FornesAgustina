@@ -25,6 +25,7 @@ extern t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PC
 extern t_dictionary* diccionario_programas; // Diccionario para almacenar las instrucciones de cada proceso, con el PID como clave.
 extern int instruction_delay;
 extern int compaction_delay;
+extern t_list* lista_memorias;
 
 //estructura para mandar argumentos al hilo de atención a clientes, que incluye el socket del cliente y el logger.
 typedef struct {

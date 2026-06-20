@@ -150,7 +150,7 @@ void* atender_kernel_memory(void* args)
 
         switch (cod_op)
         {
-            case OP_KM_MS_WRITE:
+            case OP_KM_MS_MEMORY_WRITE:
                 atender_write_memory_stick(socket_cliente, datos_stick);
                 break;
 
@@ -189,7 +189,7 @@ void* atender_cliente(void* args)
 
         switch (cod_op)
         {
-            case OP_KM_MS_WRITE:
+            case OP_KM_MS_MEMORY_WRITE:
                 atender_write_memory_stick(socket_cliente, datos_stick);
                 break;
 

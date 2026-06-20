@@ -1,6 +1,7 @@
 # include "kernel_instrucciones.h"
 # include "kernel_memory.h"
 
+/*
 
 char* obtener_instruccion(int pid, int pc, t_log* logger) {
     // Aquí iría la lógica para obtener la instrucción correspondiente al PC recibido del CPU.
@@ -15,7 +16,7 @@ char* obtener_instruccion(int pid, int pc, t_log* logger) {
     }
     return (char*)list_get(programa->instrucciones, pc);
 }
-
+*/
 void enviar_intruccion_a_cpu(int socket_cliente, t_log* logger, char* instruccion) {
     t_paquete* paquete = crear_paquete(2, crear_buffer()); //Código de operación para enviar instrucción al CPU //Revisar
     agregar_a_paquete(paquete, instruccion, strlen(instruccion) + 1); // +1 para incluir el carácter nulo de fin de cadena
@@ -48,7 +49,7 @@ void agregar_instrucciones_a_diccionario(int pid, char* path_instrucciones, t_lo
         if (instruccion == NULL) {
             log_error(logger, "No se pudo asignar memoria para una instrucción del proceso %d", pid);
             fclose(archivo);
-            dictionary_put(diccionario_instrucciones, string_itoa(pid), programa);
+            dictionary_put(diccionario_programas, string_itoa(pid), programa);
             return;
         }
         list_add(programa->instrucciones, instruccion);
