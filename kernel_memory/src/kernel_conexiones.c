@@ -375,6 +375,24 @@ void* atender_kernel_scheduler(void* args) {
 
                 break;
             }
+            case OP_KS_KM_SUSPEND_PROCESS_REQUEST: {
+                t_list* paquete_data = recibir_paquete(socket_conexion);
+
+                int pid = *((int*) list_get(paquete_data,0));
+
+                t_rta_suspension_proceso resultado = suspender_proceso(pid, logger);
+
+                informar_resultado_suspension(resultado, pid, logger);
+
+                t_paquete* respuesta = crear_paquete(OP_KM_KS_SUSPEND_PROCESS_RESP, crear_buffer());
+
+                agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_suspension_proceso));
+                enviar_paquete(respuesta, socket_conexion);
+                destruir_paquete(respuesta);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+                break;
+            }
             case OP_KS_KM_MEMORY_WRITE: {
                 t_list* paquete_escritura = recibir_paquete(socket_conexion);
 
@@ -536,10 +554,10 @@ void* atender_swap(void* args) {
             t_list* paquete_data = recibir_paquete(socket_conexion);
             int* size_total_swap = list_get(paquete_data,0);
             int* size_block_swap = list_get(paquete_data,1);
-            g_swap = t_swap_create(socket_conexion, *size_total_swap, *size_block_swap);
+            swap = t_swap_create(socket_conexion, *size_total_swap, *size_block_swap);
             //avisamos al kernel_scheduler que se conectó el swap, para que pueda actualizar su información.
             log_info(logger, "## Swap de %d bytes Conectado", *size_total_swap);
-            g_swap= t_swap_create(socket_conexion,*size_total_swap,*size_block_swap);
+            swap= t_swap_create(socket_conexion,*size_total_swap,*size_block_swap);
             list_destroy_and_destroy_elements(paquete_data, free);
             break;   
         }

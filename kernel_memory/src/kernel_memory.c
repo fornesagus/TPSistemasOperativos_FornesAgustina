@@ -4,7 +4,10 @@
 //Variables Globales
 int segment_max_size;
 e_algoritmo_asignacion algoritmo_asignacion; //Algoritmo de asignación de memoria, por defecto BEST_FIT, se actualizará con el valor del config.
-t_swap* g_swap; 
+t_swap* swap;                     // Informacion del modulo swap conectado, (socket, tamanio total y del bloque)
+t_list* tabla_segmentos_swap;       // Tabla de segmentos suspendidos
+bool* bloques_swap_ocupados;
+int cantidad_bloques_swap;
 t_physical_memory* physical_memory; //representa la memoria física total del sistema, incluyendo los memory sticks conectados, con su cantidad total de memoria y la lista de memorias conectadas.
 char* scripts_basepath;
 t_dictionary* diccionario_procesos; // Diccionario para almacenar los "PCB" de los procesos en memoria, con el PID como clave.
@@ -35,6 +38,11 @@ int main(int argc, char* argv[]) {
     diccionario_procesos = dictionary_create();
     diccionario_programas = dictionary_create();
     physical_memory = t_physical_memory_new();
+
+    swap = NULL;
+    tabla_segmentos_swap = list_create();
+    bloques_swap_ocupados = NULL;
+    cantidad_bloques_swap = 0;
     
     
 

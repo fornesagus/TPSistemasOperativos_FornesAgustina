@@ -107,9 +107,6 @@ int add_memory_stick(t_memory_stick* new_memory_stick) {
     return 1;
 }
 
-
-
-
 t_memory_stick* get_memory_stick_por_direccion(int dir_fisica) {
 
     for(int i = 0; i < physical_memory->cant_memory_sticks; i++) {
@@ -210,6 +207,13 @@ bool matchea_segmento_id(t_segmento* segmento, int id_segmento) {
     return false;
 }
 
+bool segmento_menor_base(void* a, void* b) {
+    t_segmento* seg_a =(t_segmento*) a;
+    t_segmento* seg_b = (t_segmento*) b;
+
+    return seg_a->base_fisica <= seg_b->base_fisica;
+}
+
 t_segmento* find_segmento_de_proceso(int pid, int id_segmento) {
 
     char* pid_str = string_itoa(pid);
@@ -278,6 +282,8 @@ t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_
     return KM_DELETE_SEGMENTO_OK;
 }
 
+// PROCESOS
+
 t_rta_finalizacion_proceso finalizar_proceso(int pid) {
     char* pid_str = string_itoa(pid);
 
@@ -312,11 +318,202 @@ t_rta_finalizacion_proceso finalizar_proceso(int pid) {
     return KM_FINALIZAR_PROCESO_OK;
 }
 
-bool segmento_menor_base(void* a, void* b) {
-    t_segmento* seg_a =(t_segmento*) a;
-    t_segmento* seg_b = (t_segmento*) b;
+t_rta_suspension_proceso suspender_proceso(int pid, t_log* logger) {
+    if(swap == NULL || bloques_swap_ocupados == NULL) {
+        return KM_SUSPENDER_PROCESO_SWAP_NO_CONECTADO;
+    }
 
-    return seg_a->base_fisica <= seg_b->base_fisica;
+    char* pid_str = string_itoa(pid);
+
+    t_pcb_memoria* pcb = dictionary_get(diccionario_procesos, pid_str);
+
+    free(pid_str);
+
+    if(pcb == NULL) {
+        return KM_SUSPENDER_PROCESO_NO_EXISTE;
+    }
+
+    while(list_size(pcb->segmentos) > 0){
+        t_segmento* segmento = list_get(pcb->segmentos, 0);
+        
+        int cantidad_bloques = cantidad_bloques_necesarios(segmento->size);
+        t_list* bloques = reservar_bloques_swap(cantidad_bloques);
+
+        if(bloques == NULL) {
+            return KM_SUSPENDER_PROCESO_SIN_ESPACIO_SWAP;
+        }
+
+        int resultado_swap = copiar_segmento_a_swap(segmento, bloques, logger);
+
+        if(resultado_swap != 0){
+            liberar_bloques_swap(bloques);
+            list_destroy(bloques);
+
+            return KM_SUSPENDER_PROCESO_ERROR_SWAP;
+        }
+
+        t_segmento_en_swap* registro = malloc(sizeof(t_segmento_en_swap));
+
+        registro->pid = pid;
+        registro->id_segmento = segmento->id_segmento;
+        registro->size_segmento = segmento->size;
+        registro->cantidad_bloques = cantidad_bloques;
+        registro->bloques_swap = bloques;
+
+        list_add(tabla_segmentos_swap, registro);
+
+        eliminar_segmento_de_proceso(segmento->id_segmento, pid);
+    }
+
+    return KM_SUSPENDER_PROCESO_OK;
+}
+
+void informar_resultado_suspension(t_rta_suspension_proceso resultado, int pid, t_log* logger) {
+    switch(resultado){
+        case KM_SUSPENDER_PROCESO_OK:{
+            log_info(logger, "## PID: %d - Proceso Suspendido", pid);
+            break;
+        }
+        case KM_SUSPENDER_PROCESO_NO_EXISTE:{
+            log_error(logger, "PID: %d - No existe el proceso a suspender", pid);
+            break;
+        }
+        case KM_SUSPENDER_PROCESO_SWAP_NO_CONECTADO:{
+            log_error(logger, "PID: %d - SWAP no conectado", pid);
+            break;
+        }
+        case KM_SUSPENDER_PROCESO_SIN_ESPACIO_SWAP:{
+            log_error(logger, "PID: %d - Sin espacio disponible en SWAP", pid);
+            break;
+        }
+        case KM_SUSPENDER_PROCESO_ERROR_SWAP:{
+            log_error(logger, "PID: %d - Error al copiar segmentos a SWAP", pid);
+            break;
+        }
+    }
+}
+
+// SWAP
+
+int cantidad_bloques_necesarios(int size_segmento) {
+    int cantidad = size_segmento / swap->size_block;
+
+    if(size_segmento % swap->size_block !=0) {        // Siempre la cantidad de bloques tiene que ser entero
+        cantidad++;
+    }
+    
+    return cantidad;
+}
+
+t_list* reservar_bloques_swap(int cantidad_bloques) {
+    t_list* bloques = list_create();
+
+    for(int i = 0; i < cantidad_bloques_swap && list_size(bloques) < cantidad_bloques; i++) {
+        if(!bloques_swap_ocupados[i]) {
+            bloques_swap_ocupados[i] = true;
+
+            int* bloque = malloc(sizeof(int));
+            *bloque = i;
+
+            list_add(bloques, bloque);
+        }
+    }
+    
+    if(list_size(bloques) != cantidad_bloques) {    // No se pudo conseguir todo los bloques que se necesitaban
+            liberar_bloques_swap(bloques);          // Libera la lista, al destruye y devuelte null
+            list_destroy(bloques);                  // No se pudo guardar el segmento completo, entonces libero todo lo reservado
+            return NULL;                           
+    }
+
+    return bloques;
+}
+
+void liberar_bloques_swap(t_list* bloques){
+    for(int i = 0; i < list_size(bloques); i++) {
+        int* bloque = list_get(bloques, i);
+
+        bloques_swap_ocupados[*bloque] = false;
+
+        free(bloque);
+    }
+}
+
+int escribir_bloque_en_swap(int nro_bloque, void* datos_bloque) {
+    t_paquete* paquete = crear_paquete(OP_KM_SW_ESCRITURA_BLOQUE, crear_buffer());
+
+    agregar_a_paquete(paquete, &nro_bloque, sizeof(int));
+    agregar_a_paquete(paquete, datos_bloque, swap->size_block);
+
+    enviar_paquete(paquete, swap->socket_conexion);
+    destruir_paquete(paquete);
+
+    int respuesta = recibir_cod_op(swap->socket_conexion);
+
+    if(respuesta == OP_SW_KM_ESCRITURA_BLOQUE_ACK){
+        return 0;
+    }
+
+    return -1;
+}
+
+int copiar_segmento_a_swap(t_segmento* segmento, t_list* bloques, t_log* logger) {
+    void* buffer_segmento = malloc(segmento->size);
+
+    if(buffer_segmento == NULL) {
+        return -1;
+    }
+
+    t_acceso_memory_resultado lectura = read_physical_memory(
+        segmento->base_fisica,
+        segmento->size,
+        buffer_segmento,
+        logger
+    );
+
+    if(lectura != MEMORY_ACCESS_OK) {
+        free(buffer_segmento);
+        return -1;
+    }
+
+    int bytes_copiados = 0;
+
+    for(int i = 0; i < list_size(bloques); i++) {
+        int* nro_bloque = list_get(bloques, i);
+
+        void* buffer_bloque = calloc(1, swap->size_block);
+
+        if(buffer_bloque == NULL) {
+            free(buffer_segmento);
+            return -1;
+        }
+
+        int bytes_restantes = segmento->size - bytes_copiados;
+        int bytes_a_copiar = swap->size_block;
+
+        if(bytes_restantes < swap->size_block) {
+            bytes_a_copiar = bytes_restantes;
+        } else {
+            bytes_a_copiar = swap->size_block;
+        }
+
+        //Copia en el buffer del bloque desde la posicion en la que me quede
+        memcpy(buffer_bloque, (char*) buffer_segmento + bytes_copiados, bytes_a_copiar); 
+
+        int resultado = escribir_bloque_en_swap(*nro_bloque, buffer_bloque);
+
+        free(buffer_bloque);
+
+        if(resultado != 0) {
+            free(buffer_segmento);
+            return -1;
+        }
+
+        bytes_copiados += bytes_a_copiar;
+    }
+
+    free(buffer_segmento);
+    
+    return 0;
 }
 
 //ASIGNACION DE MEMORIA
@@ -449,9 +646,6 @@ int algoritmo_worst_fit(int size_segmento) {
 
     return peor_base;
 }
-
-
-
 
 //INSTRUCCIONES
 

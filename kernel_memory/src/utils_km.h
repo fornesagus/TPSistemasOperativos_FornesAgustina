@@ -38,6 +38,7 @@ t_segmento* find_segmento_de_proceso(int pid, int id_segmento);
 t_rta_creacion_segmento crear_segmento_a_proceso (int id_segmento, int size_segmento, int id_proceso);
 t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_proceso);
 t_rta_finalizacion_proceso finalizar_proceso(int pid);
+t_rta_suspension_proceso suspender_proceso(int pid, t_log* logger);
 
 int memoria_ocupada_total();
 int memoria_libre_total();
@@ -47,7 +48,7 @@ int buscar_hueco_libre(int size_segmento);
 bool segmento_menor_base(void* a, void* b);
 bool matchea_segmento_id(t_segmento* segmento, int id_segmento);
 
-
+void informar_resultado_suspension(t_rta_suspension_proceso, int pid, t_log* logger);
 
 
 // INICIALIZADORES Y CONSTRUCTORES
@@ -86,5 +87,12 @@ int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_sal
 
 //Compactación
 int compactar_memoria(t_log* logger);
+
+//Operaciones SWAP
+int cantidad_bloques_necesarios(int size_segmento);
+t_list* reservar_bloques_swap(t_list* bloques);
+void liberar_bloques_swap(t_list* bloques);
+int escribir_bloque_en_swap(int nro_bloque, void* datos_bloque);
+int copiar_segmento_a_swap(t_segmento* segmento, t_list* bloques, t_log* logger);
 
 #endif

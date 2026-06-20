@@ -15,7 +15,7 @@
 
 extern e_algoritmo_asignacion algoritmo_asignacion;
 extern int segment_max_size;
-extern t_swap* g_swap; 
+extern t_swap* swap; 
 extern t_list* tabla_segmentos_swap;
 extern bool* bloques_swap_ocupados;
 extern int cantidad_bloques_swap;
