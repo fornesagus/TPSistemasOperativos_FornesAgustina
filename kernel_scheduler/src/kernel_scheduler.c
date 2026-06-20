@@ -3,7 +3,6 @@
 #include "conexiones_modulos.h"
 #include "mutex_KS.h"
 #include "conexion.h"
-
 #include "planificacion.h"
 t_log *logger;
 
@@ -77,6 +76,7 @@ sem_t sem_pedidos_io_stdin;
 sem_t sem_pedidos_io_stdout;
 
 sem_t sem_pedidos_syscalls;
+sem_t sem_pedidos_replanificar;
 
 // ======== MAIN ========
 int modulos_permitidos[] = {

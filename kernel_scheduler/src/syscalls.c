@@ -1,7 +1,9 @@
-#include "syscalls.h"
-#include "kernel_scheduler.h"
 #include <stdlib.h>
 #include <string.h>
+#include "syscalls.h"
+#include "kernel_scheduler.h"
+#include "planificacion.h"
+
 
 //Funciones de manejo de syscalls
 void manejar_mutex_create(t_cpu *cpu)
@@ -16,7 +18,7 @@ void manejar_mutex_create(t_cpu *cpu)
 }
 void manejar_mutex_lock(t_cpu *cpu)
 {
-    t_pcb *pcb = cpu->pcb_ejecutando;
+    //t_pcb *pcb = cpu->pcb_ejecutando; //no se usa
 
     t_list *valores = recibir_paquete(cpu->socket_dispatch);
     char *nombre = strdup((char *)list_get(valores, 1));
@@ -29,7 +31,7 @@ void manejar_mutex_lock(t_cpu *cpu)
 
 void manejar_mutex_unlock(t_cpu *cpu)
 {
-    t_pcb *pcb = cpu->pcb_ejecutando;
+    //t_pcb *pcb = cpu->pcb_ejecutando; //no se usa
 
     t_list *valores = recibir_paquete(cpu->socket_dispatch);
     char *nombre = strdup((char *)list_get(valores, 1));
@@ -74,7 +76,6 @@ void manejar_mem_free(t_cpu* cpu){
         return;
     }
     int id_segmento = *(int *)list_get(valores, 0);
-    int size_segmento= *((int *)list_get(valores, 1));
 
     syscall_mem_free(cpu,id_segmento);
 
@@ -84,7 +85,7 @@ void manejar_mem_free(t_cpu* cpu){
 void manejar_sleep(t_cpu *cpu) {
     t_pcb *pcb = cpu->pcb_ejecutando;
     if (pcb == NULL) {
-        log_error(logger, "CPU %d pidió SLEEP pero no tenía PCB ejecutando", cpu->id_cpu); revisar. que hacer con los datos que quedaron.
+        log_error(logger, "CPU %d pidió SLEEP pero no tenía PCB ejecutando", cpu->id_cpu); //revisar. que hacer con los datos que quedaron.
         return;
     }
 
@@ -252,23 +253,7 @@ t_syscall* pop_cola_pedidos_syscalls(){
     return syscall;
 }
 
-t_syscall* t_sycall_create(t_syscall_code syscall_code,int pid, int id_origin_cpu,t_list* syscall_args){
-    t_syscall* syscall = malloc(sizeof(t_syscall));
-    syscall->syscall_code = syscall_code;
-    syscall->pid = pid;
-    syscall->id_origin_cpu = id_origin_cpu;
-    syscall->syscall_args = syscall_args;
-    return syscall;
-}
-void t_syscall_destroy(t_syscall* syscall){
-    if (syscall == NULL) {
-        return;
-    }
-    if (syscall->syscall_args != NULL) {
-        list_destroy_and_destroy_elements(syscall->syscall_args, free);
-    }
-    free(syscall);
-}
+
 
 void syscall_mutex_create(t_cpu* cpu, char* nombre){
     t_pcb* pcb = cpu->pcb_ejecutando;
@@ -300,7 +285,7 @@ void syscall_mutex_lock(t_cpu* cpu, char* nombre){
     if (mutex == NULL){
         pthread_mutex_unlock(&mutex_mutexes);
         log_error(logger, "PID %d intentó usar mutex %s que no existe",pcb->pid, nombre);
-        break;
+        return;
     }
     if (mutex->pid_proceso_actual == -1){//->El mutex/recurso no esta ocupado. Lo tomamos y pasamos proceso a READY
         mutex->pid_proceso_actual = pcb->pid; 
@@ -308,7 +293,7 @@ void syscall_mutex_lock(t_cpu* cpu, char* nombre){
         list_add( pcb->mutex_poseidos,mutex);
         interrumpir_proceso(pcb);
         log_info(logger, "## (%d) Toma el Mutex <%s>",pcb->pid, nombre);
-        break;
+        return;
 
     }
     log_info(logger, "## (%d) -Pidio: MUTEX_LOCK pero esta ocupado -> BLOCK", pcb->pid);
@@ -328,14 +313,14 @@ void syscall_mutex_unlock(t_cpu* cpu, char* nombre){
     if (mutex == NULL){
         pthread_mutex_unlock(&mutex_mutexes);
         log_error(logger, "PID %d intentó usar mutex %s que no existe",pcb->pid, nombre);
-        t_syscall_destroy(syscall);
-        break;
+        
+        return;
     }
     if (mutex->pid_proceso_actual != pcb->pid){//-> proceso intento liberar mutex que no posee.
         pthread_mutex_unlock(&mutex_mutexes);
         log_error(logger, "PID %d intentó liberar mutex %s que no posee", pcb->pid, nombre);
     
-        break;
+        return;
     }
     //-> libera el mutex y miramos si hay procesos en cola.
     log_info(logger, "## (%d) Libera el Mutex %s", pcb->pid,nombre);
@@ -345,7 +330,7 @@ void syscall_mutex_unlock(t_cpu* cpu, char* nombre){
         mutex->pid_proceso_actual = -1;
         //recalcular_prioridad(pcb); hace falta? si esta vacia significa que no bloquea ningun recurso.
         pthread_mutex_unlock(&mutex_mutexes);
-        break;
+        return;
     }
     else //-> hay procesos en cola
     {
@@ -365,18 +350,19 @@ void syscall_mutex_unlock(t_cpu* cpu, char* nombre){
 
 void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento){
     t_pcb* pcb = cpu->pcb_ejecutando;
-    t_paquete* paquete= crear_paquete(OP_KS_KM_SEGMENT_CREATE_REQUEST);
-    agregar_a_paquete(paquete, &(args->pid), sizeof(int));
-    agregar_a_paquete(paquete, &(args->id_segmento), sizeof(int));   
-    agregar_a_paquete(paquete, &(args->size_segmento), sizeof(int));   
+    t_paquete* paquete= crear_paquete(OP_KS_KM_SEGMENT_CREATE_REQUEST,crear_buffer());
+    agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
+    agregar_a_paquete(paquete, &id_segmento, sizeof(int));   
+    agregar_a_paquete(paquete, &size_segmento, sizeof(int));   
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
-    bloquear_proceso();
+    bloquear_proceso(pcb);
+    liberar_cpu(cpu);
 }
 void syscall_mem_free(t_cpu* cpu,int id_segmento){
 
     t_pcb* pcb = cpu->pcb_ejecutando;
-    t_paquete* paquete= crear_paquete(OP_KS_KM_SEGMENT_FREE_REQUEST);
+    t_paquete* paquete= crear_paquete(OP_KS_KM_SEGMENT_FREE_REQUEST,crear_buffer());
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     agregar_a_paquete(paquete, &id_segmento, sizeof(int));    
     enviar_paquete(paquete, conexion_memoria);   
@@ -426,9 +412,7 @@ void* atender_syscalls(void* args)
                 break;
             }
             case SYSCALL_STDOUT: {
-                t_paquete* paquete = crear_paquete(OP_KS_KM_READ,crear_buffer());
-                agregar_a_paquete
-                //push_pedido_cola_io(syscall, IO_STDOUT);
+                push_pedido_cola_io(syscall, IO_STDOUT);
                 break;
             }
     

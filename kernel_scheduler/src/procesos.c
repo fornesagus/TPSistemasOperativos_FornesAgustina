@@ -1,5 +1,4 @@
 #include "procesos.h"
-#include "kernel_scheduler.h"
 //PCB/PROCESOS
 
 int generar_pid(){
@@ -22,20 +21,40 @@ t_pcb *crear_pcb(char *path, int prioridad)
     return pcb;
 }
 t_pcb* get_pcb_por_id(int id){
-    dictionary_get(g_pcb_table,id);
+    char* char_id=string_itoa(id);
+    t_pcb* pcb=(t_pcb*)dictionary_get(g_pcb_table,char_id);
+    return pcb;
 }
 
 void register_pcb(t_pcb* pcb){
-    dictionary_put(g_pcb_table,pcb->pid,pcb);
+    char* char_id=string_itoa(pcb->pid);
+    dictionary_put(g_pcb_table,char_id,pcb);
+}
+void recalcular_prioridad(t_pcb* pcb) {
+    // revisa los recursos tomados por el proceso y si existe algun proceso bloqueado de mayor prioridad (menor numero) por alguno de los recursos tomados entonces heredara la mayor prioridad.
+    int prioridad = pcb->prioridad_original;
+
+    for(int i = 0; i < list_size(pcb->mutex_poseidos); i++)
+    {
+        t_mutex_kernel* mutex = list_get(pcb->mutex_poseidos, i);
+
+        int cantidad_bloqueados =queue_size(mutex->cola_bloqueados);
+
+        for(int j = 0; j < cantidad_bloqueados; j++)
+        {
+            t_pcb* bloqueado = list_get(mutex->cola_bloqueados->elements,j);
+
+            if(bloqueado->prioridad_actual < prioridad)
+            {
+                prioridad = bloqueado->prioridad_actual;
+            }
+        }
+    }
+
+    pcb->prioridad_actual = prioridad;
 }
 
-void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
-{
-    t_paquete *paquete = crear_paquete(OP_KS_CPU_DISPATCH, crear_buffer());
-    agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
-    enviar_paquete(paquete, cpu->socket_dispatch);
-    destruir_paquete(paquete);
-}
+
 
 void cambiar_estado_pcb(t_pcb *pcb, estadoProceso nuevo_estado)//ademas si es bloqueado/suspendido agrega el instante.
 {
@@ -85,9 +104,9 @@ void bloquear_proceso(t_pcb* pcb){//EXEC->BLOCK. No libera la cpu
     pcb->blocked_since=current_time();
     //liberar_cpu(pcb->cpu);//mover fuera, hacia el st_cheduler para que este decida si debe liberar o no la cpu
     cambiar_estado_pcb(pcb,BLOCK);
-    pthread_mutex_lock(m);
+    pthread_mutex_lock(&mutex_block);
     queue_push(cola_block,pcb);
-    pthread_mutex_lock(mutex_block);
+    pthread_mutex_lock(&mutex_block);
    
     pthread_cond_signal(&cond_cola_block);//indicamos cambio en la cola para el planificador de mediano plazo.//revisar posible fuga de señales
 }
@@ -102,27 +121,27 @@ void interrumpir_proceso(t_pcb* pcb){//EXEC->READY
     {
         return;//hacer log?
     }
-    
     liberar_cpu(cpu);
 }
 void desalojar_proceso(t_pcb* best_pcb, t_pcb* worts_pcb){
-    t_cpu* =get_cpu_por_pid(worts_pcb->pid);
+    t_cpu* cpu =get_cpu_por_pid(worts_pcb->pid);
     if(cpu->pcb_ejecutando !=NULL){//paraa interrupciones consecutivas esto creo que lo arregla
         interrumpir_proceso(cpu->pcb_ejecutando);//internamente hace push y tira evento replanificar.
     }
     
     //no marcamos como libre y cambia de proceso.
-    enviar_dispatch_a_cpu(cpu, best_cpu);//envia mensaje 
-    cpu->pcb_ejecutando=best_pcb;s
+    enviar_dispatch_a_cpu(cpu, best_pcb);//envia mensaje 
+    cpu->pcb_ejecutando=best_pcb;
     cambiar_estado_pcb(best_pcb,EXEC);
     
     // Verificar si corresponde RR
-    if (algoritmo_planificacion =!CMN)
+    t_list_ready* cola;
+    if (algoritmo_planificacion != CMN)
     {
-        t_list_ready* cola = list_get(lista_colas_ready,0);
+        cola = list_get(lista_colas_ready,0);
     }
     else{
-        t_list_ready* cola = list_get(lista_colas_ready, pcb->prioridad_actual);
+        cola = list_get(lista_colas_ready, best_pcb->prioridad_actual);
     }
         
     if (cola != NULL && cola->algoritmo == RR)
@@ -161,30 +180,30 @@ void desbloquear_proceso(t_pcb* pcb){ //revisar si usar mutex.
     
 }
 void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y cambia el estado a SUSP_BLOCK
-    pcb->suspended_since=current_time_ms();
+    pcb->suspended_since=current_time();
     cambiar_estado_pcb(pcb,SUSP_BLOCK);
 
-    pthread_mutex_lock(mutex_block);
+    pthread_mutex_lock(&mutex_block);
     queue_pop(cola_block);
-    pthread_mutex_lock(mutex_block);
+    pthread_mutex_lock(&mutex_block);
 
     add_proceso_a_suspendidos(pcb);
-    t_paquete* paquete= crear_paquete(OP_KS_KM_SUSP_PROCESS,crear_buffer());//revisar.
-    agregar_a_paquete(paquete,pcb->pid,sizeof(int));
+    t_paquete* paquete= crear_paquete(OP_KS_KM_SUSPENDED_PROCESS,crear_buffer());//revisar.
+    agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
     enviar_paquete(paquete,conexion_memoria);
 }
 void desuspender_proceso(t_pcb* pcb){
     //pcb->suspended_since=current_time_ms();
     cambiar_estado_pcb(pcb,SUSP_BLOCK);
 
-    pthread_mutex_lock(mutex_procesos_susp);
+    pthread_mutex_lock(&mutex_procesos_susp);
     list_get(lista_procesos_susp,0);
-    pthread_mutex_lock(mutex_procesos_susp);
+    pthread_mutex_lock(&mutex_procesos_susp);
 }
 void add_proceso_a_suspendidos(t_pcb* pcb){
-    pthread_mutex_lock(mutex_procesos_susp);
+    pthread_mutex_lock(&mutex_procesos_susp);
     list_add_sorted(lista_procesos_susp,pcb,comparador_prioridad_time_susp);//revisar, implementar comparador para que ordene segun id (ante igual ids gana el de mayor tiempo suspendido).
-    pthread_mutex_unlock(mutex_procesos_susp);
+    pthread_mutex_unlock(&mutex_procesos_susp);
 }
 
 uint64_t tiempo_bloqueado_proceso(t_pcb* pcb) {
@@ -206,4 +225,33 @@ struct timespec current_time(void) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
 
     return ts;
+}
+
+bool vencio_deadline(t_pcb* pcb)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+
+    uint64_t now_ms =(uint64_t)now.tv_sec * 1000 + (uint64_t)now.tv_nsec / 1000000; //convierte el tiempo actual a ms
+
+    uint64_t blocked_ms =(uint64_t)pcb->blocked_since.tv_sec * 1000 + (uint64_t)pcb->blocked_since.tv_nsec / 1000000; //convierte tiempo bloquedo en ms
+    uint64_t tiempo_bloqueado=now_ms - blocked_ms;
+
+    return (tiempo_bloqueado >= rr_quantum);
+}
+
+struct timespec calcular_deadline(t_pcb *pcb)//retorna (blocked_since + rr_quantum) 
+{
+    struct timespec deadline = pcb->blocked_since;
+
+    deadline.tv_sec += suspension_timeout / 1000;
+    deadline.tv_nsec += (suspension_timeout % 1000) * 1000000L;
+
+    if (deadline.tv_nsec >= 1000000000L)
+    {
+        deadline.tv_sec++;
+        deadline.tv_nsec -= 1000000000L;
+    }
+
+    return deadline;
 }

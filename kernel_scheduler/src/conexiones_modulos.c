@@ -59,7 +59,7 @@ void *atender_cpu(void *arg)
                 break;
             }
             case OP_CPU_KS_MEM_ALLOC_REQUEST:{
-                manejar_mem_alloc(cpu)
+                manejar_mem_alloc(cpu);
 
                 break;
             } 
@@ -98,9 +98,10 @@ void *atender_cpu(void *arg)
             }
             case OP_CPU_KS_INTERRUPT_PREEMTION:{
                 t_list* paquete_data=recibir_paquete(socket_cpu);
-                int pid=*(int*)list_get(paquete_data,0);
+                //int pid=*(int*)list_get(paquete_data,0); incesesario de momento.
                 int pid_best=*(int*)list_get(paquete_data,1);
-                desalojar_proceso(pid_best,cpu);
+                t_pcb* pcb=get_pcb_por_id(pid_best);
+                desalojar_proceso(pcb,cpu->pcb_ejecutando);
 
                 break;
             }     
@@ -177,8 +178,7 @@ void *atender_io(void *arg)
             t_syscall_destroy(pcb->syscall);
             pcb->syscall=NULL;
 
-            t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
-            push_cola_st_scheduler(request);
+            desbloquear_proceso(pcb);
             set_io_libre(io);
 
             list_destroy_and_destroy_elements(paquete_data, free);
@@ -193,7 +193,7 @@ void *atender_io(void *arg)
             */
 
             t_list* paquete_data=recibir_paquete(socket_io);
-            int pid=*(int*)list_get(paquete_data,0);
+            //int pid=*(int*)list_get(paquete_data,0);
             char* texto=(char*)list_get(paquete_data,1);
 
             t_syscall* syscall = (t_syscall*)io->pcb_bloqueado->syscall;
@@ -213,15 +213,14 @@ void *atender_io(void *arg)
 
         case OP_IO_KS_STDOUT_DONE:{
             t_list* paquete_data=recibir_paquete(socket_io);
-            int pid=*(int*)list_get(paquete_data,0);
+            //int pid=*(int*)list_get(paquete_data,0);
             t_pcb* pcb= io->pcb_bloqueado;
 
             t_syscall_destroy(pcb->syscall);
             pcb->syscall=NULL;
 
 
-            t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
-            push_cola_st_scheduler(request);
+            desbloquear_proceso(pcb);
             set_io_libre(io);
             list_destroy_and_destroy_elements(paquete_data, free);
             break;
@@ -263,7 +262,7 @@ void* atender_kernel_memory (void* arg){
                 char* valor_leido=(char*)list_get(paquete_data,0); 
                 t_pcb* pcb=get_pcb_por_id(pid);
             
-                t_syscall_stdout_args* args= (t_syscall_stdout_args*) (pcb->syscall->syscall_args);
+                t_syscall_stdout_args* args= (t_syscall_stdout_args*) (pcb->syscall);
                 args->texto_a_mostrar= strdup(valor_leido);
                 push_pedido_cola_io(pcb->syscall,IO_STDOUT);
                 list_destroy_and_destroy_elements(paquete_data,free);
@@ -280,11 +279,11 @@ void* atender_kernel_memory (void* arg){
                 list_destroy_and_destroy_elements(paquete_data,free);
             }
             case OP_KM_KS_COMPACT_MEMORY_DONE:{
-                t_pcb* pcb =queue_peek(lista_procesos_susp);
+                t_pcb* pcb =list_get(lista_procesos_susp,0);
                 t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
                 agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
                 enviar_paquete(paquete,conexion_memoria) ;
-                list_destroy_and_destroy_elements(paquete,free);
+                destruir_paquete(paquete);
                 break;
             }
             case OP_KM_KS_SEGMENT_CREATE_DONE:{
@@ -297,18 +296,18 @@ void* atender_kernel_memory (void* arg){
                 break;
             }
             case OP_KM_KS_SEGMENT_CREATE_FAIL:{
-                t_list* paquete_data= recibir_paquete(conexion_memoria);
-                int pid= *(int*)list_get(paquete_data,0);
-                t_pcb* pcb= get_pcb_por_id(pid);
+                //t_list* paquete_data= recibir_paquete(conexion_memoria);
+                //int pid= *(int*)list_get(paquete_data,0);
+               // t_pcb* pcb= get_pcb_por_id(pid);
                 //revisar. terminar_proceso(pcb);
                 break;
             }
             case OP_KM_KS_NEW_STICK_MEMORY:{
-                t_pcb* pcb =queue_peek(lista_procesos_susp);
+                t_pcb* pcb =list_get(lista_procesos_susp,0);
                 t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
                 agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
                 enviar_paquete(paquete,conexion_memoria) ;
-                list_destroy_and_destroy_elements(paquete,free);
+                destruir_paquete(paquete);
                 break;
 
                 break;
@@ -318,13 +317,13 @@ void* atender_kernel_memory (void* arg){
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
                 desbloquear_proceso(pcb);
-                list_destroy_and_destroy_elements(paquete,free);
+                list_destroy_and_destroy_elements(paquete_data,free);
 
-                t_pcb* pcb_2 =queue_peek(lista_procesos_susp);
+                t_pcb* pcb_2 =list_get(lista_procesos_susp,0);
                 t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
                 agregar_a_paquete(paquete,&pcb_2->pid,sizeof(int));
                 enviar_paquete(paquete,conexion_memoria) ;
-                list_destroy_and_destroy_elements(paquete,free);
+                list_destroy_and_destroy_elements(paquete_data,free);
               
                 break;
             }
@@ -332,7 +331,7 @@ void* atender_kernel_memory (void* arg){
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 desuspender_proceso(get_pcb_por_id(pid));
-                push_cola_ready(get_pcb_por_id(pid))
+                push_cola_ready(get_pcb_por_id(pid));
                 list_destroy_and_destroy_elements(paquete_data,free);
                 
             }

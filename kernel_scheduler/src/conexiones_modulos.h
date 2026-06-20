@@ -1,7 +1,6 @@
 #ifndef CONEXIONES_H
 #define CONEXIONES_H
-
-#include "ks_types.h"
+#include "kernel_scheduler.h"
 
 void* atender_cpu(void* arg);
 void* atender_io(void* arg);

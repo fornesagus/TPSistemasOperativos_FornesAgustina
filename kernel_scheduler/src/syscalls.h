@@ -2,7 +2,7 @@
 #define SYSCALLS_H
 
 #include <commons/collections/list.h>
-#include "ks_types.h"
+#include "procesos.h"
 
 typedef enum {
     SYSCALL_MUTEX_CREATE,
@@ -22,8 +22,6 @@ typedef struct {
     void* syscall_args;
 } t_syscall;
 
-
-
 //Funciones de manejo de syscalls. No las atienden, solo generan el pedido de syscall.
 void manejar_mutex_create(t_cpu* cpu);
 void manejar_mutex_lock(t_cpu* cpu);
@@ -39,14 +37,22 @@ void manejar_init_proc(t_cpu* cpu);
 void manejar_quantum_completo(t_cpu* cpu);
 //Funciones relacionadas a IO
 
-
 //Funciones relacionadas a Syscalls.
 
 void* atender_syscalls(void* args);
-t_syscall* t_syscall_create(t_syscall_code syscall_code, int pid, int id_origin_cpu, t_list* syscall_args);
 void push_cola_pedidos_syscalls(t_syscall* syscall);
 t_syscall* pop_cola_pedidos_syscalls();
 void t_syscall_destroy(t_syscall* syscall);
+
+
+void syscall_mutex_create(t_cpu* cpu, char* nombre);
+void syscall_mutex_lock(t_cpu* cpu, char* nombre);
+void syscall_mutex_unlock(t_cpu* cpu, char* nombre);
+void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento);
+void syscall_mem_free(t_cpu* cpu,int id_segmento);
+void syscall_init_proc(t_cpu* cpu, char* path, int prioridad);
+void syscall_exit(t_cpu* cpu);
+
 
 // Helpers para crear syscalls con los argumentos ya en la lista
 t_syscall* syscall_sleep_create(int pid, int id_origin_cpu, int sleep_ms);

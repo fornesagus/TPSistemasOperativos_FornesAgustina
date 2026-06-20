@@ -11,23 +11,92 @@
 #include <commons/config.h>
 #include <commons/collections/list.h>
 #include <commons/collections/queue.h>
-#include "syscalls.h"
-#include "ks_types.h"
 
 // Prototipos generales
 void inicializar_estructuras(void);
 void finalizar_kernel(void);
 
-// Tipos compartidos en ks_types.h
+typedef enum {
+    NEW,
+    READY,
+    EXEC,
+    BLOCK,
+    SUSP_READY,
+    SUSP_BLOCK,
+    EXIT
+} estadoProceso;
+typedef struct t_pcb {
+    int pid;
+    int pc;
+    int prioridad_original;
+    int prioridad_actual;
+    estadoProceso estado;
+    char* path;
+    t_list* mutex_poseidos;
+    struct timespec blocked_since;
+    struct timespec suspended_since;
+    void* syscall; //posible elimincaion de este atributo/campo.
+} t_pcb;
+
+typedef struct t_cpu {
+    int id_cpu;
+    int socket_dispatch;
+    int socket_interrupt;
+    bool libre;
+    t_pcb* pcb_ejecutando;
+    int dispatch_id;
+} t_cpu;
+
+typedef enum {
+    IO_STDIN,
+    IO_STDOUT,
+    IO_SLEEP
+} tipo_io_KS;
+
+typedef enum {
+    FIFO,
+    RR,
+    CMN
+} t_algoritmo_planificacion;
+
+typedef struct t_queue_io {
+    t_queue* queue;
+    tipo_io_KS tipo_io;
+    pthread_mutex_t mutex;
+} t_queue_io;
+
+
+typedef struct t_list_ready {
+    t_list* lista;
+    t_algoritmo_planificacion algoritmo;
+    pthread_mutex_t mutex;
+} t_list_ready;
+
+
+
+
+typedef struct t_io_kernel {
+    tipo_io_KS tipo;
+    int socket;
+    bool libre;
+    t_pcb* pcb_bloqueado;
+} t_io_kernel;
+
+typedef struct {
+    t_cpu* cpu;
+    int dispatch_id;
+} t_quantum_args;
+
 // Variables globales compartidas
 extern t_log* logger;
+
 
 extern t_algoritmo_planificacion algoritmo_planificacion;
 extern char** algoritmos_cmn;
 extern int rr_quantum;
 extern int suspension_timeout;
 extern int conexion_memoria;
-
+extern bool queue_preemption;
 extern int contador_pid;
 extern int contador_cpu;
 
@@ -78,6 +147,8 @@ extern sem_t sem_pedidos_io_stdin;
 extern sem_t sem_pedidos_io_stdout;
 
 extern sem_t sem_pedidos_syscalls;
+extern sem_t sem_pedidos_replanificar;
+
 
 
 #endif
