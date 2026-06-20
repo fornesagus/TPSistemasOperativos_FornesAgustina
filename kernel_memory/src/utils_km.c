@@ -59,8 +59,8 @@ t_segmento* t_segmento_create(int id_segmento,int id_proceso, int size, int base
 
 t_memory_stick* t_memory_stick_create(int socket_conexion,int size_memoria,int base_fisica) {
     t_memory_stick* new_memory_stick = malloc(sizeof(t_memory_stick));
-    new_memory_stick->id = g_siguiente_id_stick_memory;
-    g_siguiente_id_stick_memory++;
+    new_memory_stick->id = siguiente_id_stick_memory;
+    siguiente_id_stick_memory++;
     new_memory_stick->socket_conexion = socket_conexion;
     new_memory_stick->size_memoria = size_memoria;
     new_memory_stick->base_fisica = base_fisica;

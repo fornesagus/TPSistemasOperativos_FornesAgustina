@@ -32,13 +32,13 @@ t_rta_creacion_segmento manejar_compactacion(
     t_log* logger
 );
 
-int solicitar_desalojo_para_compactacion(
+bool solicitar_desalojo_para_compactacion(
     int socket_scheduler,
     int id_proceso,
     t_log* logger
 );
 
-int ejecutar_compactacion(t_log* logger);
+bool ejecutar_compactacion(t_log* logger);
 
 void notificar_fin_compactacion(
     int socket_scheduler,

@@ -68,6 +68,8 @@ typedef enum
     OP_CPU_KM_INSTR_REQUEST = 1,  // paquete = [PID,PC]
     OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
 
+    OP_CPU_KM_CPU_ID_SEND, // envia id del cpu
+
     OP_CPU_KM_SET_CONTEXTO, // paquete = [pid, [PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ]
     OP_KM_CPU_SET_CONTEXTO_DONE,
 
