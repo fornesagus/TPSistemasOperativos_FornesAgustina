@@ -572,13 +572,16 @@ void* atender_swap(void* args) {
     return NULL;
 }
 
+
+//Conxion con CPU
 void* atender_cpu(void* args) {
     t_cliente_args* cliente_args = (t_cliente_args*) args;
     int socket_cliente = cliente_args->socket_cliente;
     t_log* logger = cliente_args->logger;
 
 
-    int id_cpu = -1; //
+    int id_cpu = -1; 
+    int pid_actual_cpu = -2;
 
     //Recibir y manejar solicitudes en un bucle infinito
     while (1)
@@ -612,7 +615,6 @@ void* atender_cpu(void* args) {
 
                 break;
             }
-            
             // CPU pide instrucción, nos pasa como valor el PC, y le respondemos con la instrucción correspondiente a ese PC.
             case OP_CPU_KM_INSTR_REQUEST: { 
                 log_info(logger, "Solicitud de instrucción recibida desde CPU");
@@ -638,8 +640,9 @@ void* atender_cpu(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
+
             // CPU pide contexto de ejecucion, con el PID obtenemos registros y la tabla de segmentos 
-            case OP_CPU_KM_CONTEXT_REQUEST: { //cambiar esto en cpu
+            /*case OP_CPU_KM_CONTEXT_REQUEST: { //cambiar esto en cpu
                 t_list* paquete_data = recibir_paquete(socket_cliente);
 
                 int pid = *((int*) list_get(paquete_data, 0));
@@ -669,15 +672,15 @@ void* atender_cpu(void* args) {
 
                 t_paquete* resp = crear_paquete(OP_KM_CPU_CONTEXT_REQUEST_RESP, crear_buffer());
 
-                /*
-                    Formato de respuesta:
+                
+                   /Formato de respuesta:
                     [resultado,
                     pid,
                     PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI,
                     cantidad_segmentos,
                     id_segmento, base_fisica, size,
                     id_segmento, base_fisica, size, ...]
-                VER SI EXISTE UN MEJOR FORMATO*/
+                VER SI EXISTE UN MEJOR FORMATO
 
                 int resultado = 1;
                 agregar_a_paquete(resp, &resultado, sizeof(int));
@@ -716,6 +719,42 @@ void* atender_cpu(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
 
                 break;
+            }*/
+            case OP_CPU_KM_CONTEXT_REQUEST: {
+                t_list* paquete_data = recibir_paquete(socket_cliente);
+
+                int pid = *((int*) list_get(paquete_data, 0));
+
+                pid_actual_cpu = pid;
+
+                log_info(logger, "## PID: %d - Solicitud de contexto de ejecución", pid);
+
+                t_exec_context* contexto_exec = obtener_contexto_ejecucion(pid, logger);
+
+                if (contexto_exec == NULL) {
+                    log_error(logger, "PID: %d - No existe contexto de ejecución", pid);
+
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
+
+                void* contexto_serializado = serializar_t_exec_context(contexto_exec);
+
+                int tamanio_contexto =
+                    7 * sizeof(uint32_t) + 4 * sizeof(uint8_t);
+
+                t_paquete* resp = crear_paquete(OP_KM_CPU_CONTEXT_REQUEST_RESP, crear_buffer());
+
+                agregar_a_paquete(resp, &pid, sizeof(uint32_t));
+                agregar_a_paquete(resp, contexto_serializado, tamanio_contexto);
+
+                enviar_paquete(resp, socket_cliente);
+
+                free(contexto_serializado);
+                destruir_paquete(resp);
+                list_destroy_and_destroy_elements(paquete_data, free);
+
+                break;
             }
 
             // CPU nos envía el contexto actualizado, solo los registros actualizados)
@@ -745,6 +784,58 @@ void* atender_cpu(void* args) {
 
                 free(exec_context);
                 list_destroy_and_destroy_elements(paquete_data, free);
+                break;
+            }
+            case OP_CPU_KM_SEGMENT_REQUEST: {
+                t_list* paquete_data = recibir_paquete(socket_cliente);
+
+                int id_segmento = *((int*) list_get(paquete_data, 0));
+
+                int base_segmento = -1;
+                int limite_segmento = 0;
+
+                if (pid_actual_cpu == -1) {
+                    log_error(
+                        logger,
+                        "CPU %d pidió segmento %d pero todavía no tiene PID asociado",
+                        id_cpu,
+                        id_segmento
+                    );
+                } else {
+                    t_segmento* segmento = find_segmento_de_proceso(pid_actual_cpu, id_segmento);
+
+                    if (segmento == NULL) {
+                        log_error(
+                            logger,
+                            "PID: %d - No existe el segmento %d",
+                            pid_actual_cpu,
+                            id_segmento
+                        );
+                    } else {
+                        base_segmento = segmento->base_fisica;
+                        limite_segmento = segmento->size;
+
+                        log_info(
+                            logger,
+                            "PID: %d - Segmento solicitado: %d - Base: %d - Limite: %d",
+                            pid_actual_cpu,
+                            id_segmento,
+                            base_segmento,
+                            limite_segmento
+                        );
+                    }
+                }
+
+                t_paquete* resp = crear_paquete(OP_CPU_KM_SEGMENT_REQUEST_RESP, crear_buffer());
+
+                agregar_a_paquete(resp, &base_segmento, sizeof(int));
+                agregar_a_paquete(resp, &limite_segmento, sizeof(int));
+
+                enviar_paquete(resp, socket_cliente);
+
+                destruir_paquete(resp);
+                list_destroy_and_destroy_elements(paquete_data, free);
+
                 break;
             }
 
