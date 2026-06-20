@@ -86,9 +86,22 @@ typedef enum {
     OP_CPU_KM_CONTEXT_UPDATE, //paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
 
 
-    // CPU <-> Kernel Scheduler
+    // CPU <-> Kernel Scheduler--------------------------------------------------------
     OP_KS_CPU_DISPATCH,
+    //INTERRUPCIONES
+    
+    //tal vez proponer lo siguiente -> OP_CPU_KS_INTERRUPT //paquete = [pid,motivo,dato1,dato2]  y se maneja con un switch extra.
+    //                                 OP_KS_CPU_INTERRUPT //paquete = [pid,motivo,dato1,dato2]
+    OP_CPU_KS_INTERRUPT_CLOCK,  
+    OP_CPU_KS_INTERRUPT_QUANTUM,
+    OP_CPU_KS_INTERRUPT_PREEMTION,
+    OP_CPU_KS_INTERRUPT_COMPACTATION,
+
     OP_KS_CPU_INTERRUPT_CLOCK,  
+    OP_KS_CPU_INTERRUPT_QUANTUM,
+    OP_KS_CPU_INTERRUPT_PREEMTION,
+    OP_KS_CPU_INTERRUPT_COMPACTATION,
+
 
     //Para mandar sycall al KS
     OP_CPU_KS_MUTEX_CREATE_REQUEST,
@@ -125,9 +138,15 @@ typedef enum {
     OP_KM_KS_COMPACT_MEMORY_DONE,//paquete = [--] //KM indica a KS que finalizo compactacion.
     //Liberacion de memoria
     OP_KS_KM_SEGMENT_FREE_REQUEST,//paquete = [pid, id_segmento]
+    OP_KM_KS_MEM_FREE_DONE,
+
+    //desuspension de proceso
+    OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,
+    OP_KM_KS_UNSUSPEND_PROCESS_DONE,
+    OP_KM_KS_UNSUSPEND_PROCESS_FAIL,
     //KS <-> SWAP
     OP_SW_KM_SIZE, // paquete = [size_total_swap, size_block_swap]
-
+    OP_KS_KM_SUSPENDED_PROCESS,
     // de MS a KM
     OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
 
