@@ -45,6 +45,7 @@ bool hay_memoria_total_para(int size_segmento);
 
 int buscar_hueco_libre(int size_segmento);
 bool segmento_menor_base(void* a, void* b);
+bool matchea_segmento_id(t_segmento* segmento, int id_segmento);
 
 
 

@@ -197,6 +197,19 @@ int add_segmento_a_physical_memory(t_segmento* segmento) {
     
 }
 
+bool matchea_segmento_id(t_segmento* segmento, int id_segmento) {
+
+    if(segmento == NULL){
+        return false;
+    }
+
+    if(segmento->id_segmento == id_segmento) {
+        return true;
+    }
+
+    return false;
+}
+
 t_segmento* find_segmento_de_proceso(int pid, int id_segmento) {
 
     char* pid_str = string_itoa(pid);
@@ -205,15 +218,20 @@ t_segmento* find_segmento_de_proceso(int pid, int id_segmento) {
 
     free(pid_str);
 
-    if (pcb == NULL)
+    if (pcb == NULL){
         return NULL;
-
-    bool _match_segmento(void* elem) {
-        t_segmento* seg = elem;
-        return seg->id_segmento == id_segmento;
     }
 
-    return list_find(pcb->segmentos, _match_segmento);
+    for(int i = 0; i < list_size(pcb->segmentos); i++){
+
+        t_segmento* segmento = list_get(pcb->segmentos, i);
+
+        if(matchea_segmento_id(segmento, id_segmento)){
+            return segmento;
+        }
+    }
+
+    return NULL;
 }
 
 t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_proceso){
@@ -232,7 +250,7 @@ t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_
     for(int i= 0; i < list_size(pcb->segmentos); i++){
         t_segmento* seg = list_get(pcb->segmentos, i);
 
-        if(seg->id_segmento == id_segmento) {
+        if(matchea_segmento_id(seg, id_segmento)){
             segmento = list_remove(pcb->segmentos, i);
             break;
         }
