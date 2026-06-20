@@ -65,6 +65,10 @@ void *planificador_mediano_plazo(void *arg){
     
 }
 
+void manejar_desuspension (t_pcb* pcb){
+
+}
+
 void *planificador_corto_plazo(void *arg){
     while (1){
         sem_wait(&sem_request_st_scheduler);
@@ -87,9 +91,13 @@ void *planificador_corto_plazo(void *arg){
                             worst_cpu->pcb_ejecutando != NULL &&
                             best_ready->prioridad_actual < worst_cpu->pcb_ejecutando->prioridad_actual)
                         {
-                            interrumpir_proceso(worst_cpu->pcb_ejecutando);
-                            //no marcamos como libre, se mantiene ocupado y cambia de proceso.
-                            enviar_dispatch_a_cpu(worst_cpu, best_ready);
+                            remove_cola_ready(best_ready);
+                            t_paquete* paquete= crear_paquete(OP_KS_CPU_INTERRUPT_PREEMTION,crear_buffer());
+                            agregar_a_paquete(paquete,worst_cpu->pcb_ejecutando->pid,sizeof(int));
+                            enviar_paquete(paquete,worst_cpu->socket_interrupt);
+                            
+                            //lo siguiente se hara cuando el proceso confirme bloqueo;
+                          
                         }
                     }
 
@@ -109,8 +117,61 @@ void *planificador_corto_plazo(void *arg){
 
                 enviar_dispatch_a_cpu(cpu, pcb);
 
-                // RR clásico
-                if (algoritmo_planificacion == RR)
+                // Verificar si corresponde RR
+                if (algoritmo_planificacion =!CMN)
+                {
+                    t_list_ready* cola = list_get(lista_colas_ready,0);
+                }
+                else{
+                    t_list_ready* cola = list_get(lista_colas_ready, pcb->prioridad_actual);
+                }
+                 
+                if (cola != NULL && cola->algoritmo == RR)
+                {
+                    t_quantum_args* args = t_quantum_args_create(cpu, cpu->dispatch_id);
+
+                    pthread_t t;
+                    pthread_create(&t, NULL, reloj_quantum, args);
+                    pthread_detach(t);
+                }
+                
+                break;
+            }
+            case BLOCK_PROCESS:{//unico motivo son las syscalls
+                t_pcb pcb=(t_pcb*) request->arg;
+                bloquear_proceso(pcb);
+                liberar_cpu(pcb->cpu);
+                break;
+            }
+            case UNBLOCK_PROCESS:{
+                t_pcb pcb=(t_pcb*) request->arg;
+                desbloquear_proceso(pcb);
+                break;
+            }
+            case PREEMTION:{
+                t_cpu* worst_cpu=(t_cpu*) list_get (request->arg,0);
+                int pid_best_ready=(t_cpu*) list_get (request->arg,1);
+                
+                t_pcb* pcb_best_ready= get_pcb_por_id(pid_best_ready);
+                if(worst_cpu->pcb_ejecutando !=NULL){//paraa interrupciones consecutivas esto creo que lo arregla
+                    interrumpir_proceso(worst_cpu->pcb_ejecutando);//internamente hace push y tira evento replanificar.
+                }
+                
+                //no marcamos como libre y cambia de proceso.
+                enviar_dispatch_a_cpu(worst_cpu, pcb_best_ready);//envia mensaje 
+                worst_cpu->pcb_ejecutando=pcb_best_ready;
+                cambiar_estado_pcb(pcb_best_ready,EXEC);
+                
+                // Verificar si corresponde RR
+                if (algoritmo_planificacion =!CMN)
+                {
+                    t_list_ready* cola = list_get(lista_colas_ready,0);
+                }
+                else{
+                    t_list_ready* cola = list_get(lista_colas_ready, pcb->prioridad_actual);
+                }
+                 
+                if (cola != NULL && cola->algoritmo == RR)
                 {
                     t_quantum_args* args = t_quantum_args_create(cpu, cpu->dispatch_id);
 
@@ -119,47 +180,39 @@ void *planificador_corto_plazo(void *arg){
                     pthread_detach(t);
                 }
 
-                // RR dentro de CMN
-                if (algoritmo_planificacion == CMN)
-                {
-                    t_list_ready* cola = list_get(lista_colas_ready, pcb->prioridad_actual);
-
-                    if (cola != NULL && cola->algoritmo == RR)
-                    {
-                        t_quantum_args* args = t_quantum_args_create(cpu, cpu->dispatch_id);
-
-                        pthread_t t;
-                        pthread_create(&t, NULL, reloj_quantum, args);
-                        pthread_detach(t);
-                    }
+                
+                break;
+            }
+            case INTERRUPTION_COMPACTATION_CONFIRMED:{
+                t_cpu* cpu=(t_cpu*) request->arg;
+                if(cpu->pcb_ejecutando!=NULL){
+                    interrumpir_proceso(cpu->pcb_ejecutando);
+                    cpu->pcb_ejecutando=NULL
                 }
-
+                cpu->libre=false;
+                int cantidad_cpus_bloqueadas=0;
+                for (int i = 0; i < list_size(cpus_conectadas); i++)
+                {   
+                    t_cpu* cpu = (t_cpu*)list_get(cpus_conectadas,i);
+                    if ( !(cpu->libre) && cpu->pcb_ejecutando==NULL )
+                    {
+                        cantidad_cpus_bloqueadas++;
+                    }
+                    
+                }
+                if(cantidad_cpus_bloqueadas == list_size(cpus_conectadas)){
+                    enviar_cod_op(OP_KS_KM_COMPACT_MEMORY_READY);
+                }
+                //no liberamos la cpu
                 break;
             }
-            case BLOCK_PROCESS:{
-                t_pcb pcb=(t_pcb*) request->arg;
-                bloquear_proceso(pcb);
-                break;
-            }
-            case UNBLOCK_PROCESS:{
-                t_pcb pcb=(t_pcb*) request->arg;
-                desbloquear_proceso(pcb);
-                break;
-            }
-            case COMPACTACION_REQUEST:{
-                pthread_mutex_lock(mutex_CPUs);
+            case COMPACTATION_FINISH:{
                 for (int i = 0; i < list_size(cpus_conectadas); i++)
                 {
                     t_cpu* cpu =list_get(cpus_conectadas,i);
-                    if(cpu->libre){
-                        continue;
-                    }
-                    interrumpir_proceso(cpu->pcb_ejecutando);
-                }            
-                //una vez todos los cpus libres, seguimos
-                enviar_cod_op(OP_KS_KM_COMPACT_MEMORY_READY);
-                pthread_mutex_lock(mutex_compactacion_finalizada);//lo despierta cuando de KM llega OP_KM_KS_COMPACTACION_DONE.
-                break;
+                    liberar_cpu(cpu);
+                    
+                }  
             }
         }
     }
@@ -307,9 +360,9 @@ void avisar_creacion_proceso_a_memoria(t_pcb *pcb)
 
 
 void bloquear_proceso(t_pcb* pcb){//EXEC->BLOCK. push a cola_block. signal(cond_cola_block)
-    enviar_cod_op(pcb->cpu->socket_interrupt,OP_KS_CPU_INTERRUP);
+    //enviar_cod_op(pcb->cpu->socket_interrupt,OP_KS_CPU_INTERRUP);
     pcb->blocked_since=current_time();
-    liberar_cpu(pcb->cpu);
+    //liberar_cpu(pcb->cpu);//mover fuera, hacia el st_cheduler para que este decida si debe liberar o no la cpu
     cambiar_estado_pcb(pcb,BLOCK);
     pthread_mutex_lock(m);
     queue_push(cola_block,pcb);
@@ -318,8 +371,8 @@ void bloquear_proceso(t_pcb* pcb){//EXEC->BLOCK. push a cola_block. signal(cond_
     pthread_cond_signal(&cond_cola_block);//indicamos cambio en la cola para el planificador de mediano plazo.//revisar posible fuga de señales
 }
 void interrumpir_proceso(t_pcb* pcb){//EXEC->READY
-    enviar_cod_op(pcb->cpu->socket_interrupt,OP_KS_CPU_INTERRUP);
-    liberar_cpu(pcb->cpu);
+    //enviar_cod_op(pcb->cpu->socket_interrupt,OP_KS_CPU_INTERRUP);
+    //liberar_cpu(pcb->cpu);
     cambiar_estado_pcb(pcb,READY);
     push_cola_ready(pcb);
     
@@ -362,6 +415,14 @@ void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y ca
     agregar_a_paquete(paquete,pcb->pid,sizeof(int));
     enviar_paquete(paquete,conexion_memoria);
 }
+void desuspender_proceso(t_pcb* pcb){
+    //pcb->suspended_since=current_time_ms();
+    cambiar_estado_pcb(pcb,SUSP_BLOCK);
+
+    pthread_mutex_lock(mutex_procesos_susp);
+    list_get(lista_procesos_susp,0);
+    pthread_mutex_lock(mutex_procesos_susp);
+}
 void add_proceso_a_suspendidos(t_pcb* pcb){
     pthread_mutex_lock(mutex_procesos_susp);
     list_add_sorted(lista_procesos_susp,pcb,comparador_prioridad_time_susp);//revisar, implementar comparador para que ordene segun id (ante igual ids gana el de mayor tiempo suspendido).
@@ -392,6 +453,7 @@ struct timespec current_time(void) {
 //CPU
 void liberar_cpu(t_cpu *cpu)//Cambia estado y pcb. sem_post(sem_cpus_libres).
 {
+    //revisar, deberia ademas disparar el evento replanificacion para el st_cheduler.
     pthread_mutex_lock(&mutex_CPUs);
 
     cpu->libre = true;
@@ -480,6 +542,17 @@ t_pcb* pop_cola_ready(void) {
         
 
         
+}
+void remove_cola_ready(t_pcb* pcb){//remueve el pcb de la cola ready (funciona para CMN)
+    for (int i = 0; i < list_size(lista_colas_ready); i++)
+    {
+        t_list_ready* cola_ready= list_get(lista_colas_ready,0);
+        
+        if(list_remove_element(cola_ready->lista,pcb);){
+            return;
+        }
+    }
+    
 }
 
 t_algoritmo_planificacion algoritmo_from_string(const char* str) {
@@ -861,7 +934,7 @@ t_cpu* get_cpu_with_worst_exec()
 }
 
 // SCHEDULER REQUEST
-t_st_scheduler_request* t_st_scheduler_request_create(code_st_scheduler code, void* arg ){
+t_st_scheduler_request* t_st_scheduler_request_create(int code, void* arg ){
     t_st_scheduler_request* request= malloc(t_st_scheduler_request);
     request->code=code ;
     request->arg=arg ;
@@ -880,5 +953,28 @@ void push_cola_st_scheduler(t_st_scheduler_request* request){
     pthread_mutex_lock(mutex_cola_pedidos_st_scheduler);
     queue_push(cola_pedidos_st_scheduler, request);
     pthread_mutex_unlock(mutex_cola_pedidos_st_scheduler);
+
+}
+
+void manejar_compactacion (){
+    //agregar_semaforo para impedir nuevos cpus?
+    pthread_mutex_lock(mutex_CPUs);
+    int cant_cpus_conectadas= list_size(cpus_conectadas)
+    pthread_mutex_unlock(mutex_CPUs);
+    for (int i = 0; i < cant_cpus_conectadas; i++)
+    {
+        t_cpu* cpu =list_get(cpus_conectadas,i);
+        if(cpu->libre || cpu->pcb_ejecutando != NULL){
+            enviar_cod_op(OP_KS_CPU_INTERRUPT_COMPACTATION)//decidir cual usar.
+        }
+        
+    }   
+    pthread_mutex_lock(mutex_compactacion_finalizada);//lo despierta cuando de KM llega OP_KM_KS_COMPACTACION_DONE.
+    for (int i = 0; i < list_size(cpus_conectadas); i++)
+    {
+        t_cpu* cpu =list_get(cpus_conectadas,i);
+        liberar_cpu(cpu);
+        
+    }  
 
 }

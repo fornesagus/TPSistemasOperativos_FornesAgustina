@@ -27,7 +27,7 @@ void *planificador_mediano_plazo(void *arg);
 void* planificador_corto_plazo(void* arg);
 void* reloj_quantum(void *arg);
 
-t_st_scheduler_request* t_st_scheduler_request_create(code_st_scheduler code, void* arg );
+t_st_scheduler_request* t_st_scheduler_request_create(int code, void* arg );
 t_st_scheduler_request* pop_cola_st_scheduler();
 void push_cola_st_scheduler(t_st_scheduler_request* request);
 

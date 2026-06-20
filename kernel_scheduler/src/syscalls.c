@@ -104,16 +104,14 @@ void manejar_sleep(t_cpu *cpu) {
     int tiempo = *((int *)list_get(valores, 1));
 
     log_info(logger, "## (%d) - Solicitó syscall: SLEEP", pcb->pid);
-    bloquear_proceso(pcb);
-    liberar_cpu(cpu);
-
+    //bloquear_proceso(pcb);, esto lo hace el st_cheduler
+    //liberar_cpu(cpu); esto lo hace el st_scheduler
     t_syscall* syscall = syscall_sleep_create(pcb->pid,cpu->id_cpu,tiempo);
-    push_cola_pedidos_syscalls(syscall);
+    pcb->syscall=syscall;
+    push_cola_pedidos_syscalls(syscall);//deberia pushearse una vez este bloqueado? proceso esta bloqueado? 
 
     list_destroy_and_destroy_elements(valores, free);
     return;
-    
-    
 }
 
 void manejar_stdin(t_cpu *cpu) {

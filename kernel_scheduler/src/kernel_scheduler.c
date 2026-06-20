@@ -10,7 +10,7 @@ int rr_quantum;//en ms
 int suspension_timeout;//en ms
 int conexion_memoria;
 bool queue_preemption;
-
+int cpus_libres=0;
 int contador_pid = 0;
 int contador_cpu = 0;
 

@@ -76,9 +76,39 @@ void *atender_cpu(void *arg)
             }
         
             case OP_CPU_KS_MEM_FREE_REQUEST:{
-                //despertar hilo que maneja desuspensiones.
+                //enviar pedido a memoria
 
                 break;
+            }
+            case OP_CPU_KS_INTERRUPT:{
+                t_list* paquete_data=recibir_paquete(socket_cpu);
+                int pid=*(int*)list_get(paquete_data,0);
+                int motivo=*(int*)list_get(paquete_data,1);
+                t_pcb* pcb= get_pcb_por_id(pid);
+
+                switch (motivo)
+                {
+                case FIN_QUANTUM:{
+                    t_st_scheduler_request* request= t_st_scheduler_request_create(INTERRUPTION_QUANTUM_DONE,pcb);
+                    push_cola_st_scheduler(request);
+                    break;
+                }
+                case DESALOJO_PRIORIDAD:{
+                    int pid_best=*(int*)list_get(paquete_data,2);
+                    t_list* args= list_create();
+                    list_add(args,cpu);
+                    list_add(pid_best);
+                    //la lista no se libera, la libera el st_cheduler.
+                    t_st_scheduler_request* request= t_st_scheduler_request_create(INTERRUPTION_PREEMTION_DONE,args);
+                    push_cola_st_scheduler(request);
+                    break;
+                }
+                case COMPACTACION:{
+                    t_st_scheduler_request* request= t_st_scheduler_request_create(INTERRUPTION_COMPACTATION_DONE,pcb);
+                    push_cola_st_scheduler(request);
+                    break;
+                }
+                list_destroy_and_destroy_elements(valores, free);
             }
             default:{
                 log_error(logger, "Opcode no reconocido desde CPU: %d", cod_op);
@@ -86,7 +116,7 @@ void *atender_cpu(void *arg)
             }
         }
     }
-
+    }
     close(socket_cpu);
     return NULL;
 }
@@ -190,6 +220,7 @@ void *atender_io(void *arg)
             t_syscall_destroy(pcb->syscall);
             pcb->syscall=NULL;
 
+
             t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
             push_cola_st_scheduler(request);
             set_io_libre(io);
@@ -253,8 +284,11 @@ void* atender_kernel_memory (void* arg){
                 list_destroy_and_destroy_elements(paquete_data,free);
             }
             case OP_KM_KS_COMPACT_MEMORY_DONE:{
-                pthread_mutex_unlock(&mutex_compactacion_finalizada);
-                //despertar hilo que maneja desuspensiones.
+                t_pcb* pcb =queue_peek(lista_procesos_susp);
+                t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
+                agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
+                enviar_paquete(paquete,conexion_memoria) ;
+                list_destroy_and_destroy_elements(paquete,free);
                 break;
             }
             case OP_KM_KS_SEGMENT_CREATE_DONE:{
@@ -277,9 +311,44 @@ void* atender_kernel_memory (void* arg){
                 break;
             }
             case OP_KM_KS_NEW_STICK_MEMORY:{
-                //despertar hilo que maneja desuspensiones.
+                t_pcb* pcb =queue_peek(lista_procesos_susp);
+                t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
+                agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
+                enviar_paquete(paquete,conexion_memoria) ;
+                list_destroy_and_destroy_elements(paquete,free);
+                break;
+
                 break;
             }
+             case OP_KM_KS_MEM_FREE_DONE:{
+                t_list* paquete_data= recibir_paquete(conexion_memoria);
+                int pid= *(int*)list_get(paquete_data,0);
+                t_pcb* pcb= get_pcb_por_id(pid);
+                t_st_scheduler_request* request= t_st_scheduler_request_create(UNBLOCK_PROCESS,pcb);
+                push_cola_st_scheduler(request);
+                list_destroy_and_destroy_elements(paquete,free);
+
+                t_pcb* pcb_2 =queue_peek(lista_procesos_susp);
+                t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
+                agregar_a_paquete(paquete,&pcb_2->pid,sizeof(int));
+                enviar_paquete(paquete,conexion_memoria) ;
+                list_destroy_and_destroy_elements(paquete,free);
+              
+                break;
+            }
+            case OP_KM_KS_UNSUSPEND_PROCESS_DONE:{
+                t_list* paquete_data= recibir_paquete(conexion_memoria);
+                int pid= *(int*)list_get(paquete_data,0);
+                desuspender_proceso(get_pcb_por_id(pid));
+                push_cola_ready(get_pcb_por_id(pid))
+                list_destroy_and_destroy_elements(paquete_data,free);
+                
+            }
+
+            case OP_KM_KS_UNSUSPEND_PROCESS_FAIL:{
+                
+            }
+            
 
         }
     }
