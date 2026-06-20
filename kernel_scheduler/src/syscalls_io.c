@@ -25,7 +25,7 @@ void manejar_init_proc(t_cpu *cpu) {
     log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", pcb_actual->pid);
 
     t_pcb *nuevo_pcb = crear_pcb(path_nuevo, prioridad);
-    register_pcb(pcb_nuevo);
+    register_pcb(nuevo_pcb);
 
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
 

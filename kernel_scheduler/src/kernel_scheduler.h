@@ -15,10 +15,25 @@
 
 #include "protocolo.h"
 #include "conexion.h"
+typedef enum {
+    IO_STDIN,
+    IO_STDOUT,
+    IO_SLEEP
+} tipo_io_KS; 
 
+
+typedef struct {
+    t_queue* queue;
+    tipo_io_KS tipo_io;
+    pthread_mutex_t mutex;
+}t_queue_io;
 
 t_config* config;
-
+typedef enum {
+    FIFO,
+    RR,
+    CMN
+}t_algoritmo_planificacion;
 // Variables globales compartidas
 extern t_log* logger;
 
@@ -78,17 +93,7 @@ typedef enum {
     EXIT
 } estadoProceso;
 //modificar los nombres de los structs
-typedef enum {
-    IO_STDIN,
-    IO_STDOUT,
-    IO_SLEEP
-} tipo_io_KS; 
 
-typedef enum {
-    FIFO,
-    RR,
-    CMN
-}t_algoritmo_planificacion;
 typedef struct {
     int pid;
     int pc;
@@ -130,11 +135,7 @@ typedef struct {
     pthread_mutex_t mutex;
 }t_queue_ready;
 
-typedef struct {
-    t_queue* queue;
-    tipo_io_KS tipo_io;
-    pthread_mutex_t mutex;
-}t_queue_io;
+
 
 
 

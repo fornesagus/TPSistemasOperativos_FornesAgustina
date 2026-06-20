@@ -403,7 +403,7 @@ t_queue_ready* t_queue_ready_create(t_algoritmo_planificacion algoritmo) {
     return cola;
 }
 
-void inicializar_colas_ready(const char** algoritmos_cmn) {
+void inicializar_colas_ready(char** algoritmos_cmn) {
 
     g_colas_ready = list_create();
 
