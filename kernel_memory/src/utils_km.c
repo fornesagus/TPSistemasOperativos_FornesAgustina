@@ -294,6 +294,8 @@ t_rta_finalizacion_proceso finalizar_proceso(int pid) {
         return KM_FINALIZAR_PROCESO_NO_EXISTE;
     }
 
+    liberar_segmentos_swap_de_proceso(pid);
+
     while(list_size(pcb->segmentos) > 0) {
         t_segmento* segmento = list_get(pcb->segmentos, 0);
 
@@ -514,6 +516,31 @@ int copiar_segmento_a_swap(t_segmento* segmento, t_list* bloques, t_log* logger)
     free(buffer_segmento);
     
     return 0;
+}
+
+void destruir_segmento_en_swap(t_segmento_en_swap* segmento_swap) {
+    if(segmento_swap == NULL) {
+        return;
+    }
+    if(segmento_swap->bloques_swap != NULL) {
+        liberar_bloques_swap(segmento_swap->bloques_swap);
+        list_destroy(segmento_swap->bloques_swap);
+    }
+    free(segmento_swap);
+}
+
+void liberar_segmentos_swap_de_proceso(int pid) {
+    for(int i = 0; i < list_size(tabla_segmentos_swap); i++) {
+        t_segmento_en_swap* segmento_swap = list_get(tabla_segmentos_swap, i);
+
+        if(segmento_swap->pid == pid) {
+            list_remove(tabla_segmentos_swap, i);
+
+            destruir_segmento_en_swap(segmento_swap);
+
+            i--;
+        }
+    }
 }
 
 //ASIGNACION DE MEMORIA

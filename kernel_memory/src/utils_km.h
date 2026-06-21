@@ -92,6 +92,8 @@ int compactar_memoria(t_log* logger);
 int cantidad_bloques_necesarios(int size_segmento);
 t_list* reservar_bloques_swap(int bloques);
 void liberar_bloques_swap(t_list* bloques);
+void liberar_segmentos_swap_de_proceso(int pid);
+void destruir_segmento_en_swap(t_segmento* segmento_swap);
 int escribir_bloque_en_swap(int nro_bloque, void* datos_bloque);
 int copiar_segmento_a_swap(t_segmento* segmento, t_list* bloques, t_log* logger);
 
