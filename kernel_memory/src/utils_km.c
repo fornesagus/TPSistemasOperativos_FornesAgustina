@@ -294,6 +294,8 @@ t_rta_finalizacion_proceso finalizar_proceso(int pid) {
         return KM_FINALIZAR_PROCESO_NO_EXISTE;
     }
 
+    liberar_segmentos_swap_de_proceso(pid);
+
     while(list_size(pcb->segmentos) > 0) {
         t_segmento* segmento = list_get(pcb->segmentos, 0);
 
@@ -368,6 +370,91 @@ t_rta_suspension_proceso suspender_proceso(int pid, t_log* logger) {
     return KM_SUSPENDER_PROCESO_OK;
 }
 
+t_rta_desuspension_proceso desuspender_proceso(int pid, t_log* logger) {
+    if(swap == NULL || bloques_swap_ocupados == NULL) {
+        return KM_DESUSPENDER_PROCESO_SWAP_NO_CONECTADO;
+    }
+
+    char* pid_str = string_itoa(pid);
+    t_pcb_memoria* pcb = dictionary_get(diccionario_procesos, pid_str);
+    free(pid_str);
+
+    if(pcb == NULL) { 
+        return KM_DESUSPENDER_PROCESO_NO_EXISTE;
+    }
+
+    t_list* segmentos_swap = obtener_segmentos_swap_de_proceso(pid); 
+
+    if(list_size(segmentos_swap) == 0) {
+        list_destroy(segmentos_swap);
+        return KM_DESUSPENDER_PROCESO_NO_ESTA_SUSPENDIDO;
+    }
+
+    int memoria_necesaria = 0;
+
+    for(int i =0; i < list_size(segmentos_swap); i++) {
+        t_segmento_en_swap* segmento_swap = list_get(segmentos_swap, i);
+        memoria_necesaria += segmento_swap->size_segmento;
+    }
+
+    if(memoria_libre_total() < memoria_necesaria) {
+        list_destroy(segmentos_swap);
+        return KM_DESUSPENDER_PROCESO_SIN_MEMORIA;
+    }
+
+    t_list* reservas = list_create();
+
+    for(int i = 0; i < list_size(segmentos_swap); i++) {
+        t_segmento_en_swap* segmento_swap = list_get(segmentos_swap, i);
+
+        int base_fisica = buscar_hueco_libre(segmento_swap->size_segmento);
+
+        if(base_fisica == -1) {
+            liberar_reservas_memoria_principal(reservas);
+            list_destroy(segmentos_swap);
+            return KM_DESUSPENDER_PROCESO_REQUIERE_COMPACTACION;
+        }
+
+        t_segmento* segmento_restaurado = t_segmento_create(
+            segmento_swap->id_segmento,
+            pid,
+            segmento_swap->size_segmento,
+            base_fisica
+        );
+
+        add_segmento_a_physical_memory(segmento_restaurado);
+    }
+
+    for(int i = 0; i < list_size(segmentos_swap); i++) {
+        t_segmento_en_swap* segmento_swap = list_get(segmentos_swap, i);
+        t_segmento* segmento_restaurado = list_get(reservas, i);
+
+        int resultado_restauracion = restaurar_segmento_desde_swap(
+            segmento_swap,
+            segmento_restaurado->base_fisica,
+            logger
+        );
+
+        if(resultado_restauracion != 0) {
+            liberar_reservas_memoria_principal(reservas);
+            list_destroy(segmentos_swap);
+            return KM_DESUSPENDER_PROCESO_ERROR_SWAP;
+        }
+    }
+
+    for(int i = 0; i < list_size(reservas); i++) {
+        t_segmento* segmento_restaurado = list_get(reservas, i);
+        add_segmento_a_proceso(segmento_restaurado, pid);
+    }
+
+    liberar_segmentos_swap_de_proceso(pid);
+
+    list_destroy(reservas);
+    list_destroy(segmentos_swap);
+
+    return KM_DESUSPENDER_PROCESO_OK;
+}
+
 void informar_resultado_suspension(t_rta_suspension_proceso resultado, int pid, t_log* logger) {
     switch(resultado){
         case KM_SUSPENDER_PROCESO_OK:{
@@ -388,6 +475,39 @@ void informar_resultado_suspension(t_rta_suspension_proceso resultado, int pid, 
         }
         case KM_SUSPENDER_PROCESO_ERROR_SWAP:{
             log_error(logger, "PID: %d - Error al copiar segmentos a SWAP", pid);
+            break;
+        }
+    }
+}
+
+void informar_resultado_desuspension(t_rta_desuspension_proceso resultado, int pid, t_log* logger){
+    switch(resultado){
+        case KM_DESUSPENDER_PROCESO_OK:{
+            log_info(logger, "## PID: %d - Proceso Desuspendido", pid);
+            break;
+        }
+        case KM_DESUSPENDER_PROCESO_NO_EXISTE:{
+            log_error(logger, "PID: %d - No existe el proceso a desuspender", pid);
+            break;
+        }
+        case KM_DESUSPENDER_PROCESO_NO_ESTA_SUSPENDIDO: {
+            log_error(logger, "PID: %d - El proceso no esta suspendido", pid);
+            break;
+        }
+        case KM_DESUSPENDER_PROCESO_SWAP_NO_CONECTADO:{
+            log_error(logger, "PID: %d - SWAP no conectado", pid);
+            break;
+        }
+        case KM_DESUSPENDER_PROCESO_SIN_MEMORIA:{
+            log_error(logger, "PID: %d - Sin memoria total para desuspender", pid);
+            break;
+        }
+        case KM_DESUSPENDER_PROCESO_REQUIERE_COMPACTACION:{
+            log_error(logger, "PID: %d - Requiere compactacion para desuspender", pid);
+            break;
+        }
+        case KM_DESUSPENDER_PROCESO_ERROR_SWAP: {
+            log_error(logger, "PID: %d - Error leyendo segmentos desde SWAP", pid);
             break;
         }
     }
@@ -514,6 +634,147 @@ int copiar_segmento_a_swap(t_segmento* segmento, t_list* bloques, t_log* logger)
     free(buffer_segmento);
     
     return 0;
+}
+
+t_list* obtener_segmentos_swap_de_proceso(int pid) {
+    t_list* segmentos_del_proceso = list_create();
+
+    for(int i = 0; i < list_size(tabla_segmentos_swap); i++){
+        t_segmento_en_swap* segmento_swap = list_get(tabla_segmentos_swap, i);
+
+        if(segmento_swap->pid == pid) {
+            list_add(segmentos_del_proceso, segmento_swap);
+        }
+    }
+    return segmentos_del_proceso;
+}
+
+int leer_bloque_de_swap(int nro_bloque, void* buffer_bloque) {
+    t_paquete* paquete = crear_paquete(OP_KM_SW_LECTURA_BLOQUE, crear_buffer());
+
+    agregar_a_paquete(paquete, &nro_bloque, sizeof(int));
+    enviar_paquete(paquete, swap->socket_conexion);
+    destruir_paquete(paquete);
+
+    int respuesta = recibir_cod_op(swap->socket_conexion);
+
+    if(respuesta != OP_SW_KM_LECTURA_BLOQUE_RESP) {
+        return -1;
+    }
+
+    t_list* paquete_data = recibir_paquete(swap->socket_conexion);
+    void* datos_bloque = list_get(paquete_data, 0);
+    
+    memcpy(buffer_bloque, datos_bloque, swap->size_block);
+
+    list_destroy_and_destroy_elements(paquete_data, free);
+
+    return 0;
+}
+
+int restaurar_segmento_desde_swap(t_segmento_en_swap* segmento_swap, int base_fisica, t_log* logger) {
+    void* buffer_segmento = malloc(segmento_swap->size_segmento);
+
+    if(buffer_segmento == NULL) {
+        return -1;
+    }
+
+    int bytes_copiados = 0;
+
+    for(int i = 0; i < list_size(segmento_swap->bloques_swap); i++) {
+        int* nro_bloque = list_get(segmento_swap->bloques_swap, i);
+
+        void* buffer_bloque = malloc(swap->size_block);
+
+        if(buffer_bloque == NULL) {
+            free(buffer_segmento);
+            return -1;
+        }
+
+        int resultado_lectura = leer_bloque_de_swap(*nro_bloque, buffer_bloque);
+
+        if(resultado != 0) {
+            free(buffer_bloque);
+            free(buffer_segmento);
+            return -1;
+        }
+
+        int bytes_restantes = segmento_swap->size_segmento - bytes_copiados;
+        int bytes_a_copiar = swap->size_block;
+
+        if(bytes_restantes < swap->size_block) {
+            bytes_a_copiar = bytes_restantes;
+        }
+
+        memcpy((char*) buffer_segmento + bytes_copiados, buffer_bloque, bytes_a_copiar);
+
+        bytes_copiados += bytes_a_copiar;
+
+        free(buffer_bloque);
+    }
+
+    t_acceso_memory_resultado resultado_escritura = write_physical_memory(
+        base_fisica, 
+        segmento_swap->size_segmento, 
+        buffer_segmento, 
+        logger
+    );
+
+    free(buffer_segmento);
+
+    if(resultado_escritura != MEMORY_ACCESS_OK) {
+        return -1;
+    }
+
+    return 0;
+}
+
+//Caso que falle durante la desuspension luego de haber reservado varios segmentos
+void liberar_reservas_memoria_principal(t_list* reservas) {   
+    for(int i =0; i < list_size(reservas); i++) {
+        t_segmento* segmento = list_get(reservas, i);
+
+        for(int k = 0; k < list_size(physical_memory->segmentos); k++) {
+            t_segmento* segmento_en_memoria = list_get(physical_memory->segmentos, k);
+
+            if(segmento_en_memoria == segmento) {
+                list_remove(physical_memory->segmentos, k);
+
+                if(physical_memory->cant_segmentos > 0) {
+                    physical_memory->cant_segmentos--;
+                }
+
+                break;
+            }
+        }
+        free(segmento);
+    }
+    list_destroy(reservas);
+}
+
+void destruir_segmento_en_swap(t_segmento_en_swap* segmento_swap) {
+    if(segmento_swap == NULL) {
+        return;
+    }
+    if(segmento_swap->bloques_swap != NULL) {
+        liberar_bloques_swap(segmento_swap->bloques_swap);
+        list_destroy(segmento_swap->bloques_swap);
+    }
+    free(segmento_swap);
+}
+
+void liberar_segmentos_swap_de_proceso(int pid) {
+    for(int i = 0; i < list_size(tabla_segmentos_swap); i++) {
+        t_segmento_en_swap* segmento_swap = list_get(tabla_segmentos_swap, i);
+
+        if(segmento_swap->pid == pid) {
+            list_remove(tabla_segmentos_swap, i);
+
+            destruir_segmento_en_swap(segmento_swap);
+
+            i--;
+        }
+    }
 }
 
 //ASIGNACION DE MEMORIA

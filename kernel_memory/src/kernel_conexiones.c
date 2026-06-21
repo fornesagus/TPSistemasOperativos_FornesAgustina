@@ -393,6 +393,24 @@ void* atender_kernel_scheduler(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
+            case OP_KS_KM_DESUSPEND_PROCESS_REQUEST: {
+                t_list* paquete_data = recibir_paquete(socket_conexion);
+
+                int pid = *((int*) list_get(paquete_data, 0));
+
+                t_rta_desuspension_proceso resultado = desuspender_proceso(pid, logger);
+
+                informar_resultado_desuspension(resultado, pid, logger);
+
+                t_paquete* respuesta = crear_paquete(OP_KM_KS_DESUSPEND_PROCESS_RESP, crear_buffer());
+                
+                agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_desuspension_proceso));
+                enviar_paquete(respuesta, socket_conexion);
+                destruir_paquete(respuesta);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+                break;
+            }
             case OP_KS_KM_MEMORY_WRITE: {
                 t_list* paquete_escritura = recibir_paquete(socket_conexion);
 
@@ -550,14 +568,21 @@ void* atender_swap(void* args) {
 
         switch (cod_op)
         {
-        case OP_SW_KM_SIZE:{ //recibe tamaño bloque y tamaño total.
+        case OP_SW_KM_INIT:{ //recibe tamaño bloque y tamaño total.
             t_list* paquete_data = recibir_paquete(socket_conexion);
-            int* size_total_swap = list_get(paquete_data,0);
-            int* size_block_swap = list_get(paquete_data,1);
+
+            int* size_block_swap = list_get(paquete_data,0);
+            int* size_total_swap = list_get(paquete_data,1);
+
             swap = t_swap_create(socket_conexion, *size_total_swap, *size_block_swap);
+
+            cantidad_bloques_swap = *size_total_swap / *size_block_swap;
+
+            bloques_swap_ocupados = calloc(cantidad_bloques_swap, sizeof(bool));
+
             //avisamos al kernel_scheduler que se conectó el swap, para que pueda actualizar su información.
-            log_info(logger, "## Swap de %d bytes Conectado", *size_total_swap);
-            swap= t_swap_create(socket_conexion,*size_total_swap,*size_block_swap);
+            log_info(logger, "## Swap de %d bytes Conectado - Bloques: %d - Tamaño bloque: %d", *size_total_swap, cantidad_bloques_swap, *size_block_swap);
+            
             list_destroy_and_destroy_elements(paquete_data, free);
             break;   
         }

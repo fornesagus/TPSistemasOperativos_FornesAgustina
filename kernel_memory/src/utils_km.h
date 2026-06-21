@@ -39,6 +39,7 @@ t_rta_creacion_segmento crear_segmento_a_proceso (int id_segmento, int size_segm
 t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_proceso);
 t_rta_finalizacion_proceso finalizar_proceso(int pid);
 t_rta_suspension_proceso suspender_proceso(int pid, t_log* logger);
+t_rta_desuspension_proceso desuspender_proceso(int pid, t_log* logger);
 
 int memoria_ocupada_total();
 int memoria_libre_total();
@@ -49,6 +50,7 @@ bool segmento_menor_base(void* a, void* b);
 bool matchea_segmento_id(t_segmento* segmento, int id_segmento);
 
 void informar_resultado_suspension(t_rta_suspension_proceso, int pid, t_log* logger);
+void informar_resultado_desuspension(t_rta_desuspension_proceso, int pid, t_log* logger);
 
 
 // INICIALIZADORES Y CONSTRUCTORES
@@ -88,11 +90,20 @@ int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_sal
 //Compactación
 int compactar_memoria(t_log* logger);
 
-//Operaciones SWAP
+//OPERACIONES SWAP
+//suspension
 int cantidad_bloques_necesarios(int size_segmento);
 t_list* reservar_bloques_swap(int bloques);
 void liberar_bloques_swap(t_list* bloques);
 int escribir_bloque_en_swap(int nro_bloque, void* datos_bloque);
 int copiar_segmento_a_swap(t_segmento* segmento, t_list* bloques, t_log* logger);
+//desuspension
+t_list* obtener_segmentos_swap_de_proceso(int pid);
+int leer_bloque_de_swap(int nro_bloque, void* buffer_bloque);
+int restaurar_segmento_desde_swap(t_segmento_en_swap* segmento_swap, int base_fisica, t_log* logger);
+void liberar_reservas_memoria_principal(t_list* reservas);
+//finalizacion de proceso
+void liberar_segmentos_swap_de_proceso(int pid);
+void destruir_segmento_en_swap(t_segmento_en_swap* segmento_swap);
 
 #endif

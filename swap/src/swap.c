@@ -65,8 +65,8 @@ int main(int argc, char* argv[]) {
 
     //informar a memoria tamaño de bloque y el tamaño total.
 
-    t_paquete* paquete = crear_paquete(OP_SW_KM_SIZE, crear_buffer());
-   
+    t_paquete* paquete = crear_paquete(OP_SW_KM_INIT, crear_buffer());
+    agregar_a_paquete(paquete, &SIZE_BLOCK, sizeof(int));
     agregar_a_paquete(paquete, &SIZE_SWAP, sizeof(int));
     agregar_a_paquete(paquete, &SIZE_BLOCK, sizeof(int));
     enviar_paquete(paquete, SOCKET_CONEXION_MEMORIA);

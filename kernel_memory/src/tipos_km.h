@@ -50,6 +50,16 @@ typedef enum {
     KM_SUSPENDER_PROCESO_ERROR_SWAP = -4
 } t_rta_suspension_proceso;
 
+typedef enum {
+    KM_DESUSPENDER_PROCESO_OK = 1,
+    KM_DESUSPENDER_PROCESO_NO_EXISTE = -1,
+    KM_DESUSPENDER_PROCESO_NO_ESTA_SUSPENDIDO = -2,
+    KM_DESUSPENDER_PROCESO_SWAP_NO_CONECTADO = -3,
+    KM_DESUSPENDER_PROCESO_SIN_MEMORIA = -4,
+    KM_DESUSPENDER_PROCESO_REQUIERE_COMPACTACION = -5,
+    KM_DESUSPENDER_PROCESO_ERROR_SWAP = -6
+} t_rta_desuspension_proceso;
+
 typedef struct {
     //int PID; se supone que esta el la clave del diccionario, no hace falta que esté acá también, pero si se quiere poner no hay problema.
     char* path_instrucciones;
