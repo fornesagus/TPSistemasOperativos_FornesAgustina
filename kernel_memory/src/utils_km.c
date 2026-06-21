@@ -693,7 +693,7 @@ int restaurar_segmento_desde_swap(t_segmento_en_swap* segmento_swap, int base_fi
 
         int resultado_lectura = leer_bloque_de_swap(*nro_bloque, buffer_bloque);
 
-        if(resultado != 0) {
+        if(resultado_lectura != 0) {
             free(buffer_bloque);
             free(buffer_segmento);
             return -1;
