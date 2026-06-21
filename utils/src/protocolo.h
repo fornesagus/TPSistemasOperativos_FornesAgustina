@@ -138,6 +138,10 @@ typedef enum
     OP_KS_KM_SUSPEND_PROCESS_REQUEST, // paquete = [pid]
     OP_KM_KS_SUSPEND_PROCESS_RESP,    // paquete = [t_rta_suspension_proceso]
 
+    //Desuspension de proceso
+    OP_KS_KM_DESUSPEND_PROCESS_REQUEST,  // paquete = [pid]
+    OP_KM_KS_DESUSPEND_PROCESS_RESP,     // paquete = [t_rta_desuspension_proceso]
+
     // Compactacion
     OP_KM_KS_COMPACTACION_REQUEST,
     OP_KS_KM_COMPACTACION_READY,

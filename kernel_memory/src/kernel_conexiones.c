@@ -105,7 +105,7 @@ t_rta_creacion_segmento manejar_compactacion(int socket_scheduler, int id_proces
 
 }
 
-bool solicitud_desalojo_para_compactacion(int socket_scheduler, int id_proceso, t_log* logger) {
+bool solicitar_desalojo_para_compactacion(int socket_scheduler, int id_proceso, t_log* logger) {
     t_paquete* paquete = crear_paquete(
         OP_KM_KS_COMPACTACION_REQUEST,
         crear_buffer()
@@ -387,6 +387,24 @@ void* atender_kernel_scheduler(void* args) {
                 t_paquete* respuesta = crear_paquete(OP_KM_KS_SUSPEND_PROCESS_RESP, crear_buffer());
 
                 agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_suspension_proceso));
+                enviar_paquete(respuesta, socket_conexion);
+                destruir_paquete(respuesta);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+                break;
+            }
+            case OP_KS_KM_DESUSPEND_PROCESS_REQUEST: {
+                t_list* paquete_data = recibir_paquete(socket_conexion);
+
+                int pid = *((int*) list_get(paquete_data, 0));
+
+                t_rta_desuspension_proceso resultado = desuspender_proceso(pid, logger);
+
+                informar_resultado_desuspension(resultado, pid, logger);
+
+                t_paquete* respuesta = crear_paquete(OP_KM_KS_DESUSPEND_PROCESS_RESP, crear_buffer());
+                
+                agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_desuspension_proceso));
                 enviar_paquete(respuesta, socket_conexion);
                 destruir_paquete(respuesta);
 
