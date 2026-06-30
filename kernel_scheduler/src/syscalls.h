@@ -39,9 +39,6 @@ void manejar_quantum_completo(t_cpu* cpu);
 
 //Funciones relacionadas a Syscalls.
 
-void* atender_syscalls(void* args);
-void push_cola_pedidos_syscalls(t_syscall* syscall);
-t_syscall* pop_cola_pedidos_syscalls();
 void t_syscall_destroy(t_syscall* syscall);
 
 

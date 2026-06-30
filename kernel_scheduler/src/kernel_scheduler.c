@@ -15,7 +15,8 @@ int cpus_libres=0;
 int contador_pid = 0;
 int contador_cpu = 0;
 
-t_dictionary* g_pcb_table;
+t_dictionary* pcb_table;
+pthread_mutex_t mutex_pcb_table; 
 
 t_list* lista_colas_ready; //dentro tiene t_list_ready
 t_list *cpus_conectadas;
@@ -29,8 +30,6 @@ t_queue_io* cola_pedidos_io_sleep;
 t_queue_io* cola_pedidos_io_stdin;
 t_queue_io* cola_pedidos_io_stdout;
 
-t_queue* cola_pedidos_st_scheduler;
-t_queue* cola_pedidos_syscalls;
 t_queue *cola_new;
 t_queue* cola_ready;
 t_queue *cola_block;
@@ -45,17 +44,17 @@ pthread_mutex_t mutex_block;//proteger cola block.
 pthread_mutex_t mutex_exec;//revisar. preguntar para que es.
 pthread_mutex_t mutex_exit; //para proteger cola de exits.
 
-pthread_mutex_t mutex_CPUs; // para protejer la lista de cpus_conectadas.
-pthread_mutex_t mutex_IOs;//proteger lista de ios.
+//para proteger cola de exits.
+
+pthread_mutex_t mutex_lista_cpu; // para protejer la lista de cpus_conectadas.
+pthread_mutex_t mutex_lista_io;//proteger lista de ios.
 pthread_mutex_t mutex_procesos_susp; //proteger lista g_procesos_susp_block;
-pthread_mutex_t mutex_cola_pedidos_syscalls;//protege cola de syscalss
-pthread_mutex_t mutex_cola_pedidos_st_scheduler;//protege cola de syscalss
 
 pthread_mutex_t mutex_dispatch; // necesario para que durante pedido de compactacion los dispatch no ocurran. 
-pthread_mutex_t mutex_compactacion_finalizada;
-//pthread_mutex_t mutex_planificador_mediano_plazo; no necesario, se encargaria kernel_memory de recibir esa peticion pero no ejecutarla hasta termniar de compactar
-//pthread_mutex_t mutex_atender_syscalls; preguntar si hace falta
+pthread_mutex_t mutex_st_scheduler;//para deshabilitar st_scheduler durante compactacion.
+pthread_mutex_t mutex_enviar_compact_ready;//para avisar a manejar_compactacion() que pude enviar el mensaje a KM.
 
+//pthread_mutex_t mutex_planificador_mediano_plazo; no necesario, se encargaria kernel_memory de recibir esa peticion pero no ejecutarla hasta termniar de compactar
 
 
 pthread_cond_t cond_cola_block;
@@ -137,7 +136,7 @@ int main(int argc, char *argv[])
 
     
     // #Creacion de diccionarios
-    g_pcb_table=dictionary_create();
+    pcb_table=dictionary_create();
 
     // # Creacion colas #
     cola_new = queue_create();
@@ -162,8 +161,8 @@ int main(int argc, char *argv[])
     pthread_mutex_init(&mutex_exec, NULL);
     pthread_mutex_init(&mutex_exit, NULL);
 
-    pthread_mutex_init(&mutex_CPUs, NULL);
-    pthread_mutex_init(&mutex_IOs, NULL);
+    pthread_mutex_init(&mutex_lista_cpu, NULL);
+    pthread_mutex_init(&mutex_lista_io, NULL);
     pthread_mutex_init(&mutex_procesos_susp, NULL);
     pthread_mutex_init(&mutex_cola_pedidos_syscalls, NULL);
 

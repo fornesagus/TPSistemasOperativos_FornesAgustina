@@ -103,7 +103,7 @@ void manejar_sleep(t_cpu *cpu) {
 
     t_syscall* syscall = syscall_sleep_create(pcb->pid,cpu->id_cpu,tiempo);
     pcb->syscall=syscall;
-    push_cola_pedidos_syscalls(syscall);//deberia pushearse una vez este bloqueado? proceso esta bloqueado? 
+    push_pedido_cola_io(syscall,IO_SLEEP);
 
     list_destroy_and_destroy_elements(valores, free);
     return;
@@ -130,7 +130,7 @@ void manejar_stdout(t_cpu *cpu) {
     liberar_cpu(cpu);
 
     t_syscall* syscall = syscall_stdout_create(pcb->pid,cpu->id_cpu,tamanio,dir_fisica);
-    push_cola_pedidos_syscalls(syscall);
+    push_pedido_cola_io(syscall,IO_STDOUT);
 
     list_destroy_and_destroy_elements(valores, free);
 }
@@ -155,7 +155,7 @@ void manejar_stdin(t_cpu *cpu) {
     liberar_cpu(cpu);
 
     t_syscall* syscall = syscall_stdin_create(pcb->pid,cpu->id_cpu,tamanio,dir_fisica);
-    push_cola_pedidos_syscalls(syscall);
+    push_pedido_cola_io(syscall,IO_STDIN);
 
     list_destroy_and_destroy_elements(valores, free);
     return;
@@ -235,26 +235,6 @@ void manejar_quantum_completo(t_cpu *cpu) { //revisar. no el quantum lo maneja s
 
 
 
-
-
-
-void push_cola_pedidos_syscalls(t_syscall* syscall){//push y sem_post(sem_pedidos_syscalls)
-    pthread_mutex_lock(&mutex_cola_pedidos_syscalls);
-    queue_push(cola_pedidos_syscalls,syscall);
-    pthread_mutex_unlock(&mutex_cola_pedidos_syscalls);
-    sem_post(&sem_pedidos_syscalls);
-}
-
-t_syscall* pop_cola_pedidos_syscalls(){
-    t_syscall* syscall;
-    pthread_mutex_lock(&mutex_cola_pedidos_syscalls);
-    syscall=(t_syscall*) queue_pop(cola_pedidos_syscalls);
-    pthread_mutex_unlock(&mutex_cola_pedidos_syscalls);
-    return syscall;
-}
-
-
-
 void syscall_mutex_create(t_cpu* cpu, char* nombre){
     t_pcb* pcb = cpu->pcb_ejecutando;
 
@@ -274,7 +254,7 @@ void syscall_mutex_create(t_cpu* cpu, char* nombre){
     list_add(lista_mutex, nuevo);
     pthread_mutex_unlock(&mutex_mutexes);
     log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", pcb->pid);
-    interrumpir_proceso(pcb);
+    interrumpir_cpu(cpu);
 }
 
 void syscall_mutex_lock(t_cpu* cpu, char* nombre){
@@ -291,7 +271,7 @@ void syscall_mutex_lock(t_cpu* cpu, char* nombre){
         mutex->pid_proceso_actual = pcb->pid; 
         pthread_mutex_unlock(&mutex_mutexes);
         list_add( pcb->mutex_poseidos,mutex);
-        interrumpir_proceso(pcb);
+        interrumpir_cpu(cpu);
         log_info(logger, "## (%d) Toma el Mutex <%s>",pcb->pid, nombre);
         return;
 
@@ -324,7 +304,7 @@ void syscall_mutex_unlock(t_cpu* cpu, char* nombre){
     }
     //-> libera el mutex y miramos si hay procesos en cola.
     log_info(logger, "## (%d) Libera el Mutex %s", pcb->pid,nombre);
-    interrumpir_proceso(pcb);//pasa a ready
+    interrumpir_cpu(cpu);//pasa a ready
     if (queue_is_empty(mutex->cola_bloqueados))
     {
         mutex->pid_proceso_actual = -1;
@@ -356,6 +336,7 @@ void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento){
     agregar_a_paquete(paquete, &size_segmento, sizeof(int));   
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
+
     bloquear_proceso(pcb);
     liberar_cpu(cpu);
 }
@@ -366,7 +347,8 @@ void syscall_mem_free(t_cpu* cpu,int id_segmento){
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     agregar_a_paquete(paquete, &id_segmento, sizeof(int));    
     enviar_paquete(paquete, conexion_memoria);   
-    interrumpir_proceso(pcb);
+
+    interrumpir_cpu(cpu);
 }
 
 
@@ -375,10 +357,12 @@ void syscall_init_proc(t_cpu* cpu, char* path, int prioridad){
     register_pcb(nuevo_pcb);
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
     avisar_creacion_proceso_a_memoria(nuevo_pcb);
+
     pthread_mutex_lock(&mutex_new);
     queue_push(cola_new, nuevo_pcb);
     pthread_mutex_unlock(&mutex_new);
-    interrumpir_proceso(cpu->pcb_ejecutando);
+
+    interrumpir_cpu(cpu);
     sem_post(&sem_procesos_new);
 }
 
@@ -392,38 +376,6 @@ void syscall_exit(t_cpu* cpu){
         log_info(logger, "## (%d) finalizó su ejecución con motivo de SUCCESS", pcb->pid);//revisar
         liberar_cpu(cpu);
     }
-}
-
-
-void* atender_syscalls(void* args)
-{
-    while (1) {
-        sem_wait(&sem_pedidos_syscalls);
-        t_syscall* syscall = pop_cola_pedidos_syscalls();
-        if (syscall == NULL) continue;
-
-        switch (syscall->syscall_code) {
-            case SYSCALL_SLEEP: {
-                push_pedido_cola_io(syscall, IO_SLEEP);
-                break;
-            }
-            case SYSCALL_STDIN: {
-                push_pedido_cola_io(syscall, IO_STDIN);
-                break;
-            }
-            case SYSCALL_STDOUT: {
-                push_pedido_cola_io(syscall, IO_STDOUT);
-                break;
-            }
-    
-            default: {
-                break;
-            }
-        }
-
-        t_syscall_destroy(syscall);
-    }
-
 }
 
 // Helpers para crear syscalls con los argumentos ya en la lista

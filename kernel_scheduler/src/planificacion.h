@@ -15,10 +15,14 @@ void *planificador_mediano_plazo(void *arg);
 void* planificador_corto_plazo(void* arg);
 void* reloj_quantum(void *arg);
 
+void solicitar_desuspension_a_km();
+void manejar_compactacion ();
+
 //Funciones CPU
 t_cpu* obtener_cpu_libre(void);
 void liberar_cpu(t_cpu* cpu);
 void bloquear_cpu(t_cpu* cpu);
+void interrumpir_cpu(t_cpu* cpu);
 void enviar_dispatch_a_cpu(t_cpu* cpu, t_pcb* pcb);
 void interrumpir_cpu_por_quantum(t_cpu* cpu, int pid);
 t_cpu* get_cpu_por_pid(int pid);

@@ -100,7 +100,8 @@ extern bool queue_preemption;
 extern int contador_pid;
 extern int contador_cpu;
 
-extern t_dictionary* g_pcb_table;
+extern t_dictionary* pcb_table;
+pthread_mutex_t mutex_pcb_table;
 
 
 extern t_queue_io* cola_pedidos_io_sleep;
@@ -124,15 +125,14 @@ extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_ready;
 extern pthread_mutex_t mutex_block;
 extern pthread_mutex_t mutex_exec;
-extern pthread_mutex_t mutex_CPUs;
+extern pthread_mutex_t mutex_lista_cpu;
 extern pthread_mutex_t mutex_exit;
-extern pthread_mutex_t mutex_IOs;
+extern pthread_mutex_t mutex_lista_io;
 extern pthread_mutex_t mutex_procesos_susp;
 extern pthread_mutex_t mutex_cola_pedidos_syscalls;//protege cola de syscalls
 extern pthread_mutex_t mutex_cola_pedidos_st_scheduler;
 
 extern pthread_cond_t cond_cola_block;
-extern pthread_mutex_t mutex_compactacion_finalizada;
 
 extern sem_t sem_procesos_new;
 extern sem_t sem_procesos_ready;

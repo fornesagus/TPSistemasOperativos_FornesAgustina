@@ -75,13 +75,13 @@ void manejar_desuspension (t_pcb* pcb){
 void *planificador_corto_plazo(void *arg){
     while (1){
         sem_wait(&sem_pedidos_replanificar);
-        
-           
+        pthread_mutex_lock(&mutex_st_scheduler);
+
         t_cpu* cpu = obtener_cpu_libre();
 
         if (cpu == NULL)
         {
-            log_error(logger, "No se encontró CPU libre");
+            log_info(logger, "No se encontró CPU libre");
 
             if (queue_preemption)
             {
@@ -99,23 +99,25 @@ void *planificador_corto_plazo(void *arg){
                     enviar_paquete(paquete,worst_cpu->socket_interrupt);
                     
                     //lo siguiente se hara cuando el proceso confirme bloqueo;
-                    
                 }
             }
-
+            pthread_mutex_unlock(&mutex_st_scheduler);
             continue;
         }
 
         t_pcb* pcb = pop_cola_ready();
 
-        if (pcb == NULL) continue;
+        if (pcb == NULL) {
+            pthread_mutex_unlock(&mutex_st_scheduler);
+            continue;
+        }
 
         cambiar_estado_pcb(pcb, EXEC);
 
-        pthread_mutex_lock(&mutex_CPUs);
+        pthread_mutex_lock(&mutex_lista_cpu);
         cpu->pcb_ejecutando = pcb;
         cpu->dispatch_id++;
-        pthread_mutex_unlock(&mutex_CPUs);
+        pthread_mutex_unlock(&mutex_lista_cpu);
 
         enviar_dispatch_a_cpu(cpu, pcb);
 
@@ -137,7 +139,7 @@ void *planificador_corto_plazo(void *arg){
             pthread_create(&t, NULL, reloj_quantum, args);
             pthread_detach(t);
         }
-        
+        pthread_mutex_unlock(&mutex_st_scheduler);
     }
     return NULL;
 }
@@ -149,44 +151,35 @@ void *reloj_quantum(void *arg)
 
     usleep(rr_quantum * 1000);
 
-    pthread_mutex_lock(&mutex_CPUs);
-
+    pthread_mutex_lock(&mutex_lista_cpu);
     if (cpu->dispatch_id != dispatch_id_guardado){ //si al vencer el tiempo CPU puedo haber hecho RUN->BLOCK->RUN. con el dispatch id verificamos
-        pthread_mutex_unlock(&mutex_CPUs);
+        pthread_mutex_unlock(&mutex_lista_cpu);
         return NULL;
     }
-    
     t_pcb *pcb = cpu->pcb_ejecutando;
+    pthread_mutex_unlock(&mutex_lista_cpu);
 
     if (pcb == NULL)//si al vencer el tiempo la cpu desalojo el proceso pero no tomo uno nuevo (quedando con el mismo dispatch_id)
     {
         log_debug(logger, "RR: venció quantum en CPU %d, pero la CPU ya no tiene PCB ejecutando", cpu->id_cpu);
-        pthread_mutex_unlock(&mutex_CPUs);
         return NULL;
     }
     if (pcb->estado != EXEC)
     {
         log_debug(logger, "RR: venció quantum para PID %d, pero ya no está en EXEC", pcb->pid);
-        pthread_mutex_unlock(&mutex_CPUs);
         return NULL;
     }
-   // Enviar interrupción a CPU
-    interrumpir_cpu_por_quantum(cpu, pcb->pid);
 
-    pthread_mutex_unlock(&mutex_CPUs);
-    return NULL;
-}
-
-void interrumpir_cpu_por_quantum(t_cpu *cpu, int pid)
-{
+   // Interrumpir Proceso
+    interrumpir_proceso(pcb);
     t_paquete *paquete = crear_paquete(OP_KS_CPU_INTERRUPT_CLOCK, crear_buffer());
-
     agregar_a_paquete(paquete, &pid, sizeof(int));
-
     enviar_paquete(paquete, cpu->socket_interrupt);
     destruir_paquete(paquete);
-}
 
+   
+    return NULL;
+}
 
 void avisar_creacion_proceso_a_memoria(t_pcb *pcb)
 {
@@ -214,24 +207,27 @@ void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
     destruir_paquete(paquete);
 }
 t_cpu* get_cpu_por_pid(int pid){
+    pthread_mutex_lock(&mutex_lista_cpu);
     for (int i = 0; i < list_size(cpus_conectadas); i++)
     {
         t_cpu* cpu=(t_cpu*)list_get(cpus_conectadas,i);
         if(cpu->pcb_ejecutando->pid==pid){
+            pthread_mutex_lock(&mutex_lista_cpu);
             return cpu;
         }
     }
+    pthread_mutex_lock(&mutex_lista_cpu);
     return NULL;
 }
-void liberar_cpu(t_cpu* cpu)//Cambia estado y pcb. sem_post(sem_cpus_libres).
+void liberar_cpu(t_cpu* cpu)//Marca CPU como libre y pcb_ejecutando = NULL. sem_post(sem_cpus_libres y sem_pedidos_replanificar).
 {
     //revisar, deberia ademas disparar el evento replanificacion para el st_cheduler.
-    pthread_mutex_lock(&mutex_CPUs);
+    pthread_mutex_lock(&mutex_lista_cpu);
 
     cpu->libre = true;
     cpu->pcb_ejecutando = NULL;
 
-    pthread_mutex_unlock(&mutex_CPUs);
+    pthread_mutex_unlock(&mutex_lista_cpu);
 
     sem_post(&sem_cpus_libres);
     sem_post(&sem_pedidos_replanificar);
@@ -248,9 +244,16 @@ void bloquear_cpu(t_cpu* cpu){
     
 }
 
+void interrumpir_cpu(t_cpu* cpu){ //similiar a interrumpir_proceso().
+    t_pcb* pcb=cpu->pcb_ejecutando;
+    cambiar_estado_pcb(pcb,READY);
+    push_cola_ready(pcb);
+    liberar_cpu(cpu);
+}
+
 t_cpu *obtener_cpu_libre()
 {
-    pthread_mutex_lock(&mutex_CPUs);
+    pthread_mutex_lock(&mutex_lista_cpu);
 
     for (int i = 0; i < list_size(cpus_conectadas); i++)
     {
@@ -259,12 +262,12 @@ t_cpu *obtener_cpu_libre()
         if (cpu->libre)
         {
             cpu->libre = false;
-            pthread_mutex_unlock(&mutex_CPUs);
+            pthread_mutex_unlock(&mutex_lista_cpu);
             return cpu;
         }
     }
 
-    pthread_mutex_unlock(&mutex_CPUs);
+    pthread_mutex_unlock(&mutex_lista_cpu);
     return NULL;
 }
 
@@ -469,7 +472,7 @@ void* atender_pedidos_io_stdout (void* args){
 }
 
 t_io_kernel* get_io_libre(tipo_io_KS tipo) { //devuelve puntero a un io_libre marcandolo como ocupado, si no hay libre devuelve null.
-    pthread_mutex_lock(&mutex_IOs);
+    pthread_mutex_lock(&mutex_lista_io);
 
     for (int i = 0; i < list_size(ios_conectadas); i++) {
         t_io_kernel *io = list_get(ios_conectadas, i);
@@ -477,21 +480,21 @@ t_io_kernel* get_io_libre(tipo_io_KS tipo) { //devuelve puntero a un io_libre ma
         if (io->tipo == tipo && io->libre) {
             io->libre=false; 
             //set_io_ocupada(io)
-            pthread_mutex_unlock(&mutex_IOs);
+            pthread_mutex_unlock(&mutex_lista_io);
             return io;
         }
     }
 
-    pthread_mutex_unlock(&mutex_IOs);
+    pthread_mutex_unlock(&mutex_lista_io);
     return NULL;
 }
 
 void set_io_libre (t_io_kernel* io){ //marca io como libre. Hace sem_post del semaforo correspondiente;
 
-    pthread_mutex_lock(&mutex_IOs);//revisar.pregunatar uso de mutex
+    pthread_mutex_lock(&mutex_lista_io);//revisar.pregunatar uso de mutex
     io->pcb_bloqueado = NULL;
     io->libre=true;
-    pthread_mutex_unlock(&mutex_IOs);
+    pthread_mutex_unlock(&mutex_lista_io);
 
     switch (io->tipo)
     {
@@ -685,51 +688,28 @@ t_cpu* get_cpu_with_worst_exec(void)
     return worst_cpu;
 }
 
-// SCHEDULER REQUEST
-/*
-
-t_st_scheduler_request* t_st_scheduler_request_create(int code, void* arg ){
-    t_st_scheduler_request* request= malloc(t_st_scheduler_request);
-    request->code=code ;
-    request->arg=arg ;
+void solicitar_desuspension_a_km(void){
+    t_pcb* pcb =list_get(lista_procesos_susp,0);
+    t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
+    agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
+    enviar_paquete(paquete,conexion_memoria) ;
+    destruir_paquete(paquete);
 }
 
-t_st_scheduler_request* pop_cola_st_scheduler(){
-    t_st_scheduler_request* request;
-    pthread_mutex_lock(mutex_cola_pedidos_st_scheduler);
-    request=queue_pop(cola_pedidos_st_scheduler);
-    pthread_mutex_unlock(mutex_cola_pedidos_st_scheduler);
-    return request;
-
-}
-
-void push_cola_st_scheduler(t_st_scheduler_request* request){
-    t_st_scheduler_request* request;
-    pthread_mutex_lock(mutex_cola_pedidos_st_scheduler);
-    queue_push(cola_pedidos_st_scheduler, request);
-    pthread_mutex_unlock(mutex_cola_pedidos_st_scheduler);
-
-}
-*/
 void manejar_compactacion (){
-    //agregar_semaforo para impedir nuevos cpus?
-    pthread_mutex_lock(&mutex_CPUs);
-    int cant_cpus_conectadas= list_size(cpus_conectadas);
-    pthread_mutex_unlock(&mutex_CPUs);
-    for (int i = 0; i < cant_cpus_conectadas; i++)
+    pthread_mutex_lock(&mutex_st_scheduler);
+    pthread_mutex_lock(&mutex_lista_cpu);
+    t_list* cpus_conectadas_cpy= list_duplicate(cpus_conectadas);
+    pthread_mutex_unlock(&mutex_lista_cpu);
+    for (int i = 0; i < list_size(cpu_conectadas_cpy); i++)
     {
-        t_cpu* cpu =list_get(cpus_conectadas,i);
-        if(cpu->libre || cpu->pcb_ejecutando != NULL){
+        t_cpu* cpu =list_get(cpus_conectadas_cpy,i);
+        if(cpu->pcb_ejecutando != NULL){
             enviar_cod_op(OP_KS_CPU_INTERRUPT_COMPACTATION,cpu->socket_interrupt);//decidir cual usar.
         }
         
-    }   
-    pthread_mutex_lock(&mutex_compactacion_finalizada);//lo despierta cuando de KM llega OP_KM_KS_COMPACTACION_DONE.
-    for (int i = 0; i < list_size(cpus_conectadas); i++)
-    {
-        t_cpu* cpu =list_get(cpus_conectadas,i);
-        liberar_cpu(cpu);
-        
-    }  
+    }
+    pthread_mutex_lock(&mutex_enviar_compact_ready);
+    enviar_cod_op(conexion_memoria,OP_KS_KM_COMPACT_MEMORY_READY)
 
 }

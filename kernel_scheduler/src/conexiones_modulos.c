@@ -18,9 +18,10 @@ void *atender_cpu(void *arg)
     cpu->libre = true;
     cpu->pcb_ejecutando = NULL;
 
-    pthread_mutex_lock(&mutex_CPUs);
+    
+    pthread_mutex_lock(&mutex_lista_cpu);
     list_add(cpus_conectadas, cpu);
-    pthread_mutex_unlock(&mutex_CPUs);
+    pthread_mutex_unlock(&mutex_lista_cpu);
 
     log_info(logger, "## CPU %d Conectada", cpu->id_cpu);
 
@@ -90,8 +91,7 @@ void *atender_cpu(void *arg)
                 break;
             }
             
-        //CONFIRMACIONES DE INTERRUPCIONES
-           
+        //CONFIRMACIONES DE INTERRUPCIONES 
             case OP_CPU_KS_INTERRUPT_QUANTUM:{
                 interrumpir_proceso(cpu->pcb_ejecutando);
                 break;
@@ -101,13 +101,26 @@ void *atender_cpu(void *arg)
                 //int pid=*(int*)list_get(paquete_data,0); incesesario de momento.
                 int pid_best=*(int*)list_get(paquete_data,1);
                 t_pcb* pcb=get_pcb_por_id(pid_best);
-                desalojar_proceso(pcb,cpu->pcb_ejecutando);
+                desalojar_proceso(pcb,cpu);
 
                 break;
             }     
             case OP_CPU_KS_INTERRUPT_COMPACTATION:{
                 bloquear_cpu(cpu);
-                //revisar.implementar forma de avisar al hilo que maneja las compactaciones
+                pthread_mutex_lock(&mutex_lista_cpu);
+                for (int i = 0; i < list_size(cpus_conectadas); i++)
+                {
+                    t_cpu* cpu=list_get(cpus_conectadas,i);
+                    if (cpu->pcb_ejecutando != NULL)
+                    {
+                        pthread_mutex_unlock(&mutex_lista_cpu);
+                        break;
+                    }
+                    
+                }
+                pthread_mutex_unlock(&mutex_enviar_compact_ready);
+                pthread_mutex_unlock(&mutex_lista_cpu);
+
                 break;
             }
             default:{
@@ -155,9 +168,9 @@ void *atender_io(void *arg)
 
             io->tipo = tipo_io_desde_string(tipo);
 
-            pthread_mutex_lock(&mutex_IOs);
+            pthread_mutex_lock(&mutex_lista_io);
             list_add(ios_conectadas, io);
-            pthread_mutex_unlock(&mutex_IOs);
+            pthread_mutex_unlock(&mutex_lista_io);
 
             registrada = true;
 
@@ -272,44 +285,26 @@ void* atender_kernel_memory (void* arg){
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
-
-                desbloquear_proceso(pcb);
                 pcb->syscall=NULL;
-
+                desbloquear_proceso(pcb);
+            
                 list_destroy_and_destroy_elements(paquete_data,free);
             }
-            case OP_KM_KS_COMPACT_MEMORY_DONE:{
-                t_pcb* pcb =list_get(lista_procesos_susp,0);
-                t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
-                agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
-                enviar_paquete(paquete,conexion_memoria) ;
-                destruir_paquete(paquete);
-                break;
-            }
+            
             case OP_KM_KS_SEGMENT_CREATE_DONE:{
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
-                desbloquear_proceso(pcb);
                 pcb->syscall=NULL;
-
+                desbloquear_proceso(pcb);
                 break;
             }
             case OP_KM_KS_SEGMENT_CREATE_FAIL:{
-                //t_list* paquete_data= recibir_paquete(conexion_memoria);
-                //int pid= *(int*)list_get(paquete_data,0);
-               // t_pcb* pcb= get_pcb_por_id(pid);
-                //revisar. terminar_proceso(pcb);
+                terminar_proceso(pcb);
                 break;
             }
             case OP_KM_KS_NEW_STICK_MEMORY:{
-                t_pcb* pcb =list_get(lista_procesos_susp,0);
-                t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
-                agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
-                enviar_paquete(paquete,conexion_memoria) ;
-                destruir_paquete(paquete);
-                break;
-
+                solicitar_desuspension_a_km();
                 break;
             }
              case OP_KM_KS_MEM_FREE_DONE:{
@@ -319,11 +314,7 @@ void* atender_kernel_memory (void* arg){
                 desbloquear_proceso(pcb);
                 list_destroy_and_destroy_elements(paquete_data,free);
 
-                t_pcb* pcb_2 =list_get(lista_procesos_susp,0);
-                t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
-                agregar_a_paquete(paquete,&pcb_2->pid,sizeof(int));
-                enviar_paquete(paquete,conexion_memoria) ;
-                list_destroy_and_destroy_elements(paquete_data,free);
+                solicitar_desuspension_a_km();
               
                 break;
             }
@@ -331,15 +322,37 @@ void* atender_kernel_memory (void* arg){
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 desuspender_proceso(get_pcb_por_id(pid));
+                list_remove(lista_procesos_susp,0);//indice=0
                 push_cola_ready(get_pcb_por_id(pid));
                 list_destroy_and_destroy_elements(paquete_data,free);
+                break;
                 
             }
 
             case OP_KM_KS_UNSUSPEND_PROCESS_FAIL:{
                 //revisar,preguntar qu se hace;
+                break;
             }
-            
+            case OP_KM_KS_COMPACT_MEMORY_REQUEST:{
+                manejar_compactacion();
+            }
+            case OP_KM_KS_COMPACT_MEMORY_DONE:{
+                pthread_mutex_unlock(&mutex_compactacion_finalizada);
+                //liberamos todas las cpus
+                pthread_mutex_lock(&mutex_lista_cpu);
+                for (int i = 0; i < list_size(cpus_conectadas); i++)
+                {
+                    t_cpu* cpu =list_get(cpus_conectadas,i);
+                    liberar_cpu(cpu);
+                } 
+                pthread_mutex_unlock(&mutex_lista_cpu);
+                //activamos nuevamente el st_scheduler
+                pthread_mutex_unlock(&mutex_st_scheduler);
+                //intentamos desuspender
+                solicitar_desuspension_a_km();
+                
+                break;
+            }
 
         }
     }

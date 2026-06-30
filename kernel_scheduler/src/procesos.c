@@ -22,13 +22,15 @@ t_pcb *crear_pcb(char *path, int prioridad)
 }
 t_pcb* get_pcb_por_id(int id){
     char* char_id=string_itoa(id);
-    t_pcb* pcb=(t_pcb*)dictionary_get(g_pcb_table,char_id);
+    t_pcb* pcb=(t_pcb*)dictionary_get(pcb_table,char_id);
     return pcb;
 }
 
 void register_pcb(t_pcb* pcb){
     char* char_id=string_itoa(pcb->pid);
-    dictionary_put(g_pcb_table,char_id,pcb);
+    pthread_mutex_lock(&mutex_pcb_table);
+    dictionary_put(pcb_table,char_id,pcb);
+    pthread_mutex_unlock(&mutex_pcb_table);
 }
 void recalcular_prioridad(t_pcb* pcb) {
     // revisa los recursos tomados por el proceso y si existe algun proceso bloqueado de mayor prioridad (menor numero) por alguno de los recursos tomados entonces heredara la mayor prioridad.
@@ -58,6 +60,7 @@ void recalcular_prioridad(t_pcb* pcb) {
 
 void cambiar_estado_pcb(t_pcb *pcb, estadoProceso nuevo_estado)//ademas si es bloqueado/suspendido agrega el instante.
 {
+    //review: Agregar mutex?
     estadoProceso anterior = pcb->estado;
     pcb->estado = nuevo_estado;
     log_info(logger,
@@ -70,6 +73,7 @@ void cambiar_estado_pcb(t_pcb *pcb, estadoProceso nuevo_estado)//ademas si es bl
 }
 
 estadoProceso leer_estado_pcb(t_pcb* pcb){
+    //review: Agregar mutex?
     return pcb->estado;
 }
 
@@ -113,7 +117,7 @@ void bloquear_proceso(t_pcb* pcb){//EXEC->BLOCK. No libera la cpu
 //liberar_cpu();
 
 
-void interrumpir_proceso(t_pcb* pcb){//EXEC->READY
+void interrumpir_proceso(t_pcb* pcb){//EXEC->READY. Similar a interrumpir_cpu()
     cambiar_estado_pcb(pcb,READY);
     push_cola_ready(pcb);
     t_cpu* cpu= get_cpu_por_pid(pcb->pid);
@@ -123,10 +127,9 @@ void interrumpir_proceso(t_pcb* pcb){//EXEC->READY
     }
     liberar_cpu(cpu);
 }
-void desalojar_proceso(t_pcb* best_pcb, t_pcb* worts_pcb){
-    t_cpu* cpu =get_cpu_por_pid(worts_pcb->pid);
-    if(cpu->pcb_ejecutando !=NULL){//paraa interrupciones consecutivas esto creo que lo arregla
-        interrumpir_proceso(cpu->pcb_ejecutando);//internamente hace push y tira evento replanificar.
+void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu){
+    if(cpu->pcb_ejecutando !=NULL){//paraa interrupciones consecutivas
+        interrumpir_cpu(cpu);//internamente hace push y tira evento replanificar.
     }
     
     //no marcamos como libre y cambia de proceso.
@@ -193,17 +196,23 @@ void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y ca
     enviar_paquete(paquete,conexion_memoria);
 }
 void desuspender_proceso(t_pcb* pcb){
-    //pcb->suspended_since=current_time_ms();
-    cambiar_estado_pcb(pcb,SUSP_BLOCK);
 
     pthread_mutex_lock(&mutex_procesos_susp);
-    list_get(lista_procesos_susp,0);
+    list_remove_element(lista_procesos_susp,pcb);
     pthread_mutex_lock(&mutex_procesos_susp);
+    
+    cambiar_estado_pcb(pcb,READY);
+    push_cola_ready(pcb);
 }
 void add_proceso_a_suspendidos(t_pcb* pcb){
     pthread_mutex_lock(&mutex_procesos_susp);
     list_add_sorted(lista_procesos_susp,pcb,comparador_prioridad_time_susp);//revisar, implementar comparador para que ordene segun id (ante igual ids gana el de mayor tiempo suspendido).
     pthread_mutex_unlock(&mutex_procesos_susp);
+}
+
+void terminar_proceso(t_pcb* pcb){
+    cambiar_estado_pcb(pcb,EXIT);
+    //add a lista de exits?
 }
 
 uint64_t tiempo_bloqueado_proceso(t_pcb* pcb) {

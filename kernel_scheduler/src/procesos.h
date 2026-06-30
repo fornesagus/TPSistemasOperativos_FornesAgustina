@@ -23,7 +23,8 @@ void desbloquear_proceso(t_pcb* pcb);
 void interrumpir_proceso(t_pcb* pcb);
 void suspender_proceso(t_pcb* pcb);
 void desuspender_proceso(t_pcb* pcb);
-void desalojar_proceso(t_pcb* best_pcb, t_pcb* worst_pcb);
+void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu);
+void terminar_proceso(t_pcb* pcb);
 /* Gestión de procesos suspendidos */
 void add_proceso_a_suspendidos(t_pcb* pcb);
 /* Utilidades de tiempo */
