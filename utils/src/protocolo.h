@@ -123,7 +123,7 @@ typedef enum
     OP_CPU_KS_SLEEP_REQUEST,
     OP_CPU_KS_STDOUT_REQUEST,
     OP_CPU_KS_STDIN_REQUEST,
-    OP_CPU_KS_INIT_PROC_REQUEST,
+    OP_CPU_KS_INIT_PROC_REQUEST, // paquete = [programa/nombre_archivo,prioridad, pid_actual]
     OP_CPU_KS_EXIT_REQUEST,
     OP_CPU_KS_QUANTUM, // CPU devuelve proceso por interrupción de quantum
 
@@ -143,7 +143,7 @@ typedef enum
     // Lectura memoria
     OP_KS_KM_MEMORY_READ,      // paquete=[pid, direccion_logica, size_a_leer] → respuesta con paquete = [datos_leidos]
     
-    OP_KS_KM_NEW_PROCESS,      // paquete = [pid, size_proceso]
+    OP_KS_KM_NEW_PROCESS,      // paquete = [pid, path_proceso]
     OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
 
     // Operaciones con procesos

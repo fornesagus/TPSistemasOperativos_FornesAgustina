@@ -6,7 +6,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["kernel_scheduler.config", "codigo_inicio.txt"],
+      "args": ["kernel_scheduler.config", "programa_0.prc"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],

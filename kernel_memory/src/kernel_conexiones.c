@@ -262,6 +262,7 @@ void* atender_kernel_scheduler(void* args) {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
                 int pid = *((int*) list_get(paquete_data, 0));
                 char* path_instrucciones = (char*) list_get(paquete_data, 1); //TODO: revisar si KS envia el path
+                log_info(logger, "## PID: %d - Solicitud de creación de proceso con path: %s", pid, path_instrucciones);
 
                 t_pcb_memoria* new_pcb = t_pcb_memoria_new();
                 new_pcb->path_instrucciones = strdup(path_instrucciones);

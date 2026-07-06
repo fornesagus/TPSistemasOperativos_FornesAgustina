@@ -5,7 +5,7 @@ int generar_pid(){
     return contador_pid++;//revisar,hacer mutex
 }
 
-t_pcb *crear_pcb(char *path, int prioridad)
+t_pcb *crear_pcb(char *nombre_archivo, int prioridad)
 {
     t_pcb *pcb = malloc(sizeof(t_pcb));
     pcb->pid = generar_pid();
@@ -13,7 +13,7 @@ t_pcb *crear_pcb(char *path, int prioridad)
     pcb->prioridad_original = prioridad;
     pcb->prioridad_actual=prioridad;
     pcb->estado = NEW;
-    pcb->path = strdup(path); // Duplicamos el string para que tenga su propia memoria
+    pcb->path = strdup(nombre_archivo); // Duplicamos el string para que tenga su propia memoria
     pcb->mutex_poseidos=list_create();
     pcb->blocked_since;//no se inicializa.
     pcb->suspended_since;//no se actualiza.

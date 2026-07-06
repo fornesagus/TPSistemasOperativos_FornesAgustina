@@ -137,7 +137,7 @@ void funcion_io_stdin() {
             memcpy(buffer, input, bytes_a_copiar);
 
             // armar respuesta
-            t_paquete* resp = crear_paquete(OP_KS_IO_STDIN_RESP, crear_buffer());
+            t_paquete* resp = crear_paquete(OP_IO_KS_STDIN_RESP, crear_buffer());
             agregar_a_paquete(resp, buffer, N);  // SIEMPRE N bytes
             enviar_paquete(resp, SOCKET_CONEXION_KERNEL_SCHEDULER);
 
@@ -189,7 +189,7 @@ void funcion_io_stdout() {
             free(str);
 
             // avisar al kernel que terminó
-            enviar_cod_op(SOCKET_CONEXION_KERNEL_SCHEDULER, OP_IO_STDOUT_DONE);
+            enviar_cod_op(SOCKET_CONEXION_KERNEL_SCHEDULER, OP_IO_KS_STDOUT_DONE);
 
             list_destroy_and_destroy_elements(list_paquete, free); // liberar la lista y sus elementos
 
@@ -227,7 +227,7 @@ void funcion_io_sleep() {
             usleep(tiempo * 1000);
 
             // avisar al kernel que terminó
-            enviar_cod_op(SOCKET_CONEXION_KERNEL_SCHEDULER, OP_KS_IO_SLEEP_DONE);
+            enviar_cod_op(SOCKET_CONEXION_KERNEL_SCHEDULER, OP_IO_KS_SLEEP_DONE);
 
             log_info(logger, "## PID: <%d> - Fin de IO", pid);
             list_destroy_and_destroy_elements(list_paquete,free);

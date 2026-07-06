@@ -173,7 +173,7 @@ void *reloj_quantum(void *arg)
    // Interrumpir Proceso
     interrumpir_proceso(pcb);
     t_paquete *paquete = crear_paquete(OP_KS_CPU_INTERRUPT_CLOCK, crear_buffer());
-    agregar_a_paquete(paquete, &pid, sizeof(int));
+    agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     enviar_paquete(paquete, cpu->socket_interrupt);
     destruir_paquete(paquete);
 
@@ -193,7 +193,7 @@ void avisar_creacion_proceso_a_memoria(t_pcb *pcb)
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
 
-    log_debug(logger, "Se informó a Kernel Memory la creación del PID %d con path %s",
+    log_info(logger, "Se informó a Kernel Memory la creación del PID %d con path %s",
               pcb->pid,
               pcb->path);
 }
@@ -689,6 +689,7 @@ t_cpu* get_cpu_with_worst_exec(void)
 }
 
 void solicitar_desuspension_a_km(void){
+    if(list_is_empty(lista_procesos_susp)) return;
     t_pcb* pcb =list_get(lista_procesos_susp,0);
     t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
     agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
@@ -701,7 +702,7 @@ void manejar_compactacion (){
     pthread_mutex_lock(&mutex_lista_cpu);
     t_list* cpus_conectadas_cpy= list_duplicate(cpus_conectadas);
     pthread_mutex_unlock(&mutex_lista_cpu);
-    for (int i = 0; i < list_size(cpu_conectadas_cpy); i++)
+    for (int i = 0; i < list_size(cpus_conectadas_cpy); i++)
     {
         t_cpu* cpu =list_get(cpus_conectadas_cpy,i);
         if(cpu->pcb_ejecutando != NULL){
@@ -710,6 +711,6 @@ void manejar_compactacion (){
         
     }
     pthread_mutex_lock(&mutex_enviar_compact_ready);
-    enviar_cod_op(conexion_memoria,OP_KS_KM_COMPACT_MEMORY_READY)
+    enviar_cod_op(conexion_memoria,OP_KS_KM_COMPACT_MEMORY_READY);
 
 }

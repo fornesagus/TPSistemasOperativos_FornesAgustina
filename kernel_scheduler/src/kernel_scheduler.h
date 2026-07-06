@@ -101,7 +101,7 @@ extern int contador_pid;
 extern int contador_cpu;
 
 extern t_dictionary* pcb_table;
-pthread_mutex_t mutex_pcb_table;
+extern pthread_mutex_t mutex_pcb_table;
 
 
 extern t_queue_io* cola_pedidos_io_sleep;
@@ -129,8 +129,8 @@ extern pthread_mutex_t mutex_lista_cpu;
 extern pthread_mutex_t mutex_exit;
 extern pthread_mutex_t mutex_lista_io;
 extern pthread_mutex_t mutex_procesos_susp;
-extern pthread_mutex_t mutex_cola_pedidos_syscalls;//protege cola de syscalls
-extern pthread_mutex_t mutex_cola_pedidos_st_scheduler;
+extern pthread_mutex_t mutex_enviar_compact_ready;
+extern pthread_mutex_t mutex_st_scheduler;
 
 extern pthread_cond_t cond_cola_block;
 

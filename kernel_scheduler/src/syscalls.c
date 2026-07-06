@@ -177,12 +177,13 @@ void manejar_init_proc(t_cpu *cpu) {
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
-    char *path_nuevo = strdup((char *)list_get(valores, 0));
+    char *nombre_archivo = strdup((char *)list_get(valores, 0));
     int prioridad = *((int *)list_get(valores, 1));
 
-    syscall_init_proc(cpu,path_nuevo,prioridad);
+    log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC <%s,%d>", pcb_actual->pid,nombre_archivo,prioridad);
+    syscall_init_proc(cpu,nombre_archivo,prioridad);
 
-    free(path_nuevo);
+    free(nombre_archivo);
     list_destroy_and_destroy_elements(valores, free);
 }
 
@@ -197,43 +198,6 @@ void manejar_exit(t_cpu *cpu) {
     syscall_exit(cpu);
     
 }
-void manejar_quantum_completo(t_cpu *cpu) { //revisar. no el quantum lo maneja scheduler no cpu.
-    t_pcb *pcb = cpu->pcb_ejecutando;
-
-    // CPU devuelve un paquete cuando fue interrumpida por quantum: [pid, motivo_interrupcion]
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
-
-    if (list_size(valores) >= 2) {
-        int pid_recibido = *((int *)list_get(valores, 0));
-        int motivo = *((int *)list_get(valores, 1));
-
-        log_debug(
-            logger,
-            "CPU %d devolvio PID %d por interrupcion. Motivo: %d",
-            cpu->id_cpu,
-            pid_recibido,
-            motivo
-        );
-    }
-
-    list_destroy_and_destroy_elements(valores, free);
-
-    if (pcb == NULL) {
-        log_error(logger, "CPU %d aviso fin de Quantum pero no tenia PCB ejecutando", cpu->id_cpu);
-        return;
-    }
-
-    log_info(logger, "## (%d) - Desalojado por fin de quantum", pcb->pid);
-
-    liberar_cpu(cpu);
-    cambiar_estado_pcb(pcb, READY);
-    push_cola_ready(pcb);
-    sem_post(&sem_procesos_ready);
-}
-
-
-
-
 
 void syscall_mutex_create(t_cpu* cpu, char* nombre){
     t_pcb* pcb = cpu->pcb_ejecutando;
@@ -352,8 +316,8 @@ void syscall_mem_free(t_cpu* cpu,int id_segmento){
 }
 
 
-void syscall_init_proc(t_cpu* cpu, char* path, int prioridad){
-    t_pcb *nuevo_pcb = crear_pcb(path, prioridad);
+void syscall_init_proc(t_cpu* cpu, char* nombre_archivo, int prioridad){
+    t_pcb *nuevo_pcb = crear_pcb(nombre_archivo, prioridad);
     register_pcb(nuevo_pcb);
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
     avisar_creacion_proceso_a_memoria(nuevo_pcb);

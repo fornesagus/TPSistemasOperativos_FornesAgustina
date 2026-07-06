@@ -184,7 +184,7 @@ void* conexion_kernel_memory (void* args) {
                 //ACA ME LLEGA EL STRING DE LA INSTRUCCION EJ; "SET AX 6"
                 t_list* valores_paquete= recibir_paquete(socket_conexion_kernel_memory);
                 g_instruccion_actual->nombre=(char*)list_get(valores_paquete,0);
-
+                log_info(logger, "Instruccion recibida desde Kernel Memory: %s", g_instruccion_actual->nombre);
 
                 g_instruccion_actual->tokens = separarEnTokens(g_instruccion_actual->nombre);
                 list_destroy(valores_paquete);
@@ -794,7 +794,7 @@ void fn_SYCALL(t_instruccion* instruccion){
         break;}
     case INSTRUCCION_INIT_PROC:{
         t_paquete* paquete = crear_paquete(OP_CPU_KS_INIT_PROC_REQUEST,crear_buffer());
-        agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
+        //agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
         char* nombre_del_archivo_de_instrucciones = list_get(instruccion->tokens,1);
         int tam = strlen(nombre_del_archivo_de_instrucciones)+1;
 

@@ -54,9 +54,6 @@ pthread_mutex_t mutex_dispatch; // necesario para que durante pedido de compacta
 pthread_mutex_t mutex_st_scheduler;//para deshabilitar st_scheduler durante compactacion.
 pthread_mutex_t mutex_enviar_compact_ready;//para avisar a manejar_compactacion() que pude enviar el mensaje a KM.
 
-//pthread_mutex_t mutex_planificador_mediano_plazo; no necesario, se encargaria kernel_memory de recibir esa peticion pero no ejecutarla hasta termniar de compactar
-
-
 pthread_cond_t cond_cola_block;
 
 // SEMAFOROS - contador
@@ -164,7 +161,7 @@ int main(int argc, char *argv[])
     pthread_mutex_init(&mutex_lista_cpu, NULL);
     pthread_mutex_init(&mutex_lista_io, NULL);
     pthread_mutex_init(&mutex_procesos_susp, NULL);
-    pthread_mutex_init(&mutex_cola_pedidos_syscalls, NULL);
+    pthread_mutex_init(&mutex_st_scheduler, NULL);
 
 
 
@@ -193,7 +190,7 @@ int main(int argc, char *argv[])
     char *path_inicial = argv[2];
     t_pcb *pcb_inicial = crear_pcb(path_inicial, 0);
 
-    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb_inicial->pid);
+    log_info(logger, "## (<%d>) Se crea el proceso - Estado: NEW", pcb_inicial->pid);
 
     avisar_creacion_proceso_a_memoria(pcb_inicial);
 
@@ -219,10 +216,6 @@ int main(int argc, char *argv[])
     pthread_detach(hilo_corto_plazo);
 
     // Hilos de atender
-    pthread_t hilo_atender_syscalls;
-    pthread_create(&hilo_atender_syscalls, NULL, atender_syscalls , NULL);
-    pthread_detach(hilo_atender_syscalls);
-
     pthread_t hilo_pedidos_io_sleep;
     pthread_create(&hilo_pedidos_io_sleep, NULL, atender_pedidos_io_sleep , NULL);
     pthread_detach(hilo_pedidos_io_sleep);
