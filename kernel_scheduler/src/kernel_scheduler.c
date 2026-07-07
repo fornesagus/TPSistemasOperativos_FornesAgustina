@@ -122,7 +122,7 @@ int main(int argc, char *argv[])
         log_error(logger, "No se pudo conectar a Kernel Memory");
         return EXIT_FAILURE;
     }
-
+    //log_obligarotorio_1
     log_info(logger, "## Conectado a Kernel Memory");
 
     handshake_cliente(MODULE_KERNEL_SCHEDULER, conexion_memoria, logger, "KERNEL MEMORIA");

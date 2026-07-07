@@ -4,7 +4,6 @@
 #include "kernel_scheduler.h"
 #include "planificacion.h"
 
-
 //Funciones de manejo de syscalls
 void manejar_mutex_create(t_cpu *cpu)
 {
@@ -179,8 +178,8 @@ void manejar_init_proc(t_cpu *cpu) {
     }
     char *nombre_archivo = strdup((char *)list_get(valores, 0));
     int prioridad = *((int *)list_get(valores, 1));
-
-    log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC <%s,%d>", pcb_actual->pid,nombre_archivo,prioridad);
+    //log_obligatorio_4
+    log_info(logger, "## PID:<%d> - Solicitó syscall: INIT_PROC <%s,%d>", pcb_actual->pid,nombre_archivo,prioridad);
     syscall_init_proc(cpu,nombre_archivo,prioridad);
 
     free(nombre_archivo);
@@ -319,6 +318,7 @@ void syscall_mem_free(t_cpu* cpu,int id_segmento){
 void syscall_init_proc(t_cpu* cpu, char* nombre_archivo, int prioridad){
     t_pcb *nuevo_pcb = crear_pcb(nombre_archivo, prioridad);
     register_pcb(nuevo_pcb);
+    //log_obligatorio_3
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
     avisar_creacion_proceso_a_memoria(nuevo_pcb);
 

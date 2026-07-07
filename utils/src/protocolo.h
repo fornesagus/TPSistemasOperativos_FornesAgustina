@@ -91,22 +91,25 @@ typedef enum
     OP_CPU_KM_CONTEXT_UPDATE, // paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
 
     // CPU <-> Kernel Scheduler--------------------------------------------------------
-    OP_KS_CPU_DISPATCH,
-    OP_CPU_KS_CPU_ID_SEND,
-    //INTERRUPCIONES
     
-    //tal vez proponer lo siguiente -> OP_CPU_KS_INTERRUPT //paquete = [pid,motivo,dato1,dato2]  y se maneja con un switch extra.
-    //                                 OP_KS_CPU_INTERRUPT //paquete = [pid,motivo,dato1,dato2]
-    OP_CPU_KS_INTERRUPT_CLOCK,  
-    OP_CPU_KS_INTERRUPT_QUANTUM,
-    OP_CPU_KS_INTERRUPT_PREEMTION,
-    OP_CPU_KS_INTERRUPT_COMPACTATION,
+    //DISPATCH
+    OP_KS_CPU_DISPATCH, //paquete= [pid]
 
-    OP_KS_CPU_INTERRUPT_CLOCK,  
-    OP_KS_CPU_INTERRUPT_QUANTUM,
-    OP_KS_CPU_INTERRUPT_PREEMTION,
-    OP_KS_CPU_INTERRUPT_COMPACTATION,
+    //ID del CPU
+    OP_CPU_KS_CPU_ID_SEND,
 
+
+    //INTERRUPCIONES
+
+    OP_CPU_KS_INTERRUPT_SYSCALL,//paquete = [pid] 
+    OP_CPU_KS_INTERRUPT_QUANTUM, //paquete = [pid]
+    OP_CPU_KS_INTERRUPT_PREEMTION, //paquete=[pid,pid_best]
+    OP_CPU_KS_INTERRUPT_COMPACTATION,//paquete=[pid]
+
+    
+    OP_KS_CPU_INTERRUPT_QUANTUM,//paquete = []
+    OP_KS_CPU_INTERRUPT_PREEMTION,//paquete=[pid_best]
+    OP_KS_CPU_INTERRUPT_COMPACTATION,//paquete=[]
 
     //CPU->KM | KM->CPU PEDIR VALORES A KERNEL MEMORY
     OP_CPU_KM_READ_MEMORY_REQUEST,
@@ -125,7 +128,7 @@ typedef enum
     OP_CPU_KS_STDIN_REQUEST,
     OP_CPU_KS_INIT_PROC_REQUEST, // paquete = [programa/nombre_archivo,prioridad, pid_actual]
     OP_CPU_KS_EXIT_REQUEST,
-    OP_CPU_KS_QUANTUM, // CPU devuelve proceso por interrupción de quantum
+
 
     //=== KS <-> KM ===
     OP_KM_KS_MEMORY_CORRUPTION, // Se desconectó un Memory Stick

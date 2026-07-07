@@ -172,7 +172,7 @@ void *reloj_quantum(void *arg)
 
    // Interrumpir Proceso
     interrumpir_proceso(pcb);
-    t_paquete *paquete = crear_paquete(OP_KS_CPU_INTERRUPT_CLOCK, crear_buffer());
+    t_paquete *paquete = crear_paquete(OP_KS_CPU_INTERRUPT_QUANTUM, crear_buffer());
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     enviar_paquete(paquete, cpu->socket_interrupt);
     destruir_paquete(paquete);

@@ -37,8 +37,8 @@ void *atender_cpu(void *arg)
                 pthread_mutex_lock(&mutex_lista_cpu);
                 list_add(cpus_conectadas, cpu);
                 pthread_mutex_unlock(&mutex_lista_cpu);
-
-                log_info(logger, "## CPU %d Conectada", cpu->id_cpu);
+                //log_obligatorio_2
+                log_info(logger, "## CPU ID:<%d> Conectada", cpu->id_cpu);
                 sem_post(&sem_cpus_libres);
                 sem_post(&sem_pedidos_replanificar);
 
@@ -92,13 +92,15 @@ void *atender_cpu(void *arg)
             }
             
         //CONFIRMACIONES DE INTERRUPCIONES 
+    
             case OP_CPU_KS_INTERRUPT_QUANTUM:{
                 interrumpir_proceso(cpu->pcb_ejecutando);
+                log_info(logger, "CPU %d interrumpido por quantum,proceso PID <%d> ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
                 break;
             }
             case OP_CPU_KS_INTERRUPT_PREEMTION:{
                 t_list* paquete_data=recibir_paquete(socket_cpu);
-                //int pid=*(int*)list_get(paquete_data,0); incesesario de momento.
+                int pid=*(int*)list_get(paquete_data,0);
                 int pid_best=*(int*)list_get(paquete_data,1);
                 t_pcb* pcb=get_pcb_por_id(pid_best);
                 desalojar_proceso(pcb,cpu);
@@ -187,27 +189,26 @@ void *atender_io(void *arg)
             t_list* paquete_data=recibir_paquete(socket_io);
             int pid=*(int*)list_get(paquete_data,0);
             t_pcb* pcb= get_pcb_por_id(pid);
-
+            //log_obligatorio_6
+            log_info(logger, "## PID: <%d> - Finalizo IO_SLEEP y Pasa a READY/ READY_SUSPENDED", pcb->pid);
             t_syscall_destroy(pcb->syscall);
             pcb->syscall=NULL;
 
             desbloquear_proceso(pcb);
             set_io_libre(io);
-
+            
             list_destroy_and_destroy_elements(paquete_data, free);
             break;
         }
         case OP_IO_KS_STDIN_RESP:
         {
-            /*
-                IO STDIN devuelve los bytes leídos.
-                Para checkpoint 2 podemos recibirlos y desbloquear.
-                Para checkpoint 3: mandar esos bytes a Memory con OP_KS_KM_WRITE.
-            */
-
             t_list* paquete_data=recibir_paquete(socket_io);
-            //int pid=*(int*)list_get(paquete_data,0);
+            int pid=*(int*)list_get(paquete_data,0);
+            t_pcb* pcb= io->pcb_bloqueado;
             char* texto=(char*)list_get(paquete_data,1);
+
+            //log_obligatorio_6
+            log_info(logger, "## PID: <%d> - Finalizo IO_STDIN y Pasa a READY/ READY_SUSPENDED", pcb->pid);
 
             t_syscall* syscall = (t_syscall*)io->pcb_bloqueado->syscall;
             t_syscall_stdin_args* args = (t_syscall_stdin_args*) syscall->syscall_args;//necesario para obtener la dir_fisica.
@@ -228,7 +229,8 @@ void *atender_io(void *arg)
             t_list* paquete_data=recibir_paquete(socket_io);
             //int pid=*(int*)list_get(paquete_data,0);
             t_pcb* pcb= io->pcb_bloqueado;
-
+            //log_obligatorio_6
+            log_info(logger, "## PID: <%d> - Finalizo IO_STDOUT y Pasa a READY/ READY_SUSPENDED", pcb->pid);
             t_syscall_destroy(pcb->syscall);
             pcb->syscall=NULL;
 

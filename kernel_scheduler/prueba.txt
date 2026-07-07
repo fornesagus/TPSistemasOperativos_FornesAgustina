@@ -1,0 +1,16 @@
+INIT_PROC programa_1.prc 1
+EXIT
+----------
+SET AX 5
+SET BX 7
+SUM AX BX
+SET DI 1000
+MOV_OUT AX
+SET CX 4
+STDOUT DI CX
+EXIT
+
+
+
+
+
