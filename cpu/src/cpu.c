@@ -14,7 +14,7 @@ int g_interrupcion_flag;
 int socket_conexion_kernel_memory;
 int socket_conexion_kernel_scheduler;
 bool pc_se_a_modificado_por_instruccion_jnz = false;
-t_motivo_interrupcion motivo_de_interrupcion = -1;
+t_motivo_interrupcion motivo_de_interrupcion = -2;
 bool hubo_syscall = false;
 t_list* tabla_de_segmentos;
 
@@ -281,9 +281,11 @@ void* conexion_kernel_scheduler (void* args) {
         switch (cod_op) {
             case OP_KS_CPU_DISPATCH: { //
                 t_list* valores = recibir_paquete(socket_conexion);
+
                 pid_actual = *(int*)list_get(valores, 0);
+                g_pid_actual = (uint32_t) pid_actual;
+
                 log_info(logger, "PID a ejecutar: %d", pid_actual);
-                
 
                 t_paquete* request = crear_paquete(OP_CPU_KM_CONTEXT_REQUEST, crear_buffer());
                 agregar_a_paquete(request, &pid_actual, sizeof(int));
@@ -494,14 +496,14 @@ void check_interrupt() {
 
     if((motivo_de_interrupcion >= 0) || hubo_syscall ) { //HAY INTERRUPCION
         log_info(logger, "Interrupción detectada: %d", motivo_de_interrupcion);
-
+        motivo_de_interrupcion=1;
         if(motivo_de_interrupcion >= 0){
+            
             
             log_info(logger, "## Interrupción recibida: %d", motivo_de_interrupcion);
         }
-        //si se ejecuta una sycall u ocurre  una iinterrupcion, despues de su ejecucion se hace:
-        //actualizar pc ++
-        actualizarPC();
+       
+        log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
         
         // COPIAR Y ENVIAR TODOS LOS REGISTROS ACTUALIZADOS --> KERNEL MEMORY
         enviar_contexto_a_kernel_memory();
@@ -518,6 +520,7 @@ void check_interrupt() {
         list_destroy(g_instruccion_actual->tokens);
         fetch();
     }
+    
 
 }
 

@@ -94,7 +94,7 @@ void *atender_cpu(void *arg)
         //CONFIRMACIONES DE INTERRUPCIONES 
     
             case OP_CPU_KS_INTERRUPT_QUANTUM:{
-                interrumpir_proceso(cpu->pcb_ejecutando);
+                interrumpir_cpu(cpu);
                 log_info(logger, "CPU %d interrumpido por quantum,proceso PID <%d> ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
                 break;
             }
