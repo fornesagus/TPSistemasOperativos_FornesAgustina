@@ -1,7 +1,6 @@
 #include "cpu.h"
-typedef enum {
-    RECIBIR_PID
-} module_process;
+
+//VAR GLOBALES
 
 t_config* config;
 t_log* logger;
@@ -14,15 +13,15 @@ int g_interrupcion_flag;
 int socket_conexion_kernel_memory;
 int socket_conexion_kernel_scheduler;
 bool pc_se_a_modificado_por_instruccion_jnz = false;
-t_motivo_interrupcion motivo_de_interrupcion = -2;
+t_motivo_interrupcion motivo_de_interrupcion = 0;
 bool hubo_syscall = false;
 t_list* tabla_de_segmentos;
 
 void* valor_leido;
 
-
 uint8_t memeoriaCheckpoint2[1024];
 sem_t sem;
+
 
 
 // para controlar peticiones de segmento
@@ -30,34 +29,23 @@ sem_t sem2;
 int* base;
 int* limite;
 
-
+//Conexiones 
 void* conexion_kernel_memory (void* args);
 void* conexion_memory_stick (void* args);
 void* conexion_kernel_scheduler (void* args);
 
 
-void* conexion_kernel_memory(void* args);
-void* conexion_memory_stick(void* args);
-void* conexion_kernel_scheduler(void* args);
 
+//CICLO DE INSTRUCCION
 int enviar_contexto_a_kernel_memory(void);
 void actualizar_contexto_ejecucion(t_exec_context* contexto_recibido);
-
 void* ejecutar_ciclo_intruccion(void* args);
 void fetch(void);
 void decode(void);
 void execute(void);
 void check_interrupt(void);
 
-//=======DESARROLLO DE FUNCIONES=================
-
-int enviar_contexto_a_kernel_memory();
-void actualizar_contexto_ejecucion(t_exec_context* contexto_recibido);
-void* ejecutar_ciclo_intruccion(void* args);
-void fetch ();
-void decode ();
-void execute();
-void check_interrupt();
+//FUNCIONES DE EJECUCION DE INSTRUCCIONES
 int instruccion_a_codigo(char* instruccion);
 void fn_instruccion_NOOP(t_instruccion* instruccion);
 void fn_instruccion_SET(t_instruccion* instruccion);
@@ -68,6 +56,11 @@ void fn_instruccion_COPY_MEM(t_instruccion* instruccion);
 void fn_instruccion_MOVE_IN(t_instruccion* instruccion);
 void fn_instruccion_MOVE_OUT(t_instruccion* instruccion);
 void fn_SYCALL(t_instruccion* instruccion);
+
+
+
+
+
 t_list* separarEnTokens (char* palabra);
 uint8_t* registro_16bits_involucrado(char*registro);
 uint32_t* registro_32bits_involucrado(char*registro);
@@ -80,7 +73,7 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir);
 
 int tipoDeRegistro(char* registro);
 
-
+//=======DESARROLLO DE FUNCIONES=================
 
 
 int main(int argc, char* argv[]) {
@@ -177,8 +170,10 @@ void* conexion_kernel_memory (void* args) {
                 actualizar_contexto_ejecucion(contexto_recibido); //actualiza el contexto de ejecución global con los registros recibidos de kernel memory.
                 log_info(logger,"contexto actualizado");
                 list_destroy_and_destroy_elements(valores, free);
+
                 fetch();
-                //damos paso a ejecutar ciclo de instruccion.// con un semaforo.
+                actualizarPC();//PC+1; ACTUALIZAR PC
+                
                 break;
                 
             }
@@ -195,7 +190,7 @@ void* conexion_kernel_memory (void* args) {
                 //“## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”
                 log_info(logger, "## PID: <%d> - Ejecutando: <%s>", g_pid_actual, g_instruccion_actual->nombre);
                 execute();   
-                actualizarPC();//PC+1; ACTUALIZAR PC
+                
                 check_interrupt(); //SI NO HAY INTERRUPCION SE EJECUTA FETCH NUEVAMENTE CON EL PC NUEVO
                 //SI HAY INTERRUPCION NO SE REALIZA FETCH
                 //VIENE OTRO PROCESO              
@@ -288,25 +283,25 @@ void* conexion_kernel_scheduler (void* args) {
                 log_info(logger, "PID a ejecutar: %d", pid_actual);
 
                 t_paquete* request = crear_paquete(OP_CPU_KM_CONTEXT_REQUEST, crear_buffer());
-                agregar_a_paquete(request, &pid_actual, sizeof(int));
+                agregar_a_paquete(request, &g_pid_actual, sizeof(int));
                 enviar_paquete(request, socket_conexion_kernel_memory); //avisamos a kernel memory que el cpu necesita el contexto de ejecución del proceso.
                 list_destroy_and_destroy_elements(valores, free);
                 destruir_paquete(request);
                 break;
             }
             case OP_KS_CPU_INTERRUPT_QUANTUM: {
-                motivo_de_interrupcion = OP_CPU_KS_INTERRUPT_QUANTUM;
+                motivo_de_interrupcion = INTERRUPT_QUANTUM;
                 break;
             }
             case OP_KS_CPU_INTERRUPT_PREEMTION: {
                 t_list* lista = recibir_paquete(socket_conexion_kernel_scheduler);
                 best_pid = *(int*)list_get(lista, 0);
-                motivo_de_interrupcion = OP_CPU_KS_INTERRUPT_PREEMTION;
+                motivo_de_interrupcion = INTERRUPT_PREEMTION;
                 list_destroy(lista);
                 break;
             }
             case OP_KS_CPU_INTERRUPT_COMPACTATION: {
-                motivo_de_interrupcion = OP_CPU_KS_INTERRUPT_COMPACTATION;
+                motivo_de_interrupcion = INTERRUPT_COMPACTATION;
                 break;
             }
             
@@ -494,26 +489,24 @@ void execute() {
 
 void check_interrupt() {
 
-    if((motivo_de_interrupcion >= 0) || hubo_syscall ) { //HAY INTERRUPCION
-        log_info(logger, "Interrupción detectada: %d", motivo_de_interrupcion);
-        motivo_de_interrupcion=1;
-        if(motivo_de_interrupcion >= 0){
+   
+
+
+    if((motivo_de_interrupcion != 0) || hubo_syscall ) { //HAY INTERRUPCION
+        
+        if(hubo_syscall){
             
-            
-            log_info(logger, "## Interrupción recibida: %d", motivo_de_interrupcion);
+            log_info(logger, "## Interrupcion por Syscall");
+            hubo_syscall = false;
         }
-       
-        log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
-        
-        // COPIAR Y ENVIAR TODOS LOS REGISTROS ACTUALIZADOS --> KERNEL MEMORY
-        enviar_contexto_a_kernel_memory();
-        // ENVIAR PID & MOTIVO DE LA INTERRUPCION --> KERNEL SHCEDULER
         devolver_motivo_interrupcion_a_ks(motivo_de_interrupcion);
-        
+        motivo_de_interrupcion = 0; //RESETEAMOS EL FLAG DE INTERRUPCION
+        log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
+        enviar_contexto_a_kernel_memory();//ENVIAR TODOS LOS REGISTROS ACTUALIZADOS --> KERNEL MEMORY
         //CORTAR FLUJO
         list_destroy(g_instruccion_actual->tokens);
-        motivo_de_interrupcion = -1; //RESETEAMOS EL FLAG DE INTERRUPCION
-        hubo_syscall = false;
+        motivo_de_interrupcion = 0; //RESETEAMOS EL FLAG DE INTERRUPCION
+        
     }
     else{ //NO HAY INTERRUPCIONES 
         //PROCEDEMOS A HACER FETCH
@@ -858,10 +851,6 @@ void fn_SYCALL(t_instruccion* instruccion){
     }
     //actualizacion de 
     hubo_syscall = true;
-    
-  
-    
-
 }
 
 //=======================================================
@@ -1000,11 +989,33 @@ void actualizarPC(){
 }
 
 void devolver_motivo_interrupcion_a_ks(int motivo_de_interrupcion){
-    t_paquete* paquete = crear_paquete(motivo_de_interrupcion, crear_buffer());
-    agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
-    agregar_a_paquete(paquete, &motivo_de_interrupcion,sizeof(t_motivo_interrupcion));
-    enviar_paquete(paquete, socket_conexion_kernel_scheduler);
-    destruir_paquete(paquete);
+    switch (motivo_de_interrupcion)
+    {
+    case INTERRUPT_QUANTUM:{
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_INTERRUPT_QUANTUM,crear_buffer());
+        agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
+        break;
+    }
+    case INTERRUPT_PREEMTION:{
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_INTERRUPT_PREEMTION,crear_buffer());
+        agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
+        agregar_a_paquete(paquete,&best_pid,sizeof(uint32_t));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
+        break;
+    }
+    case INTERRUPT_COMPACTATION:{
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_INTERRUPT_COMPACTATION,crear_buffer());
+        agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
+        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
+        break;
+    }
+    default:
+        break;
+    }
 }
 
 int mmu(int direccion_logica, int tam_a_leer_o_escribir){

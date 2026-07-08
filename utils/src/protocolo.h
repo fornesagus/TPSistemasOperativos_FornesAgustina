@@ -18,9 +18,10 @@ typedef struct
 
 typedef enum
 {
-    FIN_QUANTUM,
-    DESALOJO_PRIORIDAD,
-    COMPACTACION
+    INTERRUPT_QUANTUM=1,
+    INTERRUPT_PREEMTION,
+    INTERRUPT_COMPACTATION,
+    INTERRUPT_SYSCALL
 } t_motivo_interrupcion;
 
 typedef struct
