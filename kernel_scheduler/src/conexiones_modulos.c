@@ -92,10 +92,17 @@ void *atender_cpu(void *arg)
             }
             
         //CONFIRMACIONES DE INTERRUPCIONES 
+            
+        case OP_CPU_KS_INTERRUPT_SYSCALL:{
+                log_info(logger, "CPU %d interrumpido por ejecutar SYSCALL, proceso PID <%d> ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
+                interrumpir_cpu(cpu);
+                break;
+            }
     
             case OP_CPU_KS_INTERRUPT_QUANTUM:{
-                interrumpir_cpu(cpu);
                 log_info(logger, "CPU %d interrumpido por quantum,proceso PID <%d> ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
+                interrumpir_cpu(cpu);
+                
                 break;
             }
             case OP_CPU_KS_INTERRUPT_PREEMTION:{

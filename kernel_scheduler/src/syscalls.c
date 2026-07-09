@@ -239,10 +239,8 @@ void syscall_mutex_lock(t_cpu* cpu, char* nombre){
         return;
 
     }
-    log_info(logger, "## (%d) -Pidio: MUTEX_LOCK pero esta ocupado -> BLOCK", pcb->pid);
-
-    bloquear_proceso(pcb);
-    liberar_cpu(cpu);
+    log_info(logger, "## PID:<%d> - Pidió: MUTEX_LOCK pero está ocupado -> BLOCK", pcb->pid);
+    interrumpir_cpu(cpu);
     recalcular_prioridad(get_pcb_por_id(mutex->pid_proceso_actual));
     pthread_mutex_unlock(&mutex_mutexes);
 
@@ -300,8 +298,7 @@ void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento){
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
 
-    bloquear_proceso(pcb);
-    liberar_cpu(cpu);
+    interrumpir_cpu(cpu);
 }
 void syscall_mem_free(t_cpu* cpu,int id_segmento){
 
@@ -319,7 +316,7 @@ void syscall_init_proc(t_cpu* cpu, char* nombre_archivo, int prioridad){
     t_pcb *nuevo_pcb = crear_pcb(nombre_archivo, prioridad);
     register_pcb(nuevo_pcb);
     //log_obligatorio_3
-    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
+    log_info(logger, "## PID:<%d> - Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
     avisar_creacion_proceso_a_memoria(nuevo_pcb);
 
     pthread_mutex_lock(&mutex_new);

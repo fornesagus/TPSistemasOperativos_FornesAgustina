@@ -68,20 +68,15 @@ void *planificador_mediano_plazo(void *arg){
     
 }
 
-void manejar_desuspension (t_pcb* pcb){
-
-}
-
 void *planificador_corto_plazo(void *arg){
     while (1){
         sem_wait(&sem_pedidos_replanificar);
+        log_info(logger, "ST_SCHEDULER: Se despertó para planificar");
         pthread_mutex_lock(&mutex_st_scheduler);
-
         t_cpu* cpu = obtener_cpu_libre();
-
         if (cpu == NULL)
         {
-            log_info(logger, "No se encontró CPU libre");
+            log_info(logger, "ST_SCHEDULER: No se encontró CPU libre");
 
             if (queue_preemption)
             {
@@ -93,25 +88,33 @@ void *planificador_corto_plazo(void *arg){
                     worst_cpu->pcb_ejecutando != NULL &&
                     best_ready->prioridad_actual < worst_cpu->pcb_ejecutando->prioridad_actual)
                 {
+                    log_info(logger, "ST_SCHEDULER: Preemption - PID %d (prioridad %d) interrumpe a PID %d (prioridad %d)",
+                             best_ready->pid,
+                             best_ready->prioridad_actual,
+                             worst_cpu->pcb_ejecutando->pid,
+                             worst_cpu->pcb_ejecutando->prioridad_actual);
                     remove_cola_ready(best_ready);
                     t_paquete* paquete= crear_paquete(OP_KS_CPU_INTERRUPT_PREEMTION,crear_buffer());
                     agregar_a_paquete(paquete,& worst_cpu->pcb_ejecutando->pid,sizeof(int));
                     enviar_paquete(paquete,worst_cpu->socket_interrupt);
-                    
+                    log_info(logger, "ST_SCHEDULER: Interrumpiendo PID %d (prioridad %d) en CPU %d",
+                             worst_cpu->pcb_ejecutando->pid,
+                             worst_cpu->pcb_ejecutando->prioridad_actual,
+                             worst_cpu->id_cpu);
                     //lo siguiente se hara cuando el proceso confirme bloqueo;
                 }
             }
             pthread_mutex_unlock(&mutex_st_scheduler);
             continue;
         }
-
+        log_info(logger, "ST_SCHEDULER: Se encontró CPU libre: %d", cpu->id_cpu);
         t_pcb* pcb = pop_cola_ready();
-
         if (pcb == NULL) {
+            log_warning(logger, "ST_SCHEDULER: No se encontró proceso listo para ejecutar");
             pthread_mutex_unlock(&mutex_st_scheduler);
             continue;
         }
-
+        log_info(logger, "ST_SCHEDULER: retiro PID <%d> de cola_READY ", pcb->pid);
         cambiar_estado_pcb(pcb, EXEC);
 
         pthread_mutex_lock(&mutex_lista_cpu);
@@ -120,7 +123,6 @@ void *planificador_corto_plazo(void *arg){
         pthread_mutex_unlock(&mutex_lista_cpu);
 
         enviar_dispatch_a_cpu(cpu, pcb);
-
         // Verificar si corresponde RR
         t_list_ready* cola;
         if (algoritmo_planificacion != CMN)
@@ -193,7 +195,7 @@ void avisar_creacion_proceso_a_memoria(t_pcb *pcb)
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
 
-    log_info(logger, "Se informó a Kernel Memory la creación del PID %d con path %s",
+    log_info(logger, "Se informó a Kernel Memory la creación del PID: <%d> con path: <%s>",
               pcb->pid,
               pcb->path);
 }
@@ -205,6 +207,7 @@ void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     enviar_paquete(paquete, cpu->socket_dispatch);
     destruir_paquete(paquete);
+    log_info(logger, "ST_SCHEDULER: Se envió dispatch a CPU %d para ejecutar PID <%d>", cpu->id_cpu, pcb->pid);
 }
 t_cpu* get_cpu_por_pid(int pid){
     pthread_mutex_lock(&mutex_lista_cpu);
@@ -246,6 +249,12 @@ void bloquear_cpu(t_cpu* cpu){
 
 void interrumpir_cpu(t_cpu* cpu){ //similiar a interrumpir_proceso().
     t_pcb* pcb=cpu->pcb_ejecutando;
+    if (pcb==NULL)
+    {
+        log_error(logger, "Se intento interrumpir CPU %d pero no tiene PCB ejecutando", cpu->id_cpu);
+        return;
+    }
+    log_info(logger, "## PID:<%d> - Interrupción de CPU %d", pcb->pid, cpu->id_cpu);
     cambiar_estado_pcb(pcb,READY);
     push_cola_ready(pcb);
     liberar_cpu(cpu);
@@ -690,6 +699,7 @@ t_cpu* get_cpu_with_worst_exec(void)
 
 void solicitar_desuspension_a_km(void){
     if(list_is_empty(lista_procesos_susp)) return;
+    log_info(logger, "ST_SCHEDULER: Solicitando desuspensión a Kernel Memory");
     t_pcb* pcb =list_get(lista_procesos_susp,0);
     t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
     agregar_a_paquete(paquete,&pcb->pid,sizeof(int));

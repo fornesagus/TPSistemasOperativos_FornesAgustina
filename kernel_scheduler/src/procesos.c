@@ -65,7 +65,7 @@ void cambiar_estado_pcb(t_pcb *pcb, estadoProceso nuevo_estado)//ademas si es bl
     pcb->estado = nuevo_estado;
     //log_obligatorio_5
     log_info(logger,
-             "## PID:<%d> - Pasa del estado %s al estado %s",
+             "## PID:<%d> - %s --> %s",
              pcb->pid,
              estado_a_string(anterior),
              estado_a_string(nuevo_estado));
@@ -130,9 +130,12 @@ void interrumpir_proceso(t_pcb* pcb){//EXEC->READY. Similar a interrumpir_cpu()
 }
 void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu){
     if(cpu->pcb_ejecutando !=NULL){//paraa interrupciones consecutivas
+        log_info(logger, "ST_SCHEDULER: Desalojando PID %d (prioridad %d) de CPU %d",
+                 best_pcb->pid,
+                 best_pcb->prioridad_actual,
+                 cpu->id_cpu);
         interrumpir_cpu(cpu);//internamente hace push y tira evento replanificar.
-    }
-    
+    }   
     //no marcamos como libre y cambia de proceso.
     enviar_dispatch_a_cpu(cpu, best_pcb);//envia mensaje 
     cpu->pcb_ejecutando=best_pcb;
@@ -168,7 +171,7 @@ void desbloquear_proceso(t_pcb* pcb){ //revisar si usar mutex.
     
     if (estado_actual==BLOCK)
     {
-        log_info(logger, "## (%d) finalizó Evento y pasa a READY", pcb->pid);
+        log_info(logger, "## PID:<%d> - Finalizó Evento y pasa a READY", pcb->pid);
         cambiar_estado_pcb(pcb, READY);
         push_cola_ready(pcb);
         //sem_post(&sem_procesos_ready);
@@ -177,7 +180,7 @@ void desbloquear_proceso(t_pcb* pcb){ //revisar si usar mutex.
     }
     if (estado_actual==SUSP_BLOCK)
     {
-        log_info(logger, "## (%d) finalizó Evento y pasa a SUSP_READY", pcb->pid);
+        log_info(logger, "## PID:<%d> - Finalizó Evento y pasa a SUSP_READY", pcb->pid);
         cambiar_estado_pcb(pcb,SUSP_READY);
         return;
     }
