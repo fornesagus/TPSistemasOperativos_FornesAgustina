@@ -206,6 +206,33 @@ void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
     enviar_paquete(paquete, cpu->socket_dispatch);
     destruir_paquete(paquete);
 }
+
+/*
+
+void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
+{
+    log_info(logger,
+        "Enviando DISPATCH a CPU %d (socket=%d) PID=%d",
+        cpu->id_cpu,
+        cpu->socket_dispatch,
+        pcb->pid);
+
+    t_paquete *paquete = crear_paquete(OP_KS_CPU_DISPATCH, crear_buffer());
+    agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
+
+    int r = enviar_paquete(paquete, cpu->socket_dispatch);
+
+    log_info(logger, "Resultado enviar_paquete = %d", r);
+
+    destruir_paquete(paquete);
+}
+
+
+
+*/
+
+
+
 t_cpu* get_cpu_por_pid(int pid){
     pthread_mutex_lock(&mutex_lista_cpu);
     for (int i = 0; i < list_size(cpus_conectadas); i++)

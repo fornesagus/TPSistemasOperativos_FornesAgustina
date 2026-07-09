@@ -14,7 +14,8 @@ int g_interrupcion_flag;
 int socket_conexion_kernel_memory;
 int socket_conexion_kernel_scheduler;
 bool pc_se_a_modificado_por_instruccion_jnz = false;
-t_motivo_interrupcion motivo_de_interrupcion = -2;
+
+int motivo_de_interrupcion = -1;
 bool hubo_syscall = false;
 t_list* tabla_de_segmentos;
 
@@ -173,7 +174,7 @@ void* conexion_kernel_memory (void* args) {
                     list_destroy_and_destroy_elements(valores, free);
                     break;
                 }
-                g_pid_actual = pid;
+               // g_pid_actual = pid;
                 actualizar_contexto_ejecucion(contexto_recibido); //actualiza el contexto de ejecución global con los registros recibidos de kernel memory.
                 log_info(logger,"contexto actualizado");
                 list_destroy_and_destroy_elements(valores, free);
@@ -283,7 +284,7 @@ void* conexion_kernel_scheduler (void* args) {
                 t_list* valores = recibir_paquete(socket_conexion);
 
                 pid_actual = *(int*)list_get(valores, 0);
-                g_pid_actual = (uint32_t) pid_actual;
+                g_pid_actual = pid_actual;
 
                 log_info(logger, "PID a ejecutar: %d", pid_actual);
 
@@ -495,11 +496,11 @@ void execute() {
 void check_interrupt() {
 
     if((motivo_de_interrupcion >= 0) || hubo_syscall ) { //HAY INTERRUPCION
-        log_info(logger, "Interrupción detectada: %d", motivo_de_interrupcion);
-        motivo_de_interrupcion=1;
+        //log_info(logger, "Interrupción detectada: %d", motivo_de_interrupcion);
+
         if(motivo_de_interrupcion >= 0){
-            
-            
+
+            log_info(logger, "Interrupción detectada: %d", motivo_de_interrupcion);
             log_info(logger, "## Interrupción recibida: %d", motivo_de_interrupcion);
         }
        
@@ -1000,7 +1001,7 @@ void actualizarPC(){
 }
 
 void devolver_motivo_interrupcion_a_ks(int motivo_de_interrupcion){
-    t_paquete* paquete = crear_paquete(motivo_de_interrupcion, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_CPU_KS_INTERRUPT_SYSCALL, crear_buffer());
     agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
     agregar_a_paquete(paquete, &motivo_de_interrupcion,sizeof(t_motivo_interrupcion));
     enviar_paquete(paquete, socket_conexion_kernel_scheduler);

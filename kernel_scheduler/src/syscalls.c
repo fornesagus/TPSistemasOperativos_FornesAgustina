@@ -326,7 +326,7 @@ void syscall_init_proc(t_cpu* cpu, char* nombre_archivo, int prioridad){
     queue_push(cola_new, nuevo_pcb);
     pthread_mutex_unlock(&mutex_new);
 
-    interrumpir_cpu(cpu);
+    // interrumpir_cpu(cpu);
     sem_post(&sem_procesos_new);
 }
 

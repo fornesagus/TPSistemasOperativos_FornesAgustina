@@ -134,9 +134,11 @@ void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu){
     }
     
     //no marcamos como libre y cambia de proceso.
-    enviar_dispatch_a_cpu(cpu, best_pcb);//envia mensaje 
+    // enviar_dispatch_a_cpu(cpu, best_pcb);//envia mensaje 
     cpu->pcb_ejecutando=best_pcb;
     cambiar_estado_pcb(best_pcb,EXEC);
+    enviar_dispatch_a_cpu(cpu, best_pcb);
+
     
     // Verificar si corresponde RR
     t_list_ready* cola;

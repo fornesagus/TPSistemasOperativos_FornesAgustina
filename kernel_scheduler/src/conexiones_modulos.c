@@ -125,6 +125,15 @@ void *atender_cpu(void *arg)
 
                 break;
             }
+            case OP_CPU_KS_INTERRUPT_SYSCALL: {
+                t_list* datos = recibir_paquete(socket_cpu);
+                // La CPU confirmó que terminó la syscall y guardó el contexto
+                // No hace falta hacer nada más, el KS ya procesó la syscall antes
+                list_destroy_and_destroy_elements(datos, free);
+                interrumpir_cpu(cpu);
+    break;
+}
+
             default:{
                 log_error(logger, "Opcode no reconocido desde CPU: %d", cod_op);
                 break;
