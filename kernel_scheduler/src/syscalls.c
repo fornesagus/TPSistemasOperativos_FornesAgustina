@@ -97,8 +97,7 @@ void manejar_sleep(t_cpu *cpu) {
     int tiempo = *((int *)list_get(valores, 1));
     log_info(logger, "## (%d) - Solicitó syscall: SLEEP", pcb->pid);
 
-    bloquear_proceso(pcb);
-    liberar_cpu(cpu);
+    //interrumpir_cpu(cpu);
 
     t_syscall* syscall = syscall_sleep_create(pcb->pid,cpu->id_cpu,tiempo);
     pcb->syscall=syscall;
@@ -217,7 +216,7 @@ void syscall_mutex_create(t_cpu* cpu, char* nombre){
     list_add(lista_mutex, nuevo);
     pthread_mutex_unlock(&mutex_mutexes);
     log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", pcb->pid);
-    interrumpir_cpu(cpu);
+    //interrumpir_cpu(cpu);
 }
 
 void syscall_mutex_lock(t_cpu* cpu, char* nombre){
@@ -241,8 +240,7 @@ void syscall_mutex_lock(t_cpu* cpu, char* nombre){
     }
     log_info(logger, "## (%d) -Pidio: MUTEX_LOCK pero esta ocupado -> BLOCK", pcb->pid);
 
-    bloquear_proceso(pcb);
-    liberar_cpu(cpu);
+    //interrumpir_cpu(cpu);
     recalcular_prioridad(get_pcb_por_id(mutex->pid_proceso_actual));
     pthread_mutex_unlock(&mutex_mutexes);
 
@@ -267,7 +265,7 @@ void syscall_mutex_unlock(t_cpu* cpu, char* nombre){
     }
     //-> libera el mutex y miramos si hay procesos en cola.
     log_info(logger, "## (%d) Libera el Mutex %s", pcb->pid,nombre);
-    interrumpir_cpu(cpu);//pasa a ready
+    //interrumpir_cpu(cpu);//pasa a ready
     if (queue_is_empty(mutex->cola_bloqueados))
     {
         mutex->pid_proceso_actual = -1;
@@ -300,8 +298,7 @@ void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento){
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
 
-    bloquear_proceso(pcb);
-    liberar_cpu(cpu);
+    //interrumpir_cpu(cpu);
 }
 void syscall_mem_free(t_cpu* cpu,int id_segmento){
 
@@ -311,7 +308,7 @@ void syscall_mem_free(t_cpu* cpu,int id_segmento){
     agregar_a_paquete(paquete, &id_segmento, sizeof(int));    
     enviar_paquete(paquete, conexion_memoria);   
 
-    interrumpir_cpu(cpu);
+   //interrumpir_cpu(cpu);
 }
 
 
@@ -338,7 +335,6 @@ void syscall_exit(t_cpu* cpu){
         queue_push(cola_exit, pcb);
         pthread_mutex_unlock(&mutex_exit);
         log_info(logger, "## (%d) finalizó su ejecución con motivo de SUCCESS", pcb->pid);//revisar
-        liberar_cpu(cpu);
     }
 }
 

@@ -61,6 +61,7 @@ int main(int argc, char* argv[]) {
             funcion_io_stdout();
             break;
         case TIPO_IO_SLEEP:
+            log_info(logger, "Iniciando IO SLEEP...");
             funcion_io_sleep();
             break;
         default:

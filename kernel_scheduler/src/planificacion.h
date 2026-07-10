@@ -33,6 +33,7 @@ void avisar_creacion_proceso_a_memoria(t_pcb *pcb);
 void inicializar_colas_ready(char** algoritmos_cmn);
 void push_cola_ready(t_pcb* pcb);
 t_pcb* pop_cola_ready(void);
+t_pcb* peak_cola_ready(void) ;
 t_pcb* get_best_ready(void);
 t_cpu* get_cpu_with_worst_exec(void);
 void remove_cola_ready(t_pcb* pcb);

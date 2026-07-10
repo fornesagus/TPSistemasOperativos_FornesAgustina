@@ -18,7 +18,8 @@ void *atender_cpu(void *arg)
         if (cod_op == -1)
         {
             log_info(logger, "CPU ID:<%d> Desconectada", cpu->id_cpu);
-            break;
+
+            return NULL;
         }
         // Poner respuestas de CPU
         switch (cod_op) //importante. Cada syscall implica pasar el proceso a estado BLOCK.
@@ -131,9 +132,10 @@ void *atender_cpu(void *arg)
                 // No hace falta hacer nada más, el KS ya procesó la syscall antes
                 list_destroy_and_destroy_elements(datos, free);
                 interrumpir_cpu(cpu);
-    break;
-}
-
+                //posible problema con syscall exit.No deberia interrumpir CPU si no que debria liberarlo.
+                break;
+            }
+            
             default:{
                 log_error(logger, "Opcode no reconocido desde CPU: %d", cod_op);
                 break;

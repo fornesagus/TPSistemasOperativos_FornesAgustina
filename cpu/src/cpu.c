@@ -579,10 +579,20 @@ void fn_instruccion_NOOP(t_instruccion* instruccion) {
 void fn_instruccion_SET(t_instruccion* instruccion) {
 
     char* registroInvolucrado = list_get(instruccion->tokens,1);
+    
     uint8_t* registro = registro_16bits_involucrado(registroInvolucrado); //RETORNA UN PUNTERO PARA MODIFICAR EL VALOR DEL MISMO YA SEA AX,BX... etc
+    if (registro==NULL)
+    {
+        registro = (uint8_t*)registro_32bits_involucrado(registroInvolucrado);
+    }
+    else if(registro==NULL)
+    {
+        log_error(logger, "Registro no válido: %s", registroInvolucrado);
+        return;
+    }
+    
     int valor = atoi((char*)list_get(instruccion->tokens, 2));
     *registro = valor; //ACTUALIZAMOS EL VALOR DEL REGISTRO EN CUESTION
-    registro = NULL;
     
 }
 void fn_instruccion_SUM(t_instruccion* instruccion){

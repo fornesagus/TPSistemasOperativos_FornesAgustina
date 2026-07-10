@@ -140,6 +140,21 @@ int main(int argc, char *argv[])
     //cola_ready = queue_create(); //se maneja por lista ya que necesitamos poder buscar en esta para desalojo.
     cola_block = queue_create();
     cola_exit = queue_create();
+
+    cola_pedidos_io_sleep = malloc(sizeof(t_queue_io));
+    cola_pedidos_io_sleep->queue = queue_create();
+    cola_pedidos_io_sleep->tipo_io = IO_SLEEP;
+    pthread_mutex_init(& cola_pedidos_io_sleep->mutex, NULL);
+    
+     cola_pedidos_io_stdin = malloc(sizeof(t_queue_io));
+    cola_pedidos_io_stdin->queue = queue_create();
+    cola_pedidos_io_stdin->tipo_io = IO_STDIN;
+    pthread_mutex_init(& cola_pedidos_io_stdin->mutex, NULL);
+    
+    cola_pedidos_io_stdout = malloc(sizeof(t_queue_io));
+    cola_pedidos_io_stdout->queue = queue_create();
+    cola_pedidos_io_stdout->tipo_io = IO_STDOUT;
+    pthread_mutex_init(& cola_pedidos_io_stdout->mutex, NULL);
     log_info(logger, "Colas inicializadas");
 
     //Listas

@@ -12,13 +12,12 @@ void *planificador_largo_plazo(void *arg)
     while (1)
     {
         sem_wait(&sem_procesos_new); // cuando hay algo en la cola new "se despierta"
-
         pthread_mutex_lock(&mutex_new);
         t_pcb *pcb = queue_pop(cola_new);
         pthread_mutex_unlock(&mutex_new);
         cambiar_estado_pcb(pcb, READY);
         push_cola_ready(pcb);
-        //sem_post(&sem_procesos_ready); // para el de corto plazo
+    
         
     }
 
@@ -75,10 +74,17 @@ void manejar_desuspension (t_pcb* pcb){
 void *planificador_corto_plazo(void *arg){
     while (1){
         sem_wait(&sem_pedidos_replanificar);
+        log_info(logger, "ST_SCHEDULER: pedido Replanificar");
         pthread_mutex_lock(&mutex_st_scheduler);
 
+        t_pcb* pcb = peak_cola_ready();
+        if (pcb == NULL) {
+            pthread_mutex_unlock(&mutex_st_scheduler);
+            log_info(logger, "No hay procesos en READY para planificar");
+            continue;
+        }
+        
         t_cpu* cpu = obtener_cpu_libre();
-
         if (cpu == NULL)
         {
             log_info(logger, "No se encontró CPU libre");
@@ -104,14 +110,8 @@ void *planificador_corto_plazo(void *arg){
             pthread_mutex_unlock(&mutex_st_scheduler);
             continue;
         }
-
-        t_pcb* pcb = pop_cola_ready();
-
-        if (pcb == NULL) {
-            pthread_mutex_unlock(&mutex_st_scheduler);
-            continue;
-        }
-
+        pcb=pop_cola_ready();
+        log_info(logger, "ST_SCHEDULER: <PID: %d > obtenido de COLA_READY", pcb->pid);
         cambiar_estado_pcb(pcb, EXEC);
 
         pthread_mutex_lock(&mutex_lista_cpu);
@@ -357,6 +357,34 @@ t_pcb* pop_cola_ready(void) {
 
         
 }
+
+t_pcb* peak_cola_ready(void) {
+
+    int cantidad_colas = list_size(lista_colas_ready);
+
+    for (int i = 0; i < cantidad_colas; i++) {
+
+        t_list_ready* lista_ready =
+            list_get(lista_colas_ready, i);
+
+        pthread_mutex_lock(&lista_ready->mutex);
+
+        if (!list_is_empty(lista_ready->lista)) {
+
+            //t_pcb* pcb = queue_pop(cola_ready->cola);
+            t_pcb* pcb = list_get(lista_ready->lista,0);
+
+            pthread_mutex_unlock(&lista_ready->mutex);
+
+            return pcb;
+        }
+
+        pthread_mutex_unlock(&lista_ready->mutex);
+    }
+
+    return NULL;
+}
+
 void remove_cola_ready(t_pcb* pcb){//remueve el pcb de la cola ready (funciona para CMN)
     for (int i = 0; i < list_size(lista_colas_ready); i++)
     {

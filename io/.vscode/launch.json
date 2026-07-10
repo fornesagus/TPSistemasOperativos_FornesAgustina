@@ -6,7 +6,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["io.config","STDOUT"],
+      "args": ["io.config","SLEEP"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],
