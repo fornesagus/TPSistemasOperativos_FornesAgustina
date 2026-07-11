@@ -64,5 +64,24 @@ typedef struct
     int tam;
 }instruccion_mov_in;
 
+typedef struct 
+{
+    int ip;
+    int puerto;
+    int tamanio;
+}stick;
+
+typedef struct 
+{
+    int ip;
+    int puerto;
+    int socket; //-1 si no esta conectado
+    bool activo;
+    int tamanio;
+    pthread_t hilo_stick;
+    int base;
+}info_server;
+
+
 
 #endif

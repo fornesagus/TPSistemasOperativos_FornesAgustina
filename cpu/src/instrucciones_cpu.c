@@ -1,6 +1,6 @@
 #include "instrucciones_cpu.h"
 
-
+extern t_list* lista_de_sticks;
 
 //==========================================================
 //===============FUNCIONES DE EJECUCION=====================
@@ -90,6 +90,8 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     void* parametro;
     int tam;
     char* registroInvolucrado = list_get(instruccion->tokens,1);
+    info_server* stick_para_usar;
+    int offset_desde_el_stick;
 
 
     if(tipoDeRegistro(registroInvolucrado) == 1){
@@ -99,25 +101,25 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
         parametro = registro_32bits_involucrado(registroInvolucrado);
         tam = 4;
     }
+    else{
+        log_warning(logger,"--REGISTRO NO ENCONTRADO--");
+    }
 
     uint32_t* registroSI = registro_32bits_involucrado("SI");
     
 
     direccion_fisica = mmu(*registroSI,tam);
 
-    //====REQUEST A KM PARA QUE NOS TRAIGA VALOR=======
-    t_paquete* paquete = crear_paquete(OP_CPU_KM_READ_MEMORY_REQUEST,crear_buffer());
-    agregar_a_paquete(paquete,&direccion_fisica,sizeof(int));
-    agregar_a_paquete(paquete,&(tam), sizeof(int));
-    enviar_paquete(paquete,socket_conexion_kernel_memory);
+    stick_para_usar = lista_de_stick_filter(lista_de_sticks,direccion_fisica);
+    offset_desde_el_stick = direccion_fisica - stick_para_usar->base;
 
+    if(stick_para_usar->tamanio - offset_desde_el_stick < tam){ //aqui lo que queremos copiar supera el tamaño del stick y precisamos leer contenido en mas de 1 stick
+        //logica para leer mas de 1 stick
+    }
+    void* dato = leer_datos_de_memoria(stick_para_usar->socket,offset_desde_el_stick,tam);
+    memcpy(parametro, dato, tam);
 
-    destruir_paquete(paquete);
-
-    //espera a respuesta del valor | sincronizacion con semaforos
-    sem_wait(&sem);
-    memcpy(parametro,valor_leido,tam);
-    log_info(logger, "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica,*(int*)parametro);
+    log_info(logger, "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica, *(int*)parametro);
     parametro = NULL;
     registroSI = NULL;
 

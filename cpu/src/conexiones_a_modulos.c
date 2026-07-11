@@ -1,7 +1,10 @@
 #include "cpu.h"
 #include "conexiones_a_modulos.h"
 
-
+extern t_list* lista_de_sticks;
+extern sem_t sem_lista_de_sticks;
+extern int socket_conexion_kernel_memory;
+extern int socket_conexion_kernel_scheduler;
 
 
 void* conexion_kernel_memory (void* args) {
@@ -85,20 +88,18 @@ void* conexion_kernel_memory (void* args) {
                 //VIENE OTRO PROCESO              
                break;
             }    
-            case OP_CPU_KM_READ_MEMORY_REQUEST_RESP :{
-                t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
-                valor_leido = list_get(valores,0);
-                list_destroy(valores);
+            case OP_CPU_KM_STICKS_REQUEST_RESP :{ //paquete = [IP|PUERTO|TAMANIO|BASE] es info de un stick nuevo puntual
+                
+                t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
+                info_server* stick_nuevo = malloc(sizeof(info_server));
+                stick_nuevo->ip = *(int* )ist_get(recibido,0);
+                stick_nuevo->puerto = *(int* )ist_get(recibido,1);
+                stick_nuevo->tamanio = *(int* )ist_get(recibido,2);
+                stick_nuevo->base = *(int* )ist_get(recibido,3);
 
-                sem_post(&sem);
-                break;
-            }
-            case OP_CPU_KM_SEGMENT_REQUEST_RESP :{
-                t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
-                base = list_get(valores,0);
-                limite = list_get(valores,1);
-                list_destroy(valores);
-                sem_post(&sem2);
+                list_add(lista_de_sticks,stick_nuevo);
+                //se inicializan los sockets de cada stick para estar aptos ante peticiones a los mismos
+                hilo_por_cada_stick(lista_de_sticks);
                 break;
             }
             default:{
@@ -115,22 +116,28 @@ void* conexion_kernel_memory (void* args) {
 
 }
 
-void* conexion_memory_stick (void* args) {
-    char* ip_memory_stick = config_get_string_value(config, "IP_MEMORY_STICK");
-    char* puerto_memory_stick = config_get_string_value(config, "PUERTO_MEMORY_STICK");
 
-    int socket_conexion= crear_conexion(ip_memory_stick, puerto_memory_stick, logger);
-    if(socket_conexion == -1){
-        log_error(logger, "No se pudo conectar a Memory Stick");
-        return NULL;
+int conectar_servidor_stick(int indice){ //inicializar y poner en condiciones al sokcet 
+    info_server* stick_actual = list_get(lista_de_sticks, indice);
+    char* ip = malloc(sizeof(stick_actual->ip));
+    snprintf(ip,sizeof(stick_actual->ip),"%d",stick_actual->ip); // inicializamos ip
+    char* puerto = malloc(sizeof(stick_actual->puerto));
+    snprintf(puerto,sizeof(stick_actual->puerto),"%d",stick_actual->puerto); // inicializamos puerto
+    int socket = crear_conexion(ip,puerto,logger);
+    if(socket == -1){
+        log_error(logger, "No se pudo conectar a SOCKET ");
+        return -1;
     }
-    if(handshake_cliente(MODULE_CPU, socket_conexion, logger, "Memory Stick") == -1){
-        log_error(logger, "No se pudo realizar el handshake con Memory Stick");
-        return NULL;
-    }
+    log_info(logger,"=======SE CONECTO EL STICK %d de tamanio: %d =========", indice, stick_actual->tamanio);
+    stick_actual->socket = socket;
+    stick_actual->activo = true;
+    free(ip);
+    free(puerto);
+    return 1;
 
-    return NULL;
 }
+
+
 
 void* conexion_kernel_scheduler (void* args) {
     char* ip_kernel_scheduler = config_get_string_value(config, "IP_KERNEL_SCHEDULER");

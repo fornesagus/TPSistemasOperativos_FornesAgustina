@@ -229,8 +229,78 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir){
 
 
         return -1;
+    } 
+
+}
+
+info_server* lista_de_stick_filter(t_list* lista_de_sticks ,int direccion_fisica){
+    int i = 0;
+    int sumador_de_tam_sticks = 0;
+    info_server* stick_actual = list_get(lista_de_sticks,0);
+
+    while(direccion_fisica > stick_actual->base){
+        i++;
+        stick_actual = list_get(lista_de_sticks,i);
+        
+    
     }
     
+    return list_get(lista_de_sticks,i);
+}
+
+void hilo_por_cada_stick(t_list* lista){
+
+    int index = list_size(lista); // se empieza desde el ultimo
+
+    while(1<=index){
+        info_server* stick_actual = list_get(lista,index-1);
+        if(stick_actual->activo == true){
+            index = 0;
+        }
+        pthread_create(&stick_actual->hilo_stick, NULL, conectar_servidor_stick(index-1), NULL);
+        index--;
+    }
+
+}
+void* leer_datos_de_memoria(info_server* stick_actual ,int offset,int tamanio_de_contenido){ //
+    
+
+    if(stick_actual->activo == false){
+        log_error(logger, "===#NO ESTA HABILITADA LA CONEXION CON EL STICK(%d)====");
+        return NULL;
+    }
+    int socket_conexion_stick_actual = stick_actual->socket;
+    //enviamos offset y flujo de bytes a leer
+    t_paquete* paquete = crear_paquete(OP_CPU_MS_READ,crear_buffer());
+    agregar_a_paquete(paquete,&offset,sizeof(int));
+    agregar_a_paquete(paquete,&tamanio_de_contenido,sizeof(int));
+    enviar_paquete(paquete, socket_conexion_stick_actual);
+    destruir_paquete(paquete);
+
+
+        int cod_op = recibir_cod_op(socket_conexion_stick_actual);
+        if (cod_op <= 0) {
+            log_error(logger, "Error al recibir la operación del Stick.");
+            close(socket_conexion_stick_actual);
+        return NULL;
+        }
+
+
+        switch (cod_op)
+        {
+            case OP_MS_CPU_READ_RESP:{ //flujo de bytes que se leyeron
+                t_list* respuesta = recibir_paquete(socket_conexion_stick_actual);
+                void* dato = list_get(respuesta,0);
+                return dato;
+                break;
+        }
+         
+        default:{
+            log_error(logger,"ERROR CON EL CODIGO DE OPERACION RECIBIR DATOS DE LECTURA DEL MEMORY STICK");
+
+            break;
+        }
+        }
 
     
 
