@@ -233,22 +233,21 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir){
 
 }
 
-info_server* lista_de_stick_filter(t_list* lista_de_sticks ,int direccion_fisica){
-    int i = 0;
-    int sumador_de_tam_sticks = 0;
-    info_server* stick_actual = list_get(lista_de_sticks,0);
+info_server* lista_de_stick_filter(t_list* lista_de_sticks, int direccion_fisica) {
+    for (int i = 0; i < list_size(lista_de_sticks); i++) {
+        info_server* stick_actual = list_get(lista_de_sticks, i);
 
-    while(direccion_fisica > stick_actual->base){
-        i++;
-        stick_actual = list_get(lista_de_sticks,i);
-        
-    
+        int inicio = stick_actual->base;
+        int fin = stick_actual->base + stick_actual->tamanio;
+
+        if (direccion_fisica >= inicio && direccion_fisica < fin) {
+            return stick_actual;
+        }
     }
-    
-    return list_get(lista_de_sticks,i);
-}
 
-void hilo_por_cada_stick(t_list* lista){
+    return NULL;
+}
+/*void hilo_por_cada_stick(t_list* lista){
 
     int index = list_size(lista); // se empieza desde el ultimo
 
@@ -261,47 +260,64 @@ void hilo_por_cada_stick(t_list* lista){
         index--;
     }
 
-}
-void* leer_datos_de_memoria(info_server* stick_actual ,int offset,int tamanio_de_contenido){ //
-    
+}*/
 
-    if(stick_actual->activo == false){
-        log_error(logger, "===#NO ESTA HABILITADA LA CONEXION CON EL STICK(%d)====");
+void* leer_datos_de_memoria(info_server* stick_actual, int direccion_fisica, int tamanio_de_contenido) {
+    if (stick_actual == NULL || stick_actual->activo == false) {
+        log_error(logger, "No está habilitada la conexión con el Memory Stick");
         return NULL;
     }
-    int socket_conexion_stick_actual = stick_actual->socket;
-    //enviamos offset y flujo de bytes a leer
-    t_paquete* paquete = crear_paquete(OP_CPU_MS_READ,crear_buffer());
-    agregar_a_paquete(paquete,&offset,sizeof(int));
-    agregar_a_paquete(paquete,&tamanio_de_contenido,sizeof(int));
+
+    int socket_conexion_stick_actual = stick_actual->socket_conexion;
+
+    t_paquete* paquete = crear_paquete(OP_MS_READ, crear_buffer());
+
+    agregar_a_paquete(paquete, &direccion_fisica, sizeof(int));
+    agregar_a_paquete(paquete, &tamanio_de_contenido, sizeof(int));
+
     enviar_paquete(paquete, socket_conexion_stick_actual);
     destruir_paquete(paquete);
 
+    int cod_op = recibir_cod_op(socket_conexion_stick_actual);
 
-        int cod_op = recibir_cod_op(socket_conexion_stick_actual);
-        if (cod_op <= 0) {
-            log_error(logger, "Error al recibir la operación del Stick.");
-            close(socket_conexion_stick_actual);
+    if (cod_op != OP_MS_READ_RESP) {
+        log_error(logger, "Error al leer desde Memory Stick. Código recibido: %d", cod_op);
         return NULL;
-        }
+    }
 
+    t_list* respuesta = recibir_paquete(socket_conexion_stick_actual);
 
-        switch (cod_op)
-        {
-            case OP_MS_CPU_READ_RESP:{ //flujo de bytes que se leyeron
-                t_list* respuesta = recibir_paquete(socket_conexion_stick_actual);
-                void* dato = list_get(respuesta,0);
-                return dato;
-                break;
-        }
-         
-        default:{
-            log_error(logger,"ERROR CON EL CODIGO DE OPERACION RECIBIR DATOS DE LECTURA DEL MEMORY STICK");
+    void* dato = malloc(tamanio_de_contenido);
+    memcpy(dato, list_get(respuesta, 0), tamanio_de_contenido);
 
-            break;
-        }
-        }
+    list_destroy_and_destroy_elements(respuesta, free);
 
-    
+    return dato;
+}
 
+int escribir_datos_en_memoria(info_server* stick_actual, int direccion_fisica, void* datos, int tamanio) {
+    if (stick_actual == NULL || stick_actual->activo == false) {
+        log_error(logger, "No está habilitada la conexión con el Memory Stick");
+        return -1;
+    }
+
+    int socket_conexion_stick_actual = stick_actual->socket_conexion;
+
+    t_paquete* paquete = crear_paquete(OP_MS_WRITE, crear_buffer());
+
+    agregar_a_paquete(paquete, &direccion_fisica, sizeof(int));
+    agregar_a_paquete(paquete, &tamanio, sizeof(int));
+    agregar_a_paquete(paquete, datos, tamanio);
+
+    enviar_paquete(paquete, socket_conexion_stick_actual);
+    destruir_paquete(paquete);
+
+    int cod_op = recibir_cod_op(socket_conexion_stick_actual);
+
+    if (cod_op == OP_MS_WRITE_ACK) {
+        return 0;
+    }
+
+    log_error(logger, "Error al escribir en Memory Stick. Código recibido: %d", cod_op);
+    return -1;
 }

@@ -63,7 +63,7 @@ int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
             datos_stick->tamanio
         );
 
-        enviar_cod_op(socket, OP_MS_KM_WRITE_FAIL);
+        enviar_cod_op(socket, OP_MS_WRITE_FAIL);
         list_destroy_and_destroy_elements(paquete_data, free);
         return -1;
     }
@@ -78,7 +78,7 @@ int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
 
     log_info(datos_stick->logger, "## Escritura de %d bytes", size);
 
-    enviar_cod_op(socket, OP_MS_KM_WRITE_ACK);
+    enviar_cod_op(socket, OP_MS_WRITE_ACK);
 
     list_destroy_and_destroy_elements(paquete_data, free);
     return 0;
@@ -101,7 +101,7 @@ int atender_read_memory_stick(int socket, t_memory_stick_datos* datos_stick)
             datos_stick->tamanio
         );
 
-        enviar_cod_op(socket, OP_MS_KM_READ_FAIL);
+        enviar_cod_op(socket, OP_MS_READ_FAIL);
         list_destroy_and_destroy_elements(paquete_data, free);
         return -1;
     }
@@ -118,7 +118,7 @@ int atender_read_memory_stick(int socket, t_memory_stick_datos* datos_stick)
 
     log_info(datos_stick->logger, "## Lectura de %d bytes", size);
 
-    t_paquete* respuesta = crear_paquete(OP_MS_KM_READ_RESP, crear_buffer());
+    t_paquete* respuesta = crear_paquete(OP_MS_READ_RESP, crear_buffer());
     agregar_a_paquete(respuesta, datos_leidos, size);
     enviar_paquete(respuesta, socket);
     destruir_paquete(respuesta);
@@ -150,14 +150,13 @@ void* atender_kernel_memory(void* args)
 
         switch (cod_op)
         {
-            case OP_KM_MS_MEMORY_WRITE:
+            case OP_MS_WRITE:
                 atender_write_memory_stick(socket_cliente, datos_stick);
                 break;
 
-            case OP_KM_MS_READ:
+            case OP_MS_READ:
                 atender_read_memory_stick(socket_cliente, datos_stick);
                 break;
-
             default:
                 log_warning(datos_stick->logger, "Operación desconocida desde Kernel Memory: %d", cod_op);
                 break;
@@ -189,14 +188,13 @@ void* atender_cliente(void* args)
 
         switch (cod_op)
         {
-            case OP_KM_MS_MEMORY_WRITE:
+            case OP_MS_WRITE:
                 atender_write_memory_stick(socket_cliente, datos_stick);
                 break;
 
-            case OP_KM_MS_READ:
+            case OP_MS_READ:
                 atender_read_memory_stick(socket_cliente, datos_stick);
                 break;
-
             default:
                 log_warning(
                     datos_stick->logger,

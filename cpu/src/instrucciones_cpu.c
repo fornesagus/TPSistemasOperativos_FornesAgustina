@@ -116,7 +116,7 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     if(stick_para_usar->tamanio - offset_desde_el_stick < tam){ //aqui lo que queremos copiar supera el tamaño del stick y precisamos leer contenido en mas de 1 stick
         //logica para leer mas de 1 stick
     }
-    void* dato = leer_datos_de_memoria(stick_para_usar->socket,offset_desde_el_stick,tam);
+    void* dato = leer_datos_de_memoria(stick_para_usar, offset_desde_el_stick, tam);    
     memcpy(parametro, dato, tam);
 
     log_info(logger, "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica, *(int*)parametro);
@@ -130,6 +130,7 @@ void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
     void* parametro;
     int tam;
     char* registroInvolucrado = list_get(instruccion->tokens,1);
+
     if(tipoDeRegistro(registroInvolucrado) == 1){
         parametro = registro_16bits_involucrado(registroInvolucrado);
         tam = 1;
@@ -142,14 +143,23 @@ void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
 
     direccion_fisica = mmu(*registroDI, tam);
 
+    info_server* stick_para_usar = lista_de_stick_filter(lista_de_sticks, direccion_fisica);
+
+    int offset_desde_el_stick = direccion_fisica - stick_para_usar->base;
+
     // enviar datos de escritura a km [COD_OP|DIR.FISICA|CONTENIDO A ESCRIBIR]
     log_info(logger, "PID: <%d> - Acción: <ESCRIBIR> - Dirección  Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica,*(int*)parametro);
 
-    t_paquete* paquete = crear_paquete(OP_CPU_KM_WRITE_MEMORY_REQUEST,crear_buffer());
-    agregar_a_paquete(paquete,&direccion_fisica,sizeof(int));
-    agregar_a_paquete(paquete,parametro,tam);
-    destruir_paquete(paquete);
+    int resultado = escribir_datos_en_memoria(stick_para_usar, offset_desde_el_stick, parametro, tam);
 
+    if (resultado == -1) {
+        log_error(
+            logger,
+            "PID: <%d> - Error escribiendo en Memory Stick - Dirección Física: <%d>",
+            g_pid_actual,
+            direccion_fisica
+        );
+    }
     parametro = NULL;
     registroDI = NULL;
 

@@ -18,9 +18,11 @@ sycall_registro convertir_registro_a_enum(char* registro);
 void actualizarPC();
 int mmu(int direccion_logica, int tam_a_leer_o_escribir);
 int tipoDeRegistro(char* registro);
-info_server* lista_de_stick_filter(t_list* lista_de_sticks ,int direccion_fisica);
-void hilo_por_cada_stick(t_list* lista);
-void* leer_datos_de_memoria(info_server* stick_actual ,int offset,int tamanio_de_contenido);
 
+info_server* lista_de_stick_filter(t_list* lista_de_sticks ,int direccion_fisica);
+void* leer_datos_de_memoria(info_server* stick_actual ,int offset,int tamanio_de_contenido);
+int escribir_datos_en_memoria(info_server* stick_actual, int offset, void* datos, int tamanio);
+
+//void hilo_por_cada_stick(t_list* lista);
 
 #endif

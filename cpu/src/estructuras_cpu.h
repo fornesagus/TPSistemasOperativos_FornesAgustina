@@ -64,24 +64,24 @@ typedef struct
     int tam;
 }instruccion_mov_in;
 
-typedef struct 
+/*typedef struct 
 {
     int ip;
     int puerto;
     int tamanio;
 }stick;
 
-typedef struct 
-{
-    int ip;
-    int puerto;
-    int socket; //-1 si no esta conectado
+No serviria con esto de info_server pero lo dejo porlas*/
+
+typedef struct {
+    int id;             // NUEVO: sin id no podemos loguear ni debuggear cuál stick es cuál
+    char* ip;           
+    char* puerto;        
+    int socket_memory;   // -1 si no está conectado
     bool activo;
     int tamanio;
-    pthread_t hilo_stick;
     int base;
-}info_server;
-
+} info_server; //Cambiar nombre¿
 
 
 #endif

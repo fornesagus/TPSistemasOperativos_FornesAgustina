@@ -39,7 +39,7 @@ int main(int argc, char* argv[]) {
     sem_init(&sem2,0,0);
 
 
-    if(argc < 2){
+    if(argc < 3){
         printf("Uso: ./cpu [config] [id_proceso]\n");
         return EXIT_FAILURE;
     }
@@ -50,7 +50,7 @@ int main(int argc, char* argv[]) {
 
     logger = log_create(nombre_cpu_log, "CPU", 1, LOG_LEVEL_INFO);
     config = config_create(argv[1]);
-    lista_sticks_conocidos = list_create();
+    lista_de_sticks = list_create();
 
     pthread_t hilo_kernel_memory, hilo_kernel_scheduler;
 

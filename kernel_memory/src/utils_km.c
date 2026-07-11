@@ -1026,7 +1026,7 @@ void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
 
 int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_datos, int size)
 {
-    t_paquete* paquete = crear_paquete(OP_KM_MS_MEMORY_WRITE, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_MS_WRITE, crear_buffer());
 
     agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
     agregar_a_paquete(paquete, &size, sizeof(int));
@@ -1037,7 +1037,7 @@ int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_da
 
     int cod_respuesta = recibir_cod_op(stick->socket_conexion);
 
-    if (cod_respuesta == OP_MS_KM_WRITE_ACK) {
+    if (cod_respuesta == OP_MS_WRITE_ACK) {
         return 0;
     }
 
@@ -1047,7 +1047,7 @@ int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_da
 
 int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_salida, int size)
 {
-    t_paquete* paquete = crear_paquete(OP_KM_MS_READ, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_MS_READ, crear_buffer());
 
     agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
     agregar_a_paquete(paquete, &size, sizeof(int));
@@ -1057,7 +1057,7 @@ int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_sal
 
     int cod_respuesta = recibir_cod_op(stick->socket_conexion);
 
-    if (cod_respuesta != OP_MS_KM_READ_RESP) {
+    if (cod_respuesta != OP_MS_READ_RESP) {
         return -1;
     }
 

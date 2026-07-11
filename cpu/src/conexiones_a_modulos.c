@@ -88,18 +88,40 @@ void* conexion_kernel_memory (void* args) {
                 //VIENE OTRO PROCESO              
                break;
             }    
-            case OP_CPU_KM_STICKS_REQUEST_RESP :{ //paquete = [IP|PUERTO|TAMANIO|BASE] es info de un stick nuevo puntual
-                
-                t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
-                info_server* stick_nuevo = malloc(sizeof(info_server));
-                stick_nuevo->ip = *(int* )ist_get(recibido,0);
-                stick_nuevo->puerto = *(int* )ist_get(recibido,1);
-                stick_nuevo->tamanio = *(int* )ist_get(recibido,2);
-                stick_nuevo->base = *(int* )ist_get(recibido,3);
+            case OP_KM_CPU_NEW_MEMORY_STICK :{ //paquete = [id, ip, puerto, base_fisica, size_memoria]  es info de un stick nuevo puntual
+               t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
 
-                list_add(lista_de_sticks,stick_nuevo);
-                //se inicializan los sockets de cada stick para estar aptos ante peticiones a los mismos
-                hilo_por_cada_stick(lista_de_sticks);
+                info_server* stick_nuevo = malloc(sizeof(info_server));
+
+                stick_nuevo->id = *(int*) list_get(recibido, 0);
+                stick_nuevo->ip = strdup((char*) list_get(recibido, 1));
+                stick_nuevo->puerto = strdup((char*) list_get(recibido, 2));
+                stick_nuevo->base = *(int*) list_get(recibido, 3);
+                stick_nuevo->tamanio = *(int*) list_get(recibido, 4);
+                stick_nuevo->socket_conexion = -1;
+                stick_nuevo->activo = false;
+
+                if (conectar_servidor_stick(stick_nuevo) == 1) {
+                    list_add(lista_de_sticks, stick_nuevo);
+
+                    log_info(
+                        logger,
+                        "Memory Stick %d agregado - IP: %s - Puerto: %s - Base: %d - Tamaño: %d",
+                        stick_nuevo->id,
+                        stick_nuevo->ip,
+                        stick_nuevo->puerto,
+                        stick_nuevo->base,
+                        stick_nuevo->tamanio
+                    );
+                } else {
+                    log_error(logger, "No se pudo conectar al Memory Stick %d", stick_nuevo->id);
+
+                    free(stick_nuevo->ip);
+                    free(stick_nuevo->puerto);
+                    free(stick_nuevo);
+                }
+
+                list_destroy_and_destroy_elements(recibido, free);
                 break;
             }
             default:{
@@ -116,8 +138,8 @@ void* conexion_kernel_memory (void* args) {
 
 }
 
-
-int conectar_servidor_stick(int indice){ //inicializar y poner en condiciones al sokcet 
+//Inicializar y poner en condiciones al sokcet 
+/*int conectar_servidor_stick(int indice){ 
     info_server* stick_actual = list_get(lista_de_sticks, indice);
     char* ip = malloc(sizeof(stick_actual->ip));
     snprintf(ip,sizeof(stick_actual->ip),"%d",stick_actual->ip); // inicializamos ip
@@ -135,6 +157,49 @@ int conectar_servidor_stick(int indice){ //inicializar y poner en condiciones al
     free(puerto);
     return 1;
 
+}*/
+
+//Cuando KM informa de un nuevo Stick, CPU se conecta y guarda el socket
+int conectar_servidor_stick(info_server* stick_actual) {
+    int socket = crear_conexion(
+        stick_actual->ip,
+        stick_actual->puerto,
+        logger
+    );
+
+    if (socket == -1) {
+        log_error(
+            logger,
+            "No se pudo conectar al Memory Stick %d (%s:%s)",
+            stick_actual->id,
+            stick_actual->ip,
+            stick_actual->puerto
+        );
+        return -1;
+    }
+
+    if (handshake_cliente(MODULE_CPU, socket, logger, "Memory Stick") == -1) {
+        log_error(logger, "No se pudo hacer handshake con Memory Stick %d", stick_actual->id);
+        close(socket);
+        return -1;
+    }
+
+    t_paquete* paquete = crear_paquete(OP_CPU_MS_REGISTER, crear_buffer());
+    agregar_a_paquete(paquete, &id_cpu, sizeof(int));
+    enviar_paquete(paquete, socket);
+    destruir_paquete(paquete);
+
+    stick_actual->socket_conexion = socket;
+    stick_actual->activo = true;
+
+    log_info(
+        logger,
+        "CPU conectada al Memory Stick %d - Socket: %d",
+        stick_actual->id,
+        socket
+    );
+
+    return 1;
 }
 
 

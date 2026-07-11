@@ -1,6 +1,6 @@
 #ifndef CONEXIONES_A_MODULOS_H
 #define CONEXIONES_A_MODULOS_H
-#include "cpio.h"
+#include "cpu.h"
 #include "estructuras_cpu.h"
 
 

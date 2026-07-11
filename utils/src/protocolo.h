@@ -101,7 +101,6 @@ typedef enum
     //ID del CPU
     OP_CPU_KS_CPU_ID_SEND,
 
-
     //INTERRUPCIONES
 
     OP_CPU_KS_INTERRUPT_SYSCALL,//paquete = [pid] 
@@ -175,18 +174,8 @@ typedef enum
     OP_KS_KM_COMPACTACION_READY,
     OP_KM_KS_COMPACTACION_FINISHED,
 
-    
-    
-    OP_KS_KM_MEMORY_WRITE,
-    OP_KM_MS_MEMORY_WRITE,      // paquete = [dir_fisica, size_a_escribir , datos_a_escribir]
-    OP_MS_KM_WRITE_ACK,  // Respuesta de escritura OK
-    OP_MS_KM_WRITE_FAIL, // escritura fallida
+    OP_KM_MS_REGISTER_RESP, //[id_stick, base_fisica, size_memoria]
 
-    OP_KM_MS_READ,      // paquete = [dir_fisica, size_a_leer]
-    OP_MS_KM_READ_RESP, // Devuele un paquete con los datos leidos
-    OP_MS_KM_READ_FAIL, // Lectura fallida
-
-    OP_KM_MS_REGISTER_RESP, // [id_stick, base_fisica, size_memoria]
     //Creacion de memoria.
     OP_KS_KM_SEGMENT_CREATE_REQUEST,// paquete = [pid, id_segmento, size_segmento]
     OP_KM_KS_SEGMENT_CREATE_DONE,// paquete = [pid]
@@ -194,6 +183,7 @@ typedef enum
     OP_KM_KS_COMPACT_MEMORY_REQUEST,//paquete = [--] //KM indica a KS que quiere compactar
     OP_KS_KM_COMPACT_MEMORY_READY,//paquete = [--] //KS indica a KM que puede compactar.
     OP_KM_KS_COMPACT_MEMORY_DONE,//paquete = [--] //KM indica a KS que finalizo compactacion.
+    
     //Liberacion de memoria
     OP_KS_KM_SEGMENT_FREE_REQUEST,//paquete = [pid, id_segmento]
     OP_KM_KS_MEM_FREE_DONE,
@@ -202,6 +192,16 @@ typedef enum
     OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,
     OP_KM_KS_UNSUSPEND_PROCESS_DONE,
     OP_KM_KS_UNSUSPEND_PROCESS_FAIL,
+
+    // === MS GENERICOS - Lectura y Escritura (Tanto de CPU como KM)
+    OP_MS_WRITE,        // paquete = [dir_fisica, size_a_escribir, datos_a_escribir]
+    OP_MS_WRITE_ACK,    // escritura OK
+    OP_MS_WRITE_FAIL,   // escritura fallida
+
+    OP_MS_READ,         // paquete = [dir_fisica, size_a_leer]
+    OP_MS_READ_RESP,    // paquete = [datos_leidos]
+    OP_MS_READ_FAIL,    // lectura fallida
+    
 
     //KS <-> SWAP
     OP_SW_KS_SIZE, // paquete = [size_total_swap, size_block_swap]
