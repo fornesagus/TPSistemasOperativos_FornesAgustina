@@ -23,5 +23,5 @@ void hilo_por_cada_stick(t_list* lista);
 void* peticion_de_datos_a_memoria(info_server* stick_actual ,int offset,int tamanio_de_contenido,void* contenido, op_code COD_OP_LECTURA_O_ESCRITURA);
 void confirmar_escritura_correcta(info_server* stick_actual, int confirmacion);
 void leer_uno_o_mas_sticks(t_list* lista_de_sticks, info_server* stick_actual,int direccion_fisica, int tam_a_leer, void* destino_final);
-
+int escribir_uno_o_mas_sticks(t_list* lista_de_sticks, info_server* stick_actual,int direccion_fisica, int tam_a_escribir,void* contenido);
 #endif

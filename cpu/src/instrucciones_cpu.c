@@ -122,10 +122,11 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
 
 void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
     int direccion_fisica;
+    int verificacion = 0;
     void* parametro;
     int tam;
     info_server* stick_para_usar;
-    int offset_desde_el_stick;
+    int offset_desde_la_base_del_stick;
 
 
 
@@ -143,20 +144,19 @@ void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
 
     //logica para escribir uno o mas sticks
     stick_para_usar = lista_de_stick_filter(lista_de_sticks,&direccion_fisica);
-    offset_desde_el_stick = direccion_fisica - stick_para_usar->base;
-
-    if()
-
+    offset_desde_la_base_del_stick = direccion_fisica - stick_para_usar->base;
+    verificacion = escribir_uno_o_mas_sticks(lista_de_sticks,stick_para_usar,direccion_fisica,tam,parametro);
 
 
+    if(verificacion == 1){
+        log_info(logger, "EL PROCESO DE ESCRITURA SE REALIZO CORRECTAMENTE (INSTRUCCION: MOVE_OUT)");
+    }
+    else {
+        log_error(logger, "EL PROCESO DE ESCRITURA NO SE REALIZO CORRECTAMENTE (INSTRUCCION: MOVE_OUT");
+    }
 
-    // enviar datos de escritura a km [COD_OP|DIR.FISICA|CONTENIDO A ESCRIBIR]
     log_info(logger, "PID: <%d> - Acción: <ESCRIBIR> - Dirección  Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica,*(int*)parametro);
 
-    t_paquete* paquete = crear_paquete(OP_CPU_KM_WRITE_MEMORY_REQUEST,crear_buffer());
-    agregar_a_paquete(paquete,&direccion_fisica,sizeof(int));
-    agregar_a_paquete(paquete,parametro,tam);
-    destruir_paquete(paquete);
 
     parametro = NULL;
     registroDI = NULL;
