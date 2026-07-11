@@ -74,9 +74,13 @@ typedef struct {
 
 typedef struct {
     int id;
-    int socket_conexion; //socket de conexión con el memory stick.
-    int size_memoria; //cantidad de memoria total que tiene la memoria.
-    int base_fisica; //direccion global de la memoria, es donde comienza el stick.
+    int socket_conexion;   // conexión Memory Stick -> Kernel Memory
+
+    char* ip;
+    char* puerto;
+
+    int size_memoria;
+    int base_fisica;
 } t_memory_stick;
 
 typedef struct {

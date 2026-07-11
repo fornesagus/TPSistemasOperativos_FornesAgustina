@@ -65,6 +65,8 @@ typedef enum
     */
 
     // KM <-> CPU
+    OP_KM_CPU_NEW_MEMORY_STICK, // paquete = [id, ip, puerto, base_fisica, size_memoria]     
+
     // Pedido de instrucciones
     OP_CPU_KM_INSTR_REQUEST = 1,  // paquete = [PID,PC]
     OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
@@ -91,7 +93,7 @@ typedef enum
     // envio de contexto actualizado
     OP_CPU_KM_CONTEXT_UPDATE, // paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
 
-    // CPU <-> Kernel Scheduler--------------------------------------------------------
+    // CPU <-> KS --------------------------------------------------------
     
     //DISPATCH
     OP_KS_CPU_DISPATCH, //paquete= [pid]
@@ -113,6 +115,8 @@ typedef enum
     OP_KS_CPU_INTERRUPT_COMPACTATION,//paquete=[]
 
     //CPU->KM | KM->CPU PEDIR VALORES A KERNEL MEMORY
+
+    
     OP_CPU_KM_READ_MEMORY_REQUEST,
     OP_CPU_KM_READ_MEMORY_REQUEST_RESP,
     OP_CPU_KM_WRITE_MEMORY_REQUEST,
@@ -198,11 +202,14 @@ typedef enum
     OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,
     OP_KM_KS_UNSUSPEND_PROCESS_DONE,
     OP_KM_KS_UNSUSPEND_PROCESS_FAIL,
+
     //KS <-> SWAP
     OP_SW_KS_SIZE, // paquete = [size_total_swap, size_block_swap]
     OP_KS_KM_SUSPENDED_PROCESS,
+
     // de MS a KM
-    OP_MS_KM_SIZE, // paquete = [size_memoria del stick]
+    OP_MS_KM_SIZE, // paquete = [size_memoria del stick] Cambiar ESTE POR EL REGISTRO
+    OP_MS_KM_REGISTRO, // paquete = [ip, puerto, size_memoria]
 
     // IO <-> Kernel Scheduler
     OP_KS_IO_STDIN, //paquete = [pid,tamanio_texto_a_obtener]
