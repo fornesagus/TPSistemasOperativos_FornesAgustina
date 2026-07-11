@@ -24,7 +24,6 @@ void* conexion_kernel_scheduler (void* args);
 
 int enviar_contexto_a_kernel_memory(void);
 void devolver_motivo_interrupcion_a_ks();
-int conectar_servidor_stick(int indice);
-
+int conectar_servidor_stick(info_server* stick_actual);
 
 #endif

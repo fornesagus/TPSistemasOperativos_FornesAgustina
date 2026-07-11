@@ -77,7 +77,7 @@ typedef struct {
     int id;             // NUEVO: sin id no podemos loguear ni debuggear cuál stick es cuál
     char* ip;           
     char* puerto;        
-    int socket_memory;   // -1 si no está conectado
+    int socket_conexion;   // -1 si no está conectado
     bool activo;
     int tamanio;
     int base;

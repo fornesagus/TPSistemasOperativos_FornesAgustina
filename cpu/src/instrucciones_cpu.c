@@ -111,12 +111,7 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     direccion_fisica = mmu(*registroSI,tam);
 
     stick_para_usar = lista_de_stick_filter(lista_de_sticks,direccion_fisica);
-    offset_desde_el_stick = direccion_fisica - stick_para_usar->base;
-
-    if(stick_para_usar->tamanio - offset_desde_el_stick < tam){ //aqui lo que queremos copiar supera el tamaño del stick y precisamos leer contenido en mas de 1 stick
-        //logica para leer mas de 1 stick
-    }
-    void* dato = leer_datos_de_memoria(stick_para_usar, offset_desde_el_stick, tam);    
+    void* dato = leer_datos_de_memoria(stick_para_usar, direccion_fisica, tam);  
     memcpy(parametro, dato, tam);
 
     log_info(logger, "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica, *(int*)parametro);
@@ -145,12 +140,10 @@ void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
 
     info_server* stick_para_usar = lista_de_stick_filter(lista_de_sticks, direccion_fisica);
 
-    int offset_desde_el_stick = direccion_fisica - stick_para_usar->base;
-
+    int resultado = escribir_datos_en_memoria(stick_para_usar, direccion_fisica, parametro, tam);
     // enviar datos de escritura a km [COD_OP|DIR.FISICA|CONTENIDO A ESCRIBIR]
     log_info(logger, "PID: <%d> - Acción: <ESCRIBIR> - Dirección  Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica,*(int*)parametro);
 
-    int resultado = escribir_datos_en_memoria(stick_para_usar, offset_desde_el_stick, parametro, tam);
 
     if (resultado == -1) {
         log_error(

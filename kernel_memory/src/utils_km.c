@@ -590,12 +590,7 @@ int copiar_segmento_a_swap(t_segmento* segmento, t_list* bloques, t_log* logger)
         return -1;
     }
 
-    t_acceso_memory_resultado lectura = read_physical_memory(
-        segmento->base_fisica,
-        segmento->size,
-        buffer_segmento,
-        logger
-    );
+    t_acceso_memory_resultado lectura = read_physical_memory(segmento->base_fisica, segmento->size, buffer_segmento, logger);
 
     if(lectura != MEMORY_ACCESS_OK) {
         free(buffer_segmento);
@@ -1023,6 +1018,7 @@ void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
 
 //LECTURA y ESCRITURA MEMORIA EN MEMORY STICKS
 //offset_stick nos puede llegar a servir para saber cuánto espacio queda dentro del stick
+//Manejan lo del cruce de stick
 
 int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_datos, int size)
 {

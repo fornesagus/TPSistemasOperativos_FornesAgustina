@@ -88,8 +88,8 @@ void* conexion_kernel_memory (void* args) {
                 //VIENE OTRO PROCESO              
                break;
             }    
-            case OP_KM_CPU_NEW_MEMORY_STICK :{ //paquete = [id, ip, puerto, base_fisica, size_memoria]  es info de un stick nuevo puntual
-               t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
+            case OP_KM_CPU_NEW_MEMORY_STICK: {
+                t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
 
                 info_server* stick_nuevo = malloc(sizeof(info_server));
 

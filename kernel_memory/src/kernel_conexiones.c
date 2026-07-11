@@ -587,8 +587,14 @@ void* atender_memory_stick(void* args) {
             enviar_paquete(resp_ms, socket_cliente);
             destruir_paquete(resp_ms);
 
-            log_info(logger, "## Memory Stick %d de %d bytes Conectada - IP: %s - Puerto: %s",
-                new_memory_stick->id, new_memory_stick->size_memoria, ip_stick, puerto_stick);
+            log_info(logger, "## Memory Stick de %d bytes Conectada", new_memory_stick->size_memoria);
+
+            log_debug(logger, "Memory Stick %d registrado - IP: %s - Puerto: %s - Base: %d",
+                new_memory_stick->id,
+                new_memory_stick->ip,
+                new_memory_stick->puerto,
+                new_memory_stick->base_fisica
+            );
 
             t_paquete* paquete = crear_paquete(OP_KM_KS_NEW_STICK_MEMORY, crear_buffer());
             agregar_a_paquete(paquete, &size_memory, sizeof(int));

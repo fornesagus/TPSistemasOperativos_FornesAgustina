@@ -244,7 +244,8 @@ info_server* lista_de_stick_filter(t_list* lista_de_sticks, int direccion_fisica
             return stick_actual;
         }
     }
-
+    
+    log_error(logger, "No se encontró Memory Stick para la dirección física %d", direccion_fisica);
     return NULL;
 }
 /*void hilo_por_cada_stick(t_list* lista){
