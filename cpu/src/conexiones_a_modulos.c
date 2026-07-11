@@ -5,6 +5,7 @@ extern t_list* lista_de_sticks;
 extern sem_t sem_lista_de_sticks;
 extern int socket_conexion_kernel_memory;
 extern int socket_conexion_kernel_scheduler;
+extern int index_de_stick;
 
 
 void* conexion_kernel_memory (void* args) {
@@ -96,10 +97,12 @@ void* conexion_kernel_memory (void* args) {
                 stick_nuevo->puerto = *(int* )ist_get(recibido,1);
                 stick_nuevo->tamanio = *(int* )ist_get(recibido,2);
                 stick_nuevo->base = *(int* )ist_get(recibido,3);
+                stick_nuevo->index = index_de_stick; //posicion dentro de la lista
 
                 list_add(lista_de_sticks,stick_nuevo);
                 //se inicializan los sockets de cada stick para estar aptos ante peticiones a los mismos
                 hilo_por_cada_stick(lista_de_sticks);
+                index_de_stick++;
                 break;
             }
             default:{
@@ -128,7 +131,7 @@ int conectar_servidor_stick(int indice){ //inicializar y poner en condiciones al
         log_error(logger, "No se pudo conectar a SOCKET ");
         return -1;
     }
-    log_info(logger,"=======SE CONECTO EL STICK %d de tamanio: %d =========", indice, stick_actual->tamanio);
+    log_info(logger,"=======SE CONECTO EL STICK: %d de tamanio: %d =========", stick_actual->index, stick_actual->tamanio);
     stick_actual->socket = socket;
     stick_actual->activo = true;
     free(ip);

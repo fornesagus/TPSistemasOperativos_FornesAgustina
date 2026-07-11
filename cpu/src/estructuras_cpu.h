@@ -80,6 +80,7 @@ typedef struct
     int tamanio;
     pthread_t hilo_stick;
     int base;
+    int index;
 }info_server;
 
 

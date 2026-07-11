@@ -24,11 +24,14 @@ int* base;
 int* limite;
 //======================
 t_list* lista_de_sticks;
+int index_de_stick;
 
 
 int main(int argc, char* argv[]) {
     g_contexto_ejecucion = malloc(sizeof(t_exec_context));
     g_instruccion_actual = malloc(sizeof(t_instruccion));
+    index_de_stick = 0;
+    
 
     /* Inicializar campos para evitar accesos a basura */
     g_instruccion_actual->nombre = NULL;
