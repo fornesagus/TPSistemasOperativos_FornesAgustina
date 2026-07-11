@@ -20,7 +20,8 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir);
 int tipoDeRegistro(char* registro);
 info_server* lista_de_stick_filter(t_list* lista_de_sticks ,int direccion_fisica);
 void hilo_por_cada_stick(t_list* lista);
-void* leer_datos_de_memoria(info_server* stick_actual ,int offset,int tamanio_de_contenido);
+void* peticion_de_datos_a_memoria(info_server* stick_actual ,int offset,int tamanio_de_contenido,void* contenido, op_code COD_OP_LECTURA_O_ESCRITURA);
+void confirmar_escritura_correcta(info_server* stick_actual, int confirmacion);
 void leer_uno_o_mas_sticks(t_list* lista_de_sticks, info_server* stick_actual,int direccion_fisica, int tam_a_leer, void* destino_final);
 
 #endif

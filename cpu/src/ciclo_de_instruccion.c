@@ -25,7 +25,7 @@ void decode () {
         log_error(logger, "Decode error: instruccion actual no inicializada");
         
     }
-    char* instruccionSTR = list_get(g_instruccion_actual->tokens,0);
+    char* instruccionSTR = (char* )list_get(g_instruccion_actual->tokens,0);
     int codigo_instruccion = instruccion_a_codigo(instruccionSTR); 
                                                                          // SET -> *AX* *6*
     g_instruccion_actual->opcode = codigo_instruccion;

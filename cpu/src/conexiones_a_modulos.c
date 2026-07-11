@@ -121,7 +121,7 @@ void* conexion_kernel_memory (void* args) {
 
 
 int conectar_servidor_stick(int indice){ //inicializar y poner en condiciones al sokcet 
-    info_server* stick_actual = list_get(lista_de_sticks, indice);
+    info_server* stick_actual = (info_server* )list_get(lista_de_sticks, indice);
     char* ip = malloc(sizeof(stick_actual->ip));
     snprintf(ip,sizeof(stick_actual->ip),"%d",stick_actual->ip); // inicializamos ip
     char* puerto = malloc(sizeof(stick_actual->puerto));
