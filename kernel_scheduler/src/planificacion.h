@@ -36,7 +36,7 @@ t_pcb* pop_cola_ready(void);
 t_pcb* peak_cola_ready(void) ;
 t_pcb* get_best_ready(void);
 t_cpu* get_cpu_with_worst_exec(void);
-void remove_cola_ready(t_pcb* pcb);
+bool remove_cola_ready(t_pcb* pcb);
 
 //Funciones  IO
 void set_io_libre (t_io_kernel* io);
@@ -48,7 +48,8 @@ void* atender_pedidos_io_sleep (void* args);
 void* atender_pedidos_io_stdin (void* args);
 void* atender_pedidos_io_stdout (void* args);
 
-t_algoritmo_planificacion algoritmo_from_string(const char* str);
+t_algoritmo_planificacion string_a_algoritmo(const char* str);
+char* algoritmo_a_string(t_algoritmo_planificacion algoritmo) ;
 bool comparador_prioridad_time_susp(void* a, void* b);
 
 #endif

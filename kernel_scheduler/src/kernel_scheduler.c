@@ -72,7 +72,8 @@ sem_t sem_pedidos_io_stdin;
 sem_t sem_pedidos_io_stdout;
 
 sem_t sem_pedidos_syscalls;
-sem_t sem_pedidos_replanificar;
+sem_t sem_pedidos_replanificar_st;
+//sem_t sem_pedidos_replanificar_mt;
 
 // ======== MAIN ========
 int modulos_permitidos[] = {
@@ -106,7 +107,7 @@ int main(int argc, char *argv[])
     char *puerto_kernel = config_get_string_value(config, "PUERTO_ESCUCHA");
 
     // para planificacion
-    algoritmo_planificacion = algoritmo_from_string(config_get_string_value(config, "PLANIFICATION_ALGORITHM"));
+    algoritmo_planificacion = string_a_algoritmo(config_get_string_value(config, "PLANIFICATION_ALGORITHM"));
     char** algoritmos_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
     suspension_timeout= config_get_int_value(config,"SUSPENSION_TIMEOUT");
     rr_quantum = config_get_int_value(config, "RR_QUANTUM");

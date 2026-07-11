@@ -47,7 +47,7 @@ void *atender_cpu(void *arg)
                 //log_obligatorio_2
                 log_info(logger, "## CPU ID:<%d> Conectada", cpu->id_cpu);
                 sem_post(&sem_cpus_libres);
-                sem_post(&sem_pedidos_replanificar);
+                sem_post(&sem_pedidos_replanificar_st);
 
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;

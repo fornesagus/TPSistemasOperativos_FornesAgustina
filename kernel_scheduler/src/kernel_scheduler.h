@@ -150,7 +150,7 @@ extern sem_t sem_pedidos_io_stdin;
 extern sem_t sem_pedidos_io_stdout;
 
 extern sem_t sem_pedidos_syscalls;
-extern sem_t sem_pedidos_replanificar;
+extern sem_t sem_pedidos_replanificar_st;
 
 
 

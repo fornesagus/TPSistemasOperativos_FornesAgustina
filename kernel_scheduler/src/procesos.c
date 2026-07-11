@@ -35,7 +35,7 @@ void register_pcb(t_pcb* pcb){
 void recalcular_prioridad(t_pcb* pcb) {
     // revisa los recursos tomados por el proceso y si existe algun proceso bloqueado de mayor prioridad (menor numero) por alguno de los recursos tomados entonces heredara la mayor prioridad.
     int prioridad = pcb->prioridad_original;
-
+    int prioridad_actual = pcb->prioridad_actual;
     for(int i = 0; i < list_size(pcb->mutex_poseidos); i++)
     {
         t_mutex_kernel* mutex = list_get(pcb->mutex_poseidos, i);
@@ -54,6 +54,13 @@ void recalcular_prioridad(t_pcb* pcb) {
     }
 
     pcb->prioridad_actual = prioridad;
+
+    if (prioridad != prioridad_actual && pcb->estado == READY && algoritmo_planificacion == CMN)
+    {
+        // Si la prioridad cambió y el proceso está en READY, debemos reordenar la cola de READY
+        remove_cola_ready(pcb);
+        push_cola_ready(pcb);
+    }
 }
 
 
