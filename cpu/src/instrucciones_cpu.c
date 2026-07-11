@@ -126,7 +126,6 @@ void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
     void* parametro;
     int tam;
     info_server* stick_para_usar;
-    int offset_desde_la_base_del_stick;
 
 
 
@@ -143,8 +142,7 @@ void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
     direccion_fisica = mmu(*registroDI, tam);
 
     //logica para escribir uno o mas sticks
-    stick_para_usar = lista_de_stick_filter(lista_de_sticks,&direccion_fisica);
-    offset_desde_la_base_del_stick = direccion_fisica - stick_para_usar->base;
+    stick_para_usar = lista_de_stick_filter(lista_de_sticks,direccion_fisica);
     verificacion = escribir_uno_o_mas_sticks(lista_de_sticks,stick_para_usar,direccion_fisica,tam,parametro);
 
 

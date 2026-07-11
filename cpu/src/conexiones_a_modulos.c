@@ -93,10 +93,10 @@ void* conexion_kernel_memory (void* args) {
                 
                 t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
                 info_server* stick_nuevo = malloc(sizeof(info_server));
-                stick_nuevo->ip = *(int* )ist_get(recibido,0);
-                stick_nuevo->puerto = *(int* )ist_get(recibido,1);
-                stick_nuevo->tamanio = *(int* )ist_get(recibido,2);
-                stick_nuevo->base = *(int* )ist_get(recibido,3);
+                stick_nuevo->ip = *(int* )list_get(recibido,0);
+                stick_nuevo->puerto = *(int* )list_get(recibido,1);
+                stick_nuevo->tamanio = *(int* )list_get(recibido,2);
+                stick_nuevo->base = *(int* )list_get(recibido,3);
                 stick_nuevo->index = index_de_stick; //posicion dentro de la lista
 
                 list_add(lista_de_sticks,stick_nuevo);

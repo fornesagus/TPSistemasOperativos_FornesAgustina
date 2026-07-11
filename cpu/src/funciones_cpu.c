@@ -235,7 +235,6 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir){
 
 info_server* lista_de_stick_filter(t_list* lista_de_sticks ,int direccion_fisica){
     int i = 0;
-    int sumador_de_tam_sticks = 0;
     info_server* stick_actual = (info_server* )list_get(lista_de_sticks,0);
 
     while(direccion_fisica > stick_actual->base){
@@ -266,11 +265,11 @@ void* peticion_de_datos_a_memoria(info_server* stick_actual ,int offset,int tama
     
 
     if(stick_actual->activo == false){
-        log_error(logger, "===#NO ESTA HABILITADA LA CONEXION CON EL STICK(%d)====");
+        log_error(logger, "===#NO ESTA HABILITADA LA CONEXION CON EL STICK(%d)====",stick_actual->index);
         return NULL;
     }
     if(stick_actual->tamanio< offset + tamanio_de_contenido){
-        log_error (logger,"===LA CANTIDAD DE BYTES DE LERR/ESCRIBIR SUPERA AL TAMANIO DEL STICK===")
+        log_error (logger,"===LA CANTIDAD DE BYTES DE LERR/ESCRIBIR SUPERA AL TAMANIO DEL STICK===");
     }
     int socket_conexion_stick_actual = stick_actual->socket;
     //enviamos offset y flujo de bytes a leer
@@ -280,7 +279,7 @@ void* peticion_de_datos_a_memoria(info_server* stick_actual ,int offset,int tama
 
     
     if(COD_OP_LECTURA_O_ESCRITURA == OP_CPU_MS_WRITE){
-        agregar_a_paquete(paquete, contenido);
+        agregar_a_paquete(paquete, contenido,tamanio_de_contenido);
         log_info(logger,"=#ENVIANDO PAQUETE CON INFORMACION DE ESCRITURA A MEMORY STICK#=");
     }
     else if(COD_OP_LECTURA_O_ESCRITURA == OP_CPU_MS_READ){
@@ -315,7 +314,7 @@ void* peticion_de_datos_a_memoria(info_server* stick_actual ,int offset,int tama
         }
         case OP_MS_CPU_WRITE_RESP:{
             t_list* valor = recibir_paquete(socket_conexion_stick_actual);
-            int* confirmacion = confirmacion = *(int* )list_get(valor,0);
+            int* confirmacion = confirmacion = (int* )list_get(valor,0);
             return confirmacion;
 
             break;
@@ -332,7 +331,7 @@ void* peticion_de_datos_a_memoria(info_server* stick_actual ,int offset,int tama
     
 
 }
-void leer_uno_o_mas_sticks(t_list* lista_de_sticks, info_server* stick_actual,int direccion_fisica, int tam_a_leer, void* destino_final){
+void* leer_uno_o_mas_sticks(t_list* lista_de_sticks, info_server* stick_actual,int direccion_fisica, int tam_a_leer, void* destino_final){
     int tam_completo = tam_a_leer;
     int offset_desde_el_stick = direccion_fisica - stick_actual->base;
     op_code OPERACION = OP_CPU_MS_READ;
@@ -374,7 +373,7 @@ void leer_uno_o_mas_sticks(t_list* lista_de_sticks, info_server* stick_actual,in
         
     }
     
-    void* dato = peticion_de_datos_a_memoria(stick_actual->socket,offset_desde_el_stick,tam_completo,NULL,OPERACION);
+    void* dato = peticion_de_datos_a_memoria(stick_actual,offset_desde_el_stick,tam_completo,NULL,OPERACION);
     memcpy(destino_final, dato, tam_completo);
     return NULL;
     
