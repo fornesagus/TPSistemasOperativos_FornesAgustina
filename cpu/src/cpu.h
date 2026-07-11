@@ -47,6 +47,15 @@ typedef union {
     char* str;
 } t_operando;
 
+typedef struct {
+    int id;
+    char* ip;
+    char* puerto;
+    int base_fisica;
+    int size_memoria;
+    int socket_conexion; 
+} t_stick_conocido;
+
 //==============================================
 // typedef struct {
 //     char* nombre;

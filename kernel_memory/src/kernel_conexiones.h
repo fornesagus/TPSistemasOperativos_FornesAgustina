@@ -24,6 +24,23 @@ void* atender_memory_stick(void* args);
 void* atender_swap(void* args);
 void* atender_cpu(void* args);
 
+
+typedef struct {
+    int id_cpu;
+    int socket_cliente;
+} t_cpu_conectada;
+
+extern t_list* lista_cpus_conectadas;
+extern pthread_mutex_t mutex_cpus_conectadas;
+extern pthread_mutex_t mutex_physical_memory;
+
+void registrar_cpu_conectada(int id_cpu, int socket_cliente);
+void desregistrar_cpu_conectada(int socket_cliente);
+void enviar_stick_a_cpu(int socket_cpu, t_memory_stick* stick, t_log* logger);
+void enviar_lista_sticks_a_cpu(int socket_cpu, t_log* logger);
+void notificar_nuevo_stick_a_cpus_conectadas(t_memory_stick* stick, t_log* logger);
+
+
 t_rta_creacion_segmento manejar_compactacion(
     int socket_scheduler,
     int id_proceso,

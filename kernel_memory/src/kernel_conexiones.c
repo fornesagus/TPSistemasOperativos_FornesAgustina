@@ -4,6 +4,10 @@
 int modulos_permitidos[] = {MODULE_MEMORY_STICK, MODULE_SWAP, MODULE_KERNEL_SCHEDULER,MODULE_CPU};
 int socket_conexion_scheduler = -1;
 int siguiente_id_stick_memory = 0; //para asignar IDs incrementales únicos a las memorias conectadas.
+t_list* lista_cpus_conectadas;
+
+pthread_mutex_t mutex_cpus_conectadas = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_physical_memory = PTHREAD_MUTEX_INITIALIZER;
 
 int atender_cliente(int socket_cliente, t_log* logger) { //posible implementacion de la misma pero en hilos para no bloquearse por no recibir handshake de un cliente, y para poder atender a varios clientes a la vez
 
@@ -476,6 +480,63 @@ void* atender_kernel_scheduler(void* args) {
     return NULL;
 }
 
+
+// == Memory Stick ==
+void registrar_cpu_conectada(int id_cpu, int socket_cliente) {
+    t_cpu_conectada* cpu = malloc(sizeof(t_cpu_conectada));
+    cpu->id_cpu = id_cpu;
+    cpu->socket_cliente = socket_cliente;
+
+    pthread_mutex_lock(&mutex_cpus_conectadas);
+    list_add(lista_cpus_conectadas, cpu);
+    pthread_mutex_unlock(&mutex_cpus_conectadas);
+}
+
+void desregistrar_cpu_conectada(int socket_cliente) {
+    pthread_mutex_lock(&mutex_cpus_conectadas);
+    for (int i = 0; i < list_size(lista_cpus_conectadas); i++) {
+        t_cpu_conectada* cpu = list_get(lista_cpus_conectadas, i);
+        if (cpu->socket_cliente == socket_cliente) {
+            list_remove(lista_cpus_conectadas, i);
+            free(cpu);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_cpus_conectadas);
+}
+
+void enviar_stick_a_cpu(int socket_cpu, t_memory_stick* stick, t_log* logger) {
+    t_paquete* paquete = crear_paquete(OP_KM_CPU_NEW_MEMORY_STICK, crear_buffer());
+
+    agregar_a_paquete(paquete, &stick->id, sizeof(int));
+    agregar_a_paquete(paquete, stick->ip, strlen(stick->ip) + 1);
+    agregar_a_paquete(paquete, stick->puerto, strlen(stick->puerto) + 1);
+    agregar_a_paquete(paquete, &stick->base_fisica, sizeof(int));
+    agregar_a_paquete(paquete, &stick->size_memoria, sizeof(int));
+
+    enviar_paquete(paquete, socket_cpu);
+    destruir_paquete(paquete);
+
+    log_info(logger, "## Memory Stick %d notificado a CPU (socket %d)", stick->id, socket_cpu);
+}
+
+void enviar_lista_sticks_a_cpu(int socket_cpu, t_log* logger) {
+    pthread_mutex_lock(&mutex_physical_memory);
+    for (int i = 0; i < physical_memory->cant_memory_sticks; i++) {
+        t_memory_stick* stick = list_get(physical_memory->lista_sticks, i);
+        enviar_stick_a_cpu(socket_cpu, stick, logger);
+    }
+    pthread_mutex_unlock(&mutex_physical_memory);
+}
+
+void notificar_nuevo_stick_a_cpus_conectadas(t_memory_stick* stick, t_log* logger) {
+    pthread_mutex_lock(&mutex_cpus_conectadas);
+    for (int i = 0; i < list_size(lista_cpus_conectadas); i++) {
+        t_cpu_conectada* cpu = list_get(lista_cpus_conectadas, i);
+        enviar_stick_a_cpu(cpu->socket_cliente, stick, logger);
+    }
+    pthread_mutex_unlock(&mutex_cpus_conectadas);
+}
 void* atender_memory_stick(void* args) {
     t_cliente_args* cliente_args = (t_cliente_args*) args;
     int socket_cliente = cliente_args->socket_cliente;
@@ -501,41 +562,49 @@ void* atender_memory_stick(void* args) {
 
         switch (cod_op)
         {
-        case OP_MS_KM_SIZE: //tamaño de memoria disponible del memory stick, lo agregamos a la lista.
-            //el ID de la memoria sera su posición en la lista, o sea, el número de memoria que es (primera memoria conectada es ID 0, segunda memoria conectada es ID 1, etc).
+        case OP_MS_KM_REGISTRO: {
             t_list* paquete_data = recibir_paquete(socket_cliente);
-            int size_memory = *((int*)list_get(paquete_data,0));
 
-            t_memory_stick* new_memory_stick = t_memory_stick_create(socket_cliente, size_memory, physical_memory->total_physical_memory);
+            char* ip_stick     = (char*) list_get(paquete_data, 0);
+            char* puerto_stick = (char*) list_get(paquete_data, 1);
+            int size_memory    = *((int*) list_get(paquete_data, 2));
+
+            pthread_mutex_lock(&mutex_physical_memory);
+            t_memory_stick* new_memory_stick = t_memory_stick_create(
+                socket_cliente,
+                ip_stick,
+                puerto_stick,
+                size_memory,
+                physical_memory->total_physical_memory
+            );
             add_memory_stick(new_memory_stick);
-        
+            pthread_mutex_unlock(&mutex_physical_memory);
 
             t_paquete* resp_ms = crear_paquete(OP_KM_MS_REGISTER_RESP, crear_buffer());
             agregar_a_paquete(resp_ms, &new_memory_stick->id, sizeof(int));
-            agregar_a_paquete(resp_ms, &new_memory_stick->base_fisica, sizeof(int)); //Se le avisa al MS la base asignada
+            agregar_a_paquete(resp_ms, &new_memory_stick->base_fisica, sizeof(int));
             agregar_a_paquete(resp_ms, &new_memory_stick->size_memoria, sizeof(int));
-
             enviar_paquete(resp_ms, socket_cliente);
             destruir_paquete(resp_ms);
 
-            
-            log_info(logger, "Memoria agregada a la lista. Cantidad: %d", new_memory_stick->size_memoria);
-            //avisamos al kernel_scheduler que se agregó una memoria nueva, para que pueda actualizar su información.
-            t_paquete* paquete = crear_paquete(OP_KM_KS_NEW_STICK_MEMORY, crear_buffer()); //Código de operación para nuevo stick memory.
+            log_info(logger, "## Memory Stick %d de %d bytes Conectada - IP: %s - Puerto: %s",
+                new_memory_stick->id, new_memory_stick->size_memoria, ip_stick, puerto_stick);
 
+            t_paquete* paquete = crear_paquete(OP_KM_KS_NEW_STICK_MEMORY, crear_buffer());
             agregar_a_paquete(paquete, &size_memory, sizeof(int));
-
             if (socket_conexion_scheduler != -1) {
                 enviar_paquete(paquete, socket_conexion_scheduler);
             } else {
-                log_warning(logger, "No se notificó al Kernel Scheduler sobre el nuevo Memory Stick porque aún no está conectado");
+                log_warning(logger, "No se notificó al Kernel Scheduler: aún no está conectado");
             }
-
             destruir_paquete(paquete);
-            list_destroy_and_destroy_elements(paquete_data, free);
-            log_info(logger, "## Memory Stick de %d bytes Conectada", size_memory);
-            break;
 
+            // Paso 7 de la estrategia: avisar a todas las CPU ya conectadas
+            notificar_nuevo_stick_a_cpus_conectadas(new_memory_stick, logger);
+
+            list_destroy_and_destroy_elements(paquete_data, free);
+            break;
+        }
         default:
             break;
         }
@@ -599,7 +668,7 @@ void* atender_swap(void* args) {
 }
 
 
-//Conxion con CPU
+//==== CPU ====
 void* atender_cpu(void* args) {
     t_cliente_args* cliente_args = (t_cliente_args*) args;
     int socket_cliente = cliente_args->socket_cliente;
@@ -615,6 +684,7 @@ void* atender_cpu(void* args) {
         int cod_op = recibir_cod_op(socket_cliente);
         if (cod_op == 0) { // Recibe la operación del cliente
             log_error(logger, "El cliente CPU se ha desconectado ");
+            desregistrar_cpu_conectada(socket_cliente);
             close(socket_cliente);
             free(cliente_args);
 
@@ -622,6 +692,7 @@ void* atender_cpu(void* args) {
         }
         else if (cod_op < 0) {
             log_error(logger, "Error al recibir la operación del cliente CPU.");
+            desregistrar_cpu_conectada(socket_cliente);
             close(socket_cliente);
             free(cliente_args);
 
@@ -632,12 +703,12 @@ void* atender_cpu(void* args) {
         {
             case OP_CPU_KM_CPU_ID_SEND: {
                 t_list* paquete_data = recibir_paquete(socket_cliente);
-
                 id_cpu = *((int*) list_get(paquete_data, 0));
-
                 log_info(logger, "## CPU %d Conectada", id_cpu);
-
                 list_destroy_and_destroy_elements(paquete_data, free);
+
+                registrar_cpu_conectada(id_cpu, socket_cliente);   //tener registro de las cpus conectadas para enviales el nuevo stick
+                enviar_lista_sticks_a_cpu(socket_cliente, logger); 
 
                 break;
             }

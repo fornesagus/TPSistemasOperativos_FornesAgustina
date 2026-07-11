@@ -253,7 +253,10 @@ int main(int argc, char *argv[])
 
     char *ip_memoria = config_get_string_value(config, "IP_MEMORIA");
     char *puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
+
     char *puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
+    char *ip_escucha = config_get_string_value(config, "IP_ESCUCHA"); // PARA CONEXIÓN CON CPU
+
     
 
     log_info(logger, "Iniciando Memory Stick...");
@@ -275,11 +278,13 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // le envia su tamaño al KM
-    t_paquete *paquete_size = crear_paquete(OP_MS_KM_SIZE, crear_buffer());
-    agregar_a_paquete(paquete_size, &tamanio, sizeof(int));
-    enviar_paquete(paquete_size, conexion_memoria);
-    destruir_paquete(paquete_size);
+    //Cuando se crea un Memory Stick, se "Registra" ante el KM
+    t_paquete *paquete_registro = crear_paquete(OP_MS_KM_REGISTRO, crear_buffer());
+    agregar_a_paquete(paquete_registro, ip_escucha, strlen(ip_escucha) + 1);
+    agregar_a_paquete(paquete_registro, puerto_escucha, strlen(puerto_escucha) + 1);
+    agregar_a_paquete(paquete_registro, &tamanio, sizeof(int));
+    enviar_paquete(paquete_registro, conexion_memoria);
+    destruir_paquete(paquete_registro);
 
     // Recibe rta del KM con los datos de su registro. Necesita conocer su base para funciones futuras
     recibir_datos_registro(conexion_memoria, datos_stick); 

@@ -22,6 +22,9 @@ void* valor_leido;
 uint8_t memeoriaCheckpoint2[1024];
 sem_t sem;
 
+t_list* lista_sticks_conocidos;
+pthread_mutex_t mutex_lista_sticks = PTHREAD_MUTEX_INITIALIZER;
+
 
 
 // para controlar peticiones de segmento
@@ -99,8 +102,9 @@ int main(int argc, char* argv[]) {
 
     logger = log_create(nombre_cpu_log, "CPU", 1, LOG_LEVEL_INFO);
     config = config_create(argv[1]);
+    lista_sticks_conocidos = list_create();
 
-    pthread_t hilo_kernel_memory, hilo_memory_stick, hilo_kernel_scheduler;
+    pthread_t hilo_kernel_memory, hilo_kernel_scheduler;
 
     log_info(logger, "Iniciando CPU...");
     pthread_create(&hilo_kernel_memory, NULL, conexion_kernel_memory, NULL);
@@ -212,6 +216,29 @@ void* conexion_kernel_memory (void* args) {
                 sem_post(&sem2);
                 break;
             }
+            case OP_KM_CPU_NEW_MEMORY_STICK: {
+                t_list* valores = recibir_paquete(socket_conexion_kernel_memory);
+
+                t_stick_conocido* stick = malloc(sizeof(t_stick_conocido));
+                stick->id           = *(int*) list_get(valores, 0);
+                stick->ip           = strdup((char*) list_get(valores, 1));
+                stick->puerto       = strdup((char*) list_get(valores, 2));
+                stick->base_fisica  = *(int*) list_get(valores, 3);
+                stick->size_memoria = *(int*) list_get(valores, 4);
+                stick->socket_conexion = -1;
+
+                conectar_a_memory_stick(stick); // NUEVO
+
+                pthread_mutex_lock(&mutex_lista_sticks);
+                list_add(lista_sticks_conocidos, stick);
+                pthread_mutex_unlock(&mutex_lista_sticks);
+
+                log_info(logger, "# Memory Stick %d agregado a la lista local - Base: %d - Tamaño: %d",
+                    stick->id, stick->base_fisica, stick->size_memoria);
+
+                list_destroy_and_destroy_elements(valores, free);
+                break;
+            }
             default:{
                 log_warning(logger, "Código de operación desconocido recibido: %d", cod_op);
                 break;
@@ -241,6 +268,88 @@ void* conexion_memory_stick (void* args) {
     }
 
     return NULL;
+}
+
+bool conectar_a_memory_stick(t_stick_conocido* stick) {
+    int socket_conexion = crear_conexion(stick->ip, stick->puerto, logger);
+    if (socket_conexion == -1) {
+        log_error(logger, "No se pudo conectar al Memory Stick %d (%s:%s)", stick->id, stick->ip, stick->puerto);
+        return false;
+    }
+    if (handshake_cliente(MODULE_CPU, socket_conexion, logger, "Memory Stick") == -1) {
+        log_error(logger, "Handshake fallido con Memory Stick %d", stick->id);
+        close(socket_conexion);
+        return false;
+    }
+
+    t_paquete* registro = crear_paquete(OP_CPU_MS_REGISTER, crear_buffer());
+    agregar_a_paquete(registro, &id_cpu, sizeof(int));
+    enviar_paquete(registro, socket_conexion);
+    destruir_paquete(registro);
+
+    stick->socket_conexion = socket_conexion;
+    log_info(logger, "## Conectado a Memory Stick %d", stick->id);
+    return true;
+}
+
+t_stick_conocido* buscar_stick_por_direccion(int dir_fisica) {
+    pthread_mutex_lock(&mutex_lista_sticks);
+    for (int i = 0; i < list_size(lista_sticks_conocidos); i++) {
+        t_stick_conocido* stick = list_get(lista_sticks_conocidos, i);
+        if (dir_fisica >= stick->base_fisica && dir_fisica < stick->base_fisica + stick->size_memoria) {
+            pthread_mutex_unlock(&mutex_lista_sticks);
+            return stick;
+        }
+    }
+    pthread_mutex_unlock(&mutex_lista_sticks);
+    return NULL;
+}
+
+int leer_de_memory_stick(int dir_fisica, int size, void* buffer_salida) {
+    t_stick_conocido* stick = buscar_stick_por_direccion(dir_fisica);
+    if (stick == NULL || stick->socket_conexion == -1) {
+        log_error(logger, "No hay conexión válida al Memory Stick para la dirección física %d", dir_fisica);
+        return -1;
+    }
+
+    t_paquete* paquete = crear_paquete(OP_KM_MS_READ, crear_buffer());
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
+    agregar_a_paquete(paquete, &size, sizeof(int));
+    enviar_paquete(paquete, stick->socket_conexion);
+    destruir_paquete(paquete);
+
+    int cod_op = recibir_cod_op(stick->socket_conexion);
+    if (cod_op != OP_MS_KM_READ_RESP) {
+        log_error(logger, "Lectura fallida en Memory Stick %d - Dir: %d", stick->id, dir_fisica);
+        return -1;
+    }
+
+    t_list* valores = recibir_paquete(stick->socket_conexion);
+    memcpy(buffer_salida, list_get(valores, 0), size);
+    list_destroy_and_destroy_elements(valores, free);
+    return 0;
+}
+
+int escribir_en_memory_stick(int dir_fisica, void* datos, int size) {
+    t_stick_conocido* stick = buscar_stick_por_direccion(dir_fisica);
+    if (stick == NULL || stick->socket_conexion == -1) {
+        log_error(logger, "No hay conexión válida al Memory Stick para la dirección física %d", dir_fisica);
+        return -1;
+    }
+
+    t_paquete* paquete = crear_paquete(OP_KM_MS_MEMORY_WRITE, crear_buffer());
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
+    agregar_a_paquete(paquete, &size, sizeof(int));
+    agregar_a_paquete(paquete, datos, size);
+    enviar_paquete(paquete, stick->socket_conexion);
+    destruir_paquete(paquete);
+
+    int cod_op = recibir_cod_op(stick->socket_conexion);
+    if (cod_op != OP_MS_KM_WRITE_ACK) {
+        log_error(logger, "Escritura fallida en Memory Stick %d - Dir: %d", stick->id, dir_fisica);
+        return -1;
+    }
+    return 0;
 }
 
 void* conexion_kernel_scheduler (void* args) {
@@ -650,7 +759,6 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     int tam;
     char* registroInvolucrado = list_get(instruccion->tokens,1);
 
-
     if(tipoDeRegistro(registroInvolucrado) == 1){
         parametro = registro_16bits_involucrado(registroInvolucrado);
         tam = 1;
@@ -660,26 +768,21 @@ void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
     }
 
     uint32_t* registroSI = registro_32bits_involucrado("SI");
-    
-
     direccion_fisica = mmu(*registroSI,tam);
 
-    //====REQUEST A KM PARA QUE NOS TRAIGA VALOR=======
-    t_paquete* paquete = crear_paquete(OP_CPU_KM_READ_MEMORY_REQUEST,crear_buffer());
-    agregar_a_paquete(paquete,&direccion_fisica,sizeof(int));
-    agregar_a_paquete(paquete,&(tam), sizeof(int));
-    enviar_paquete(paquete,socket_conexion_kernel_memory);
+    void* valor_leido_local = malloc(tam);
+    if (leer_de_memory_stick(direccion_fisica, tam, valor_leido_local) == -1) {
+        log_error(logger, "PID: <%d> - Error leyendo Memory Stick - Dirección Física: <%d>", g_pid_actual, direccion_fisica);
+        free(valor_leido_local);
+        return;
+    }
 
-
-    destruir_paquete(paquete);
-
-    //espera a respuesta del valor | sincronizacion con semaforos
-    sem_wait(&sem);
-    memcpy(parametro,valor_leido,tam);
+    memcpy(parametro, valor_leido_local, tam);
     log_info(logger, "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica,*(int*)parametro);
+
+    free(valor_leido_local);
     parametro = NULL;
     registroSI = NULL;
-
 }
 
 void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
@@ -696,20 +799,16 @@ void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
     }
 
     uint32_t* registroDI = registro_32bits_involucrado("DI");
-
     direccion_fisica = mmu(*registroDI, tam);
 
-    // enviar datos de escritura a km [COD_OP|DIR.FISICA|CONTENIDO A ESCRIBIR]
     log_info(logger, "PID: <%d> - Acción: <ESCRIBIR> - Dirección  Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica,*(int*)parametro);
 
-    t_paquete* paquete = crear_paquete(OP_CPU_KM_WRITE_MEMORY_REQUEST,crear_buffer());
-    agregar_a_paquete(paquete,&direccion_fisica,sizeof(int));
-    agregar_a_paquete(paquete,parametro,tam);
-    destruir_paquete(paquete);
+    if (escribir_en_memory_stick(direccion_fisica, parametro, tam) == -1) {
+        log_error(logger, "PID: <%d> - Error escribiendo en Memory Stick - Dirección Física: <%d>", g_pid_actual, direccion_fisica);
+    }
 
     parametro = NULL;
     registroDI = NULL;
-
 }
 
 //====================SYCALL=============================
