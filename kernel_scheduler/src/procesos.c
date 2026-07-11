@@ -9,7 +9,6 @@ t_pcb *crear_pcb(char *nombre_archivo, int prioridad)
 {
     t_pcb *pcb = malloc(sizeof(t_pcb));
     pcb->pid = generar_pid();
-    pcb->pc = 0;
     pcb->prioridad_original = prioridad;
     pcb->prioridad_actual=prioridad;
     pcb->estado = NEW;
@@ -18,6 +17,7 @@ t_pcb *crear_pcb(char *nombre_archivo, int prioridad)
     pcb->blocked_since;//no se inicializa.
     pcb->suspended_since;//no se actualiza.
     pcb->syscall=NULL;
+    pcb->cpu_preferida=NULL;
     return pcb;
 }
 t_pcb* get_pcb_por_id(int id){
@@ -27,7 +27,7 @@ t_pcb* get_pcb_por_id(int id){
 }
 
 void register_pcb(t_pcb* pcb){
-    char* char_id=string_itoa(pcb->pid);
+    char* char_id=string_itoa(pcb->pid); //no se libera por que lo necesit el diccionario.
     pthread_mutex_lock(&mutex_pcb_table);
     dictionary_put(pcb_table,char_id,pcb);
     pthread_mutex_unlock(&mutex_pcb_table);
@@ -118,7 +118,7 @@ void bloquear_proceso(t_pcb* pcb){//EXEC->BLOCK. No libera la cpu
 //liberar_cpu();
 
 
-void interrumpir_proceso(t_pcb* pcb){//EXEC->READY. Similar a interrumpir_cpu()
+void interrumpir_proceso(t_pcb* pcb){//EXEC->READY. Usar en su lugar interrumpir_cpu(), tratamos de descontinuar esta funcion.
     cambiar_estado_pcb(pcb,READY);
     push_cola_ready(pcb);
     t_cpu* cpu= get_cpu_por_pid(pcb->pid);

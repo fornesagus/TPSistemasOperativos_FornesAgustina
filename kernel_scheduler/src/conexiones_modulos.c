@@ -17,10 +17,16 @@ void *atender_cpu(void *arg)
 
         if (cod_op == -1)
         {
-            log_info(logger, "CPU ID:<%d> Desconectada", cpu->id_cpu);
-
+            log_info(logger, "CPU ID:<%d> Desconectada abruptamente", cpu->id_cpu);
             return NULL;
         }
+        else if (cod_op == 0)
+        {
+            log_info(logger, "CPU ID:<%d> Desconectada normalmente", cpu->id_cpu);
+            return NULL;
+        }
+ 
+        
         // Poner respuestas de CPU
         switch (cod_op) //importante. Cada syscall implica pasar el proceso a estado BLOCK.
         {
@@ -131,8 +137,8 @@ void *atender_cpu(void *arg)
                 // La CPU confirmó que terminó la syscall y guardó el contexto
                 // No hace falta hacer nada más, el KS ya procesó la syscall antes
                 list_destroy_and_destroy_elements(datos, free);
-                interrumpir_cpu(cpu);
-                //posible problema con syscall exit.No deberia interrumpir CPU si no que debria liberarlo.
+                interrumpir_cpu(cpu); // si no hay pcb ejecutando enotnces libera_cpu.
+                //posible problema con syscall exit.No deberia interrumpir CPU si no que deberia liberarlo. Arreglado al modificar interrumpir_cpu.
                 break;
             }
             
@@ -158,19 +164,22 @@ void *atender_io(void *arg)
     io->socket = socket_io;
     io->libre = true;
     io->pcb_bloqueado = NULL;
+    io->tipo = -1; // Inicializamos el tipo como inválido hasta que se registre correctamente
 
     bool registrada = false;
 
     while (1)
     {
         int cod_op = recibir_cod_op(socket_io);
-
-        if (cod_op == -1)
-        {
-            log_info(logger, "IO desconectada");
-            break;
+        if (cod_op == -1){
+            log_info(logger, "IO: %d Desconectada abruptamente", io->tipo);
+            return NULL;
         }
-
+        else if (cod_op == 0)
+        {
+            log_info(logger, "IO: %d Desconectada normalmente", io->tipo);
+            return NULL;
+        }
         switch (cod_op)
         {
         case OP_IO_KS_REGISTER:
@@ -184,11 +193,21 @@ void *atender_io(void *arg)
             pthread_mutex_lock(&mutex_lista_io);
             list_add(ios_conectadas, io);
             pthread_mutex_unlock(&mutex_lista_io);
-
             registrada = true;
 
             log_info(logger, "## IO %s conectada correctamente", tipo);
-
+            if(io->tipo==IO_STDIN){
+                sem_post(&sem_io_libres_stdin);
+            }
+            if (io->tipo == IO_STDOUT)
+            {
+                sem_post(&sem_io_libres_stdout);
+            }
+            if (io->tipo== IO_SLEEP)
+            {
+                sem_post(&sem_io_libres_sleep);
+            }
+            
             free(tipo);
             list_destroy_and_destroy_elements(valores, free);
 
@@ -276,8 +295,13 @@ void* atender_kernel_memory (void* arg){
 
         if (cod_op == -1)
         {
-            log_info(logger, "Kernel_memory Desconectada");
-            break;
+            log_info(logger, "KM Desconectada abruptamente");
+            return NULL;
+        }
+        else if (cod_op == 0)
+        {
+            log_info(logger, "KM Desconectada normalmente");
+            return NULL;
         }
 
         switch (cod_op) 

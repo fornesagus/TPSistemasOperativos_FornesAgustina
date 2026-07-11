@@ -25,9 +25,11 @@ typedef enum {
     SUSP_BLOCK,
     EXIT
 } estadoProceso;
-typedef struct t_pcb {
+
+typedef struct t_pcb t_pcb;
+typedef struct t_cpu t_cpu;
+ struct t_pcb {
     int pid;
-    int pc;
     int prioridad_original;
     int prioridad_actual;
     estadoProceso estado;
@@ -36,16 +38,17 @@ typedef struct t_pcb {
     struct timespec blocked_since;
     struct timespec suspended_since;
     void* syscall; //posible elimincaion de este atributo/campo.
-} t_pcb;
+    t_cpu* cpu_preferida;
+} ;
 
-typedef struct t_cpu {
+ struct t_cpu {
     int id_cpu;
     int socket_dispatch;
     int socket_interrupt;
     bool libre;
     t_pcb* pcb_ejecutando;
     int dispatch_id;
-} t_cpu;
+} ;
 
 typedef enum {
     IO_STDIN,

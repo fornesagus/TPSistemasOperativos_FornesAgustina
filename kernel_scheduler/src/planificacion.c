@@ -83,8 +83,8 @@ void *planificador_corto_plazo(void *arg){
             log_info(logger, "No hay procesos en READY para planificar");
             continue;
         }
-        
-        t_cpu* cpu = obtener_cpu_libre();
+        log_info(logger, "ST_SCHEDULER: <PID: %d > obtenido de COLA_READY", pcb->pid);
+        t_cpu* cpu = obtener_cpu_libre(pcb->cpu_preferida);
         if (cpu == NULL)
         {
             log_info(logger, "No se encontró CPU libre");
@@ -111,7 +111,7 @@ void *planificador_corto_plazo(void *arg){
             continue;
         }
         pcb=pop_cola_ready();
-        log_info(logger, "ST_SCHEDULER: <PID: %d > obtenido de COLA_READY", pcb->pid);
+        
         cambiar_estado_pcb(pcb, EXEC);
 
         pthread_mutex_lock(&mutex_lista_cpu);
@@ -120,6 +120,7 @@ void *planificador_corto_plazo(void *arg){
         pthread_mutex_unlock(&mutex_lista_cpu);
 
         enviar_dispatch_a_cpu(cpu, pcb);
+        log_info(logger, "ST_SCHEDULER: DISPATCH <PID: %d> hacia <CPU: %d>", pcb->pid, cpu->id_cpu);
 
         // Verificar si corresponde RR
         t_list_ready* cola;
@@ -148,7 +149,7 @@ void *reloj_quantum(void *arg)
 {
     t_cpu *cpu = (t_cpu *)arg;
     int dispatch_id_guardado=cpu->dispatch_id;
-
+    log_info(logger, "RR: Iniciando reloj de quantum para CPU %d con dispatch_id %d", cpu->id_cpu, dispatch_id_guardado);
     usleep(rr_quantum * 1000);
 
     pthread_mutex_lock(&mutex_lista_cpu);
@@ -162,11 +163,6 @@ void *reloj_quantum(void *arg)
     if (pcb == NULL)//si al vencer el tiempo la cpu desalojo el proceso pero no tomo uno nuevo (quedando con el mismo dispatch_id)
     {
         log_debug(logger, "RR: venció quantum en CPU %d, pero la CPU ya no tiene PCB ejecutando", cpu->id_cpu);
-        return NULL;
-    }
-    if (pcb->estado != EXEC)
-    {
-        log_debug(logger, "RR: venció quantum para PID %d, pero ya no está en EXEC", pcb->pid);
         return NULL;
     }
 
@@ -193,7 +189,7 @@ void avisar_creacion_proceso_a_memoria(t_pcb *pcb)
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
 
-    log_info(logger, "Se informó a Kernel Memory la creación del PID %d con path %s",
+    log_info(logger, "Se informó a Kernel Memory la creación del <PID %d> con <path: %s >",
               pcb->pid,
               pcb->path);
 }
@@ -272,16 +268,35 @@ void bloquear_cpu(t_cpu* cpu){
 }
 
 void interrumpir_cpu(t_cpu* cpu){ //similiar a interrumpir_proceso().
+
     t_pcb* pcb=cpu->pcb_ejecutando;
-    cambiar_estado_pcb(pcb,READY);
-    push_cola_ready(pcb);
+    if (pcb!=NULL)
+    {
+        cambiar_estado_pcb(pcb,READY);
+        push_cola_ready(pcb);
+    }
     liberar_cpu(cpu);
 }
 
-t_cpu *obtener_cpu_libre()
+t_cpu *obtener_cpu_libre(t_cpu *cpu_buscada)
 {
     pthread_mutex_lock(&mutex_lista_cpu);
 
+    // Si se pidió una CPU específica, intentar usar esa.
+    if (cpu_buscada != NULL)
+    {
+        if (cpu_buscada->libre)
+        {
+            cpu_buscada->libre = false;
+            pthread_mutex_unlock(&mutex_lista_cpu);
+            return cpu_buscada;
+        }
+
+        pthread_mutex_unlock(&mutex_lista_cpu);
+        return NULL;
+    }
+
+    // Si no se pidió ninguna, buscar la primera libre.
     for (int i = 0; i < list_size(cpus_conectadas); i++)
     {
         t_cpu *cpu = list_get(cpus_conectadas, i);
@@ -465,6 +480,7 @@ void* atender_pedidos_io_sleep (void* args){
     while (1)
     {
         sem_wait(&sem_io_libres_sleep);
+        
         sem_wait(&sem_pedidos_io_sleep);
         
         t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_SLEEP);
@@ -472,12 +488,16 @@ void* atender_pedidos_io_sleep (void* args){
         t_io_kernel* io_libre = get_io_libre(IO_SLEEP);
         t_pcb* pcb=get_pcb_por_id(args->pid);
         io_libre->pcb_bloqueado = pcb;
-
+        if(io_libre==NULL){
+            log_error(logger,"No hay IO_SLEEP libre para atender pedido de PID: %d",args->pid);
+            continue;
+        }
         t_paquete *paquete = crear_paquete(OP_KS_IO_SLEEP, crear_buffer());
         agregar_a_paquete(paquete, &(args->pid), sizeof(int));
         agregar_a_paquete(paquete, &(args->sleep_ms), sizeof(int));
         enviar_paquete(paquete, io_libre->socket);
         destruir_paquete(paquete);
+        log_info(logger,"Se envió pedido de sleep a IO_SLEEP para PID: %d",args->pid);
         
     }
     
@@ -492,6 +512,10 @@ void* atender_pedidos_io_stdin (void* args){
         t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_STDIN);
         t_syscall_stdin_args* args= (t_syscall_stdin_args*)syscall->syscall_args;
         t_io_kernel* io_libre = get_io_libre(IO_STDIN);
+        if(io_libre==NULL){
+            log_error(logger,"No hay IO_STDIN libre para atender pedido de PID: %d",args->pid);
+            continue;
+        }
         t_pcb* pcb=get_pcb_por_id(args->pid);
         io_libre->pcb_bloqueado = pcb;
 
@@ -501,6 +525,7 @@ void* atender_pedidos_io_stdin (void* args){
         agregar_a_paquete(paquete, &(args->dir_fisica), sizeof(int));
         enviar_paquete(paquete, io_libre->socket);
         destruir_paquete(paquete);
+        log_info(logger,"Se envió pedido de lectura STDIN a IO_STDIN para PID: %d",args->pid);
     }
     
 }

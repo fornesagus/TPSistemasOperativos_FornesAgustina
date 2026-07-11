@@ -19,7 +19,7 @@ void solicitar_desuspension_a_km();
 void manejar_compactacion ();
 
 //Funciones CPU
-t_cpu* obtener_cpu_libre(void);
+t_cpu* obtener_cpu_libre(t_cpu* cpu_preferida);
 void liberar_cpu(t_cpu* cpu);
 void bloquear_cpu(t_cpu* cpu);
 void interrumpir_cpu(t_cpu* cpu);

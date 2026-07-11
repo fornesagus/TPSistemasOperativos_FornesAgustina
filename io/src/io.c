@@ -218,8 +218,9 @@ void funcion_io_sleep() {
 
             t_list* list_paquete = recibir_paquete(SOCKET_CONEXION_KERNEL_SCHEDULER);
 
-            int tiempo = *(int*) list_get(list_paquete, 0);
-            int pid = *(int*) list_get(list_paquete, 1);
+            int pid = *(int*) list_get(list_paquete, 0);
+            int tiempo = *(int*) list_get(list_paquete, 1);
+            
 
             log_info(logger, "## PID: <%d> - Inicio de IO", pid);
             log_info(logger, "## PID: <%d> - Haciendo sleep por <%d> milisegundos.", pid, tiempo);
