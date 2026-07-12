@@ -120,7 +120,10 @@ void* conexion_kernel_memory (void* args) {
 }
 
 
-int conectar_servidor_stick(int indice){ //inicializar y poner en condiciones al sokcet 
+void* conectar_servidor_stick(void* arg){ //inicializar y poner en condiciones al sokcet 
+    
+    
+    int indice = *(int* )arg;
     info_server* stick_actual = (info_server* )list_get(lista_de_sticks, indice);
     char* ip = malloc(sizeof(stick_actual->ip));
     snprintf(ip,sizeof(stick_actual->ip),"%d",stick_actual->ip); // inicializamos ip
@@ -129,14 +132,20 @@ int conectar_servidor_stick(int indice){ //inicializar y poner en condiciones al
     int socket = crear_conexion(ip,puerto,logger);
     if(socket == -1){
         log_error(logger, "No se pudo conectar a SOCKET ");
-        return -1;
+        free(ip);
+        free(puerto);
+        return NULL;
+        
+        
+        
     }
     log_info(logger,"=======SE CONECTO EL STICK: %d de tamanio: %d =========", stick_actual->index, stick_actual->tamanio);
     stick_actual->socket = socket;
     stick_actual->activo = true;
     free(ip);
     free(puerto);
-    return 1;
+    return NULL;
+    
 
 }
 

@@ -248,6 +248,7 @@ info_server* lista_de_stick_filter(t_list* lista_de_sticks ,int direccion_fisica
 }
 
 void hilo_por_cada_stick(t_list* lista){
+    int indice_real;
 
     int index = list_size(lista); // se empieza desde el ultimo
 
@@ -256,7 +257,8 @@ void hilo_por_cada_stick(t_list* lista){
         if(stick_actual->activo == true){
             index = 0;
         }
-        pthread_create(&stick_actual->hilo_stick, NULL, conectar_servidor_stick(index-1), NULL);
+        indice_real = index - 1;
+        pthread_create(&stick_actual->hilo_stick, NULL,conectar_servidor_stick(&(indice_real)), NULL);
         index--;
     }
 
@@ -323,6 +325,7 @@ void* peticion_de_datos_a_memoria(info_server* stick_actual ,int offset,int tama
          
         default:{
             log_error(logger,"ERROR CON EL CODIGO DE OPERACION RECIBIR DATOS DE LECTURA/ESCRITURA DEL MEMORY STICK");
+            return NULL;
 
             break;
         }
@@ -397,7 +400,7 @@ int escribir_uno_o_mas_sticks(t_list* lista_de_sticks, info_server* stick_actual
     if(stick_actual->tamanio - offset_desde_el_stick < tam_a_escribir){
         int tam_fraccion_restante_del_primer_stick = stick_actual->tamanio - offset_desde_el_stick;
         int offset_aux = tam_fraccion_restante_del_primer_stick;
-        void* aux;
+        void* aux = malloc(4); //tamaño maximo
         int siguente_stick_index = 1;
         info_server* stick_actual_aux;
         memcpy(aux,contenido,tam_fraccion_restante_del_primer_stick);
@@ -412,6 +415,7 @@ int escribir_uno_o_mas_sticks(t_list* lista_de_sticks, info_server* stick_actual
                 memcpy(aux,(char* )contenido + offset_aux, tam_a_escribir);
                 confirmacion = *(int* )peticion_de_datos_a_memoria(stick_actual_aux,0,tam_a_escribir,aux,ESCRIBIR);
                 confirmar_escritura_correcta(stick_actual_aux,confirmacion);
+                free(aux);
                 return confirmacion;
 
             }
