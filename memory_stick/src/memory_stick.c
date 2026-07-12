@@ -325,21 +325,65 @@ int main(int argc, char *argv[])
         int modulos_permitidos[] = {MODULE_CPU, MODULE_KERNEL_MEMORY};
 
         int modulo = handshake_servidor(cliente, logger, modulos_permitidos, 2);
-
+//=========================================================================================================================
         if (modulo == MODULE_CPU)
         {   
             int cod_registro = recibir_cod_op(cliente);
 
-            if (cod_registro == OP_CPU_MS_REGISTER)
+            switch (cod_registro)
             {
+            case OP_CPU_MS_REGISTER: {
                 t_list* datos_cpu = recibir_paquete(cliente);
                 int id_cpu = *((int*) list_get(datos_cpu, 0));
 
                 log_info(logger, "## CPU %d Conectada", id_cpu);
 
                 list_destroy_and_destroy_elements(datos_cpu, free);
+                break;
             }
+            case OP_CPU_MS_READ :{ //offset y cantidad a leer
+                t_list* valores = recibir_paquete(cliente);
+                int* offset = (int* )list_get(valores,0);
+                int* tam_bytes = (int* )list_get(1);
+                void* datos_copiados = malloc(*tam_bytes);
+                //offset -> comenzamos a copiar
+                log_info(logger, "==## STICK_TAM: %d, offset: %d, cant bytes a copiar: %d##==",tamanio,*offset,*tam_bytes);
+                memcpy(datos_copiados,(char*)memoria + *offset, tam_bytes);
+
+                t_paquete paquete = crear_paquete(OP_MS_CPU_READ_RESP,crear_buffer());
+                
+                agregar_a_paquete(paquete,datos_copiados,*tam_bytes);
+                enviar_paquete(paquete,cliente);
+                log_info(logger,"==Se envio los datos de LECTURA a CPU==");
+                destruir_paquete(paquete);
+                free(datos_copiados);
+
+
+                break;
+            }
+            case OP_CPU_MS_WRITE : {
+                t_list* valores = recibir_paquete(cliente);
+                int* offset = (int* )list_get(valores,0);
+                int* tam_bytes = (int* )list_get(valores,1);
+                void* contenido = list_get(2);
+
+                memcpy((char* )memoria + offset, contenido, *tam_bytes);
+                t_paquete* paquete = crear_paquete(OP_MS_CPU_WRITE_RESP,crear_buffer());
+                int confirmacion = 1;
+                agregar_a_paquete(paquete,&confirmacion,sizeof(int));
+                enviar_paquete(paquete,cliente);
+                destruir_paquete(paquete);
+
+                break;
+            }
+            default:{
+                log_error(logger, "=CODIGO DE OPERACION DESCONOCIDO=");
+                break;
+            }
+            }
+
         }
+//=========================================================================================================================
         else if (modulo == MODULE_KERNEL_MEMORY)
         {
             log_info(logger, "Kernel Memory conectado a Memory Stick");

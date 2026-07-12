@@ -83,6 +83,10 @@ typedef enum
 
     // CPU -> MS
     OP_CPU_MS_REGISTER, //[id_cpu]
+    OP_CPU_MS_READ, // paquete = [offset, tamaño a leer]
+    OP_MS_CPU_READ_RESP, // paquete [valor leido]
+    OP_CPU_MS_WRITE, //paquete = [offset, tamaño a escribir, CONTENIDO]
+    OP_MS_CPU_WRITE_RESP, // paquete = [(1) significa que se escribio bine] o [(0) problema con la escritura]
 
     // solicitud de contexto
     OP_CPU_KM_CONTEXT_REQUEST,      // paquete = [PID]
@@ -233,6 +237,8 @@ typedef enum
     OP_SEGMENT_FAULT,
 
     // mandar pid cpu -> ks por sycall
+
+    OP_CPU_KM_STICKS_REQUEST_RESP, // paquete = [STICK1|STICK2|STICK2.....]
    
 
 
