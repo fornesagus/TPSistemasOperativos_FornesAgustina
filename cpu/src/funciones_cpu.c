@@ -345,7 +345,7 @@ void* leer_uno_o_mas_sticks(t_list* lista_de_sticks, info_server* stick_actual,i
         void* aux;
         info_server* stick_actual_aux;
         int siguente_stick_index = 1; //contador para recorrer la lista de sitick
-        void* dato = malloc(4);
+        void* dato = malloc(tam_a_leer);
         int tam_fraccion_restante_del_primer_stick = stick_actual->tamanio - offset_desde_el_stick; //el cachito restamte del stick inical que hay que leer
         aux = peticion_de_datos_a_memoria(stick_actual,offset_desde_el_stick,tam_fraccion_restante_del_primer_stick,NULL,OPERACION);
         memcpy(dato,aux,tam_fraccion_restante_del_primer_stick);
@@ -400,7 +400,7 @@ int escribir_uno_o_mas_sticks(t_list* lista_de_sticks, info_server* stick_actual
     if(stick_actual->tamanio - offset_desde_el_stick < tam_a_escribir){
         int tam_fraccion_restante_del_primer_stick = stick_actual->tamanio - offset_desde_el_stick;
         int offset_aux = tam_fraccion_restante_del_primer_stick;
-        void* aux = malloc(4); //tamaño maximo
+        void* aux = malloc(tam_a_escribir); //tamaño maximo
         int siguente_stick_index = 1;
         info_server* stick_actual_aux;
         memcpy(aux,contenido,tam_fraccion_restante_del_primer_stick);
