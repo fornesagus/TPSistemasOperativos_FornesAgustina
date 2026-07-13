@@ -12,18 +12,16 @@ t_instruccion* g_instruccion_actual;
 int g_interrupcion_flag;
 int socket_conexion_kernel_memory;
 int socket_conexion_kernel_scheduler;
-bool pc_se_a_modificado_por_instruccion_jnz = false;
 t_motivo_interrupcion motivo_de_interrupcion = 0;
 bool hubo_syscall = false;
-t_list* tabla_de_segmentos;
- void* valor_leido;
+void* valor_leido;
 //para usar la variable global "lista_de_sticks"
 sem_t sem_lista_de_sticks;
 sem_t sem2;
 int* base;
 int* limite;
 //======================
-t_list* lista_de_sticks;
+t_list* lista_sticks;
 int index_de_stick;
 
 
@@ -53,7 +51,7 @@ int main(int argc, char* argv[]) {
 
     logger = log_create(nombre_cpu_log, "CPU", 1, LOG_LEVEL_INFO);
     config = config_create(argv[1]);
-    lista_de_sticks = list_create();
+    lista_sticks = list_create();
 
     pthread_t hilo_kernel_memory, hilo_kernel_scheduler;
 
