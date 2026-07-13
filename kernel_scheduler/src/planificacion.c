@@ -299,7 +299,7 @@ void push_cola_ready(t_pcb* pcb){
             break;
         }
         case CMN: {
-            t_list_ready* worst_cola_ready = (t_list_ready)list_get(lista_colas_ready,list_size(lista_colas_ready)-1) ;
+            t_list_ready* worst_cola_ready = (t_list_ready*)list_get(lista_colas_ready,list_size(lista_colas_ready)-1) ;
             if (pcb->prioridad_actual < 0 || pcb->prioridad_actual > worst_cola_ready->prioridad) {
                 log_warning(logger, "<PID %d> tiene prioridad_actual <%d> fuera de rango para CMN. Se agregará a <COLA READY: %d - %s> .",
                     pcb->pid, 
