@@ -72,6 +72,7 @@ typedef struct t_queue_io {
 typedef struct t_list_ready {
     t_list* lista;
     t_algoritmo_planificacion algoritmo;
+    int prioridad;
     pthread_mutex_t mutex;
 } t_list_ready;
 

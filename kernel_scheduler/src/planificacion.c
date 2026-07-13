@@ -299,16 +299,21 @@ void push_cola_ready(t_pcb* pcb){
             break;
         }
         case CMN: {
-            int cantidad_colas = list_size(lista_colas_ready);
-            if (pcb->prioridad_actual < 0 || pcb->prioridad_actual >= cantidad_colas) {
-                log_error(logger, "<PID %d> tiene prioridad_actual <%d> fuera de rango para CMN. No se agregará a la cola READY.", pcb->pid, pcb->prioridad_actual);
+            t_list_ready* worst_cola_ready = (t_list_ready)list_get(lista_colas_ready,list_size(lista_colas_ready)-1) ;
+            if (pcb->prioridad_actual < 0 || pcb->prioridad_actual > worst_cola_ready->prioridad) {
+                log_warning(logger, "<PID %d> tiene prioridad_actual <%d> fuera de rango para CMN. Se agregará a <COLA READY: %d - %s> .",
+                    pcb->pid, 
+                    pcb->prioridad_actual,
+                    worst_cola_ready->prioridad,
+                    algoritmo_a_string(worst_cola_ready->algoritmo)
+                );
                 return;
             }   
             t_list_ready* lista_ready =(t_list_ready*) list_get(lista_colas_ready,pcb->prioridad_actual); //revisar. Que sucede si nos da un pid no contemplado en la lista de colas.
             pthread_mutex_lock(&lista_ready->mutex);
             list_add(lista_ready->lista, pcb);
             pthread_mutex_unlock(&lista_ready->mutex);
-            log_info(logger, "<PID: %d> agregado a COLA_READY: < %d - %s >", pcb->pid, pcb->prioridad_actual, algoritmo_a_string(lista_ready->algoritmo));
+            log_info(logger, "<PID: %d> agregado a COLA_READY: < %d - %s >", pcb->pid, lista_ready->prioridad, algoritmo_a_string(lista_ready->algoritmo));
         }
         default:
             break;
@@ -421,13 +426,13 @@ char* algoritmo_a_string(t_algoritmo_planificacion algoritmo) {
 }
 
 
-t_list_ready* t_queue_ready_create(t_algoritmo_planificacion algoritmo) {
+t_list_ready* t_queue_ready_create(t_algoritmo_planificacion algoritmo, int prioridad) {
 
     t_list_ready* cola = malloc(sizeof(t_list_ready));
 
     cola->lista = list_create();
     cola->algoritmo = algoritmo;
-
+    cola->prioridad=prioridad;
     pthread_mutex_init(&cola->mutex, NULL);
 
     return cola;
@@ -439,13 +444,13 @@ void inicializar_colas_ready(char** algoritmos_cmn) {
     switch (algoritmo_planificacion)
     {
         case FIFO:{
-            t_list_ready* lista_ready =t_queue_ready_create(FIFO);
+            t_list_ready* lista_ready =t_queue_ready_create(FIFO,0);
             list_add(lista_colas_ready, lista_ready);
             log_info(logger, "Se inicializó la cola READY con algoritmo FIFO");
             break;
         }
         case RR: {
-            t_list_ready* lista_ready =t_queue_ready_create(RR);
+            t_list_ready* lista_ready =t_queue_ready_create(RR,0);
             list_add(lista_colas_ready, lista_ready);
             log_info(logger, "Se inicializó la cola READY con algoritmo RR");
             break;
@@ -457,7 +462,7 @@ void inicializar_colas_ready(char** algoritmos_cmn) {
                     string_a_algoritmo(algoritmos_cmn[i]);
 
                 t_list_ready* lista_ready =
-                    t_queue_ready_create(algoritmo);
+                    t_queue_ready_create(algoritmo,i);
 
                 list_add(lista_colas_ready, lista_ready);
                 log_info(logger, "Se inicializó la cola READY %d con algoritmo %s", i, algoritmos_cmn[i]);
