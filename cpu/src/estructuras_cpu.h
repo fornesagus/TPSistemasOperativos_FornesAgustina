@@ -23,23 +23,10 @@ typedef enum
     INSTRUCCION_EXIT
 } instruccionCPU_code;
 
-
 typedef union {
     uint32_t entero;
     char* str;
 } t_operando;
-
-//==============================================
-// typedef struct {
-//     char* nombre;
-//     t_list* tokens;
-//     instruccionCPU_code opcode;
-//     t_operando operandos[2];
-//     t_exec_fn funcion;
-
-
-// } t_instruccion;
-// typedef void (*t_exec_fn)(t_instruccion*);
 typedef struct t_instruccion t_instruccion;
 
 typedef void (*t_exec_fn)(t_instruccion*);
@@ -64,24 +51,15 @@ typedef struct
     int tam;
 }instruccion_mov_in;
 
-/*typedef struct 
-{
-    int ip;
-    int puerto;
-    int tamanio;
-}stick;
-
-No serviria con esto de info_server pero lo dejo porlas*/
-
 typedef struct {
-    int id;             // NUEVO: sin id no podemos loguear ni debuggear cuál stick es cuál
+    int id;
     char* ip;           
     char* puerto;        
-    int socket_conexion;   // -1 si no está conectado
+    int socket_conexion;
     bool activo;
-    int tamanio;
-    int base;
-} info_server; //Cambiar nombre¿
+    int size;
+    int base_fisica;
+} t_memory_stick;
 
 
 #endif

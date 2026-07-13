@@ -121,9 +121,6 @@ void execute() {
 
 void check_interrupt() {
 
-   
-
-
     if((motivo_de_interrupcion != 0) || hubo_syscall ) { //HAY INTERRUPCION
         
         if(hubo_syscall){
@@ -135,9 +132,7 @@ void check_interrupt() {
         motivo_de_interrupcion = 0; //RESETEAMOS EL FLAG DE INTERRUPCION
         log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
         enviar_contexto_a_kernel_memory();//ENVIAR TODOS LOS REGISTROS ACTUALIZADOS --> KERNEL MEMORY
-        //CORTAR FLUJO
         list_destroy(g_instruccion_actual->tokens);
-        motivo_de_interrupcion = 0; //RESETEAMOS EL FLAG DE INTERRUPCION
         
     }
     else{ //NO HAY INTERRUPCIONES 

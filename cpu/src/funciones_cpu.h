@@ -15,14 +15,16 @@ t_list* separarEnTokens (char* palabra);
 uint8_t* registro_16bits_involucrado(char*registro);
 uint32_t* registro_32bits_involucrado(char*registro);
 sycall_registro convertir_registro_a_enum(char* registro);
-void actualizarPC();
+void incrementarPC();
 int mmu(int direccion_logica, int tam_a_leer_o_escribir);
 int tipoDeRegistro(char* registro);
+//MEMORIA
+t_memory_stick* get_memory_stick_por_direccion(int dir_fisica) ;
 
-info_server* lista_de_stick_filter(t_list* lista_de_sticks ,int direccion_fisica);
-void* leer_datos_de_memoria(info_server* stick_actual ,int offset,int tamanio_de_contenido);
-int escribir_datos_en_memoria(info_server* stick_actual, int offset, void* datos, int tamanio);
+int read_memory(int dir_fisica, int size_read, void* buffer_resultado);
+int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, int size, void* buffer_resultado);
 
-//void hilo_por_cada_stick(t_list* lista);
+int write_memory(int dir_fisica,int size, void* buffer_datos);
+int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, int size, void* buffer_datos);
 
 #endif

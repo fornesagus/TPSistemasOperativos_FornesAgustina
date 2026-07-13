@@ -24,6 +24,6 @@
 #include "instrucciones_cpu.h"
 #include "sycall_cpu.h"
 
-
+extern t_list* lista_sticks;
 
 #endif

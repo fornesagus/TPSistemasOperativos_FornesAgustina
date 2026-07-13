@@ -50,133 +50,158 @@ void fn_instruccion_JNZ(t_instruccion* instruccion){
 
     if(*registro != 0){
         *programCounter = valor;
-        pc_se_a_modificado_por_instruccion_jnz = true;
+        
     }
     registro = NULL;
     programCounter = NULL;
 }
 
-void fn_instruccion_COPY_MEM(t_instruccion* instruccion){
+void fn_instruccion_COPY_MEM(t_instruccion* instruccion)
+{
     int direccion_fisica_SI;
     int direccion_fisica_DI;
-    void* parametro_tam; //TAMAÑO DE DATOS A COPIAR
-    info_server* stick_inicial;
-    void* datos_leidos;
-    int tamanio;
+    uint32_t tamanio;
 
-    char* registroInvolucrado = (char* )list_get(instruccion->tokens,1);
-    if(tipoDeRegistro(registroInvolucrado) == 1){
-        parametro_tam = registro_16bits_involucrado(registroInvolucrado);
-        tamanio = *(uint8_t* )parametro_tam;
+    char* registroInvolucrado = list_get(instruccion->tokens, 1);
 
-    }else if(tipoDeRegistro(registroInvolucrado) == 2){
-        parametro_tam = registro_32bits_involucrado(registroInvolucrado);
-        tamanio = *(uint32_t* )parametro_tam;
+    if (tipoDeRegistro(registroInvolucrado) == 1) {
+        uint8_t* reg = registro_16bits_involucrado(registroInvolucrado);
+        tamanio = *reg;
     }
-    else{
-        log_error(logger,"NO SE RECONOCIO EL TIPO DE REGISTRO (ej: AX,EAX...");
-    }
-
-    datos_leidos = malloc(tamanio);
-    
-
-    uint32_t* registroSI = registro_32bits_involucrado("SI");
-    uint32_t* registroDI = registro_32bits_involucrado("DI");
-
-    direccion_fisica_SI = mmu(*registroSI,tamanio); //direccion inicial
-    direccion_fisica_DI = mmu(*registroDI,tamanio); //direccion final
-    
-
-    //leer los datos de memoria a partir la direccion de SI
-    stick_inicial = lista_de_stick_filter(lista_de_sticks, direccion_fisica_SI);
-    //leer_uno_o_mas_sticks(lista_de_sticks, stick_inicial,direccion_fisica_SI,tamanio, datos_leidos);
-
-    //escribir los datos en memoria a partr de la direccion DI
-    stick_inicial = lista_de_stick_filter(lista_de_sticks, direccion_fisica_DI);
-    //int verificacion = escribir_uno_o_mas_sticks(lista_de_sticks,stick_inicial,direccion_fisica_DI,tamanio, datos_leidos);
-   /*
-   
-    if(verificacion == 1){
-        log_info(logger, "EL PROCESO DE ESCRITURA SE REALIZO CORRECTAMENTE (INSTRUCCION: COPY_MEM)");
+    else if (tipoDeRegistro(registroInvolucrado) == 2) {
+        uint32_t* reg = registro_32bits_involucrado(registroInvolucrado);
+        tamanio = *reg;
     }
     else {
-        log_error(logger, "EL PROCESO DE ESCRITURA NO SE REALIZO CORRECTAMENTE (INSTRUCCION: COPY_MEM");
-    }
-*/ 
-    free(datos_leidos);
-    
-    
-    
-}
-
-void fn_instruccion_MOVE_IN(t_instruccion* instruccion){
-    int direccion_fisica;
-    void* parametro;
-    int tam;
-    char* registroInvolucrado = (char* )list_get(instruccion->tokens,1);
-    info_server* stick_para_usar;
-    
-    
-
-
-    if(tipoDeRegistro(registroInvolucrado) == 1){
-        parametro = registro_16bits_involucrado(registroInvolucrado);
-        tam = 1;
-    }else if(tipoDeRegistro(registroInvolucrado) == 2){
-        parametro = registro_32bits_involucrado(registroInvolucrado);
-        tam = 4;
-    }
-    else{
-        log_warning(logger,"--REGISTRO NO ENCONTRADO--");
+        log_error(logger, "No se reconoció el tipo de registro.");
+        return;
     }
 
     uint32_t* registroSI = registro_32bits_involucrado("SI");
-    direccion_fisica = mmu(*registroSI,tam);
+    uint32_t* registroDI = registro_32bits_involucrado("DI");
 
-    stick_para_usar = lista_de_stick_filter(lista_de_sticks,direccion_fisica);
-    void* dato = leer_datos_de_memoria(stick_para_usar, direccion_fisica, tam);  
-    memcpy(parametro, dato, tam);
+    direccion_fisica_SI = mmu(*registroSI, tamanio);
+    direccion_fisica_DI = mmu(*registroDI, tamanio);
 
-    log_info(logger, "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica, *(int*)parametro);
-    parametro = NULL;
-    registroSI = NULL;
+    void* buffer_datos = malloc(tamanio);
 
+    if (buffer_datos == NULL) {
+        log_error(logger, "No se pudo reservar memoria.");
+        return;
+    }
+
+    if (read_memory(direccion_fisica_SI, tamanio, buffer_datos) != 0) {
+        free(buffer_datos);
+        return;
+    }
+
+    if (write_memory(direccion_fisica_DI, tamanio, buffer_datos) != 0) {
+        free(buffer_datos);
+        return;
+    }
+
+    free(buffer_datos);
 }
 
-void fn_instruccion_MOVE_OUT(t_instruccion* instruccion){
+void fn_instruccion_MOVE_IN(t_instruccion* instruccion)
+{
     int direccion_fisica;
-    int verificacion = 0;
     void* parametro;
     int tam;
-    char* registroInvolucrado = list_get(instruccion->tokens,1);
+    uint32_t valor;
 
-    if(tipoDeRegistro(registroInvolucrado) == 1){
+    char* registroInvolucrado = list_get(instruccion->tokens, 1);
+
+    if (tipoDeRegistro(registroInvolucrado) == 1) {
         parametro = registro_16bits_involucrado(registroInvolucrado);
         tam = 1;
-    }else if(tipoDeRegistro(registroInvolucrado) == 2){
+    }
+    else if (tipoDeRegistro(registroInvolucrado) == 2) {
         parametro = registro_32bits_involucrado(registroInvolucrado);
         tam = 4;
     }
+    else {
+        log_warning(logger, "--REGISTRO NO ENCONTRADO--");
+        return;
+    }
 
-    uint32_t* registroDI = registro_32bits_involucrado("DI");
+    uint32_t* registroSI = registro_32bits_involucrado("SI");
+
+    direccion_fisica = mmu(*registroSI, tam);
+
+    if (read_memory(direccion_fisica, tam, parametro) != 0) {
+        log_info(logger, "PID: <%d> - MOVE_IN: FAIL", g_pid_actual);
+        return;
+    }
+
+    if (tam == 1)
+        valor = *(uint8_t *)parametro;
+    else
+        valor = *(uint32_t *)parametro;
+
+    log_info(
+        logger,
+        "PID: <%d> - Acción: <LEER> - Dirección Física: <%d> - Valor: <%u>",
+        g_pid_actual,
+        direccion_fisica,
+        valor
+    );
+}
+
+void fn_instruccion_MOVE_OUT(t_instruccion* instruccion)
+{
+    int direccion_fisica;
+    void *parametro;
+    int tam;
+    int resultado;
+
+    char *registroInvolucrado = list_get(instruccion->tokens, 1);
+
+    if (tipoDeRegistro(registroInvolucrado) == 1) {
+        parametro = registro_16bits_involucrado(registroInvolucrado);
+        tam = 1;
+    }
+    else if (tipoDeRegistro(registroInvolucrado) == 2) {
+        parametro = registro_32bits_involucrado(registroInvolucrado);
+        tam = 4;
+    }
+    else {
+        log_error(logger, "Registro no reconocido");
+        return;
+    }
+
+    uint32_t *registroDI = registro_32bits_involucrado("DI");
+
     direccion_fisica = mmu(*registroDI, tam);
 
-    info_server* stick_para_usar = lista_de_stick_filter(lista_de_sticks, direccion_fisica);
+    resultado = write_memory(
+        direccion_fisica,
+        tam,
+        parametro
+    );
 
-    int resultado = escribir_datos_en_memoria(stick_para_usar, direccion_fisica, parametro, tam);
-    // enviar datos de escritura a km [COD_OP|DIR.FISICA|CONTENIDO A ESCRIBIR]
-    log_info(logger, "PID: <%d> - Acción: <ESCRIBIR> - Dirección  Física: <%d> - Valor: <%u>",g_pid_actual,direccion_fisica,*(int*)parametro);
-
-
-    if (resultado == -1) {
+    if (resultado != 0) {
         log_error(
             logger,
             "PID: <%d> - Error escribiendo en Memory Stick - Dirección Física: <%d>",
             g_pid_actual,
             direccion_fisica
         );
+        return;
     }
-    parametro = NULL;
-    registroDI = NULL;
 
+    uint32_t valor;
+
+    if (tam == 1)
+        valor = *(uint8_t *)parametro;
+    else
+        valor = *(uint32_t *)parametro;
+
+    log_info(
+        logger,
+        "PID: <%d> - Acción: <ESCRIBIR> - Dirección Física: <%d> - Valor: <%u>",
+        g_pid_actual,
+        direccion_fisica,
+        valor
+    );
 }
