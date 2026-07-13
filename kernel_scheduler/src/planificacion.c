@@ -299,6 +299,7 @@ void push_cola_ready(t_pcb* pcb){
             break;
         }
         case CMN: {
+            t_list_ready* lista_ready;
             t_list_ready* worst_cola_ready = (t_list_ready*)list_get(lista_colas_ready,list_size(lista_colas_ready)-1) ;
             if (pcb->prioridad_actual < 0 || pcb->prioridad_actual > worst_cola_ready->prioridad) {
                 log_warning(logger, "<PID %d> tiene prioridad_actual <%d> fuera de rango para CMN. Se agregará a <COLA READY: %d - %s> .",
@@ -307,13 +308,17 @@ void push_cola_ready(t_pcb* pcb){
                     worst_cola_ready->prioridad,
                     algoritmo_a_string(worst_cola_ready->algoritmo)
                 );
-                return;
-            }   
-            t_list_ready* lista_ready =(t_list_ready*) list_get(lista_colas_ready,pcb->prioridad_actual); //revisar. Que sucede si nos da un pid no contemplado en la lista de colas.
+                lista_ready=worst_cola_ready;
+            }
+            else{
+                lista_ready =(t_list_ready*) list_get(lista_colas_ready,pcb->prioridad_actual); //revisar. Que sucede si nos da un pid no contemplado en la lista de colas.
+            }  
+            
             pthread_mutex_lock(&lista_ready->mutex);
             list_add(lista_ready->lista, pcb);
             pthread_mutex_unlock(&lista_ready->mutex);
             log_info(logger, "<PID: %d> agregado a COLA_READY: < %d - %s >", pcb->pid, lista_ready->prioridad, algoritmo_a_string(lista_ready->algoritmo));
+            break;
         }
         default:
             break;

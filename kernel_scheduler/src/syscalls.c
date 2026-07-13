@@ -81,27 +81,7 @@ void manejar_mutex_unlock(t_cpu* cpu) {
 }
 
 
-void manejar_mem_alloc(t_cpu* cpu){
-    t_pcb *pcb_actual = cpu->pcb_ejecutando;
-    if (pcb_actual == NULL) {
-        log_error(logger, "CPU %d envió INIT_PROC pero no tiene PCB ejecutando", cpu->id_cpu);
-        return;
-    }
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
-
-    if (list_size(valores) < 2) {
-        log_error(logger, "INIT_PROC inválido: faltan parámetros");
-        list_destroy_and_destroy_elements(valores, free);
-        return;
-    }
-
-    int id_segmento = *(int *)list_get(valores, 0);
-    int size_segmento= *((int *)list_get(valores, 1));
-
-    syscall_mem_alloc(cpu,id_segmento,size_segmento);
-
-    list_destroy_and_destroy_elements(valores, free);
-}void manejar_mem_alloc(t_cpu* cpu) {
+void manejar_mem_alloc(t_cpu* cpu) {
     t_list* valores = recibir_paquete(cpu->socket_dispatch);
 
     if (list_size(valores) < 2) {
