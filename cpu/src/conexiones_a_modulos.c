@@ -326,6 +326,9 @@ void devolver_motivo_interrupcion_a_ks(int motivo_de_interrupcion){
         destruir_paquete(paquete);
         break;
     }
+    case INTERRUPT_SYSCALL: {
+        enviar_cod_op(socket_conexion_kernel_scheduler,INTERRUPT_SYSCALL);
+    }
     default:
         break;
     }
