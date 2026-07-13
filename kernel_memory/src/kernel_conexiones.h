@@ -70,9 +70,6 @@ void log_resultado_creacion_segmento(
     t_log* logger
 );
 
-void responder_creacion_segmento(
-    int socket_scheduler,
-    t_rta_creacion_segmento resultado
-);
+void responder_creacion_segmento(int socket_scheduler, int pid, t_rta_creacion_segmento resultado);
 
 #endif

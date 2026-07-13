@@ -147,7 +147,7 @@ typedef enum
     OP_KS_KM_CREATE_SEGMENT_REQUEST, // paquete = [id_segmento, size_segmento, id_proceso]
     OP_KM_KS_CREATE_SEGMENT_DONE,
     OP_KM_KS_CREATE_SEGMENT_FAIL,
-    OP_KM_KS_CREATE_SEGMENT_RESP,    // Paquete = [t_rta_creacion_segmento] (un num)
+
     //KS solciita liberacion de Segmento
     OP_KS_KM_FREE_SEGMENT_REQUEST, // paquete = [id_segmento, id_proceso]
     OP_KM_KS_FREE_SEGMENT_DONE, // paquete = [id_segmento, id_proceso]

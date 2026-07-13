@@ -219,21 +219,12 @@ void log_resultado_creacion_segmento(t_rta_creacion_segmento resultado, int id_p
     }
 }
 
-void responder_creacion_segmento(
-    int socket_scheduler,
-    t_rta_creacion_segmento resultado
-) {
-    t_paquete* respuesta = crear_paquete(
-        OP_KM_KS_CREATE_SEGMENT_RESP,
-        crear_buffer()
-    );
-
-    agregar_a_paquete(
-        respuesta,
-        &resultado,
-        sizeof(t_rta_creacion_segmento)
-    );
-
+void responder_creacion_segmento(int socket_scheduler, int pid, t_rta_creacion_segmento resultado) {
+    op_code codigo_respuesta = resultado == KM_SEGMENTO_OK ? OP_KM_KS_CREATE_SEGMENT_DONE : OP_KM_KS_CREATE_SEGMENT_FAIL;
+    
+    t_paquete* respuesta = crear_paquete(codigo_respuesta, crear_buffer());
+   
+    agregar_a_paquete(respuesta, &pid, sizeof(int));
     enviar_paquete(respuesta, socket_scheduler);
     destruir_paquete(respuesta);
 }
@@ -311,9 +302,9 @@ void* atender_kernel_scheduler(void* args) {
             case OP_KS_KM_CREATE_SEGMENT_REQUEST: {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
 
-                int id_segmento = *((int*) list_get(paquete_data, 0));
-                int size_segmento = *((int*) list_get(paquete_data, 1));
-                int id_proceso = *((int*) list_get(paquete_data, 2));
+                int id_proceso = *(int*)list_get(paquete_data, 0);
+                int id_segmento = *(int*)list_get(paquete_data, 1);
+                int size_segmento = *(int*)list_get(paquete_data, 2);
 
                 t_rta_creacion_segmento resultado = 
                     crear_segmento_a_proceso(id_segmento, size_segmento, id_proceso);
@@ -324,16 +315,15 @@ void* atender_kernel_scheduler(void* args) {
 
                 log_resultado_creacion_segmento(resultado, id_proceso, id_segmento, size_segmento, logger);
 
-                responder_creacion_segmento(socket_conexion, resultado);
-
+                responder_creacion_segmento(socket_conexion, id_proceso, resultado);
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
             case OP_KS_KM_FREE_SEGMENT_REQUEST: {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
 
-                int id_segmento = *((int*) list_get(paquete_data, 0));
-                int id_proceso = *((int*) list_get(paquete_data, 1));
+                int id_proceso = *(int*)list_get(paquete_data, 0);
+                int id_segmento = *(int*)list_get(paquete_data, 1);
 
                 t_rta_eliminacion_segmento resultado =
                     eliminar_segmento_de_proceso(id_segmento, id_proceso);
@@ -348,8 +338,9 @@ void* atender_kernel_scheduler(void* args) {
                     log_error(logger, "PID: %d - No existe el segmento %d", id_proceso, id_segmento);
                 }
 
-                t_paquete* respuesta = crear_paquete(OP_KM_KS_DELETE_SEGMENT_RESP, crear_buffer());
-                agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_eliminacion_segmento));
+                op_code codigo_respuesta = resultado == KM_DELETE_SEGMENTO_OK ? OP_KM_KS_FREE_SEGMENT_DONE : OP_KM_KS_FREE_SEGMENT_FAIL;
+                t_paquete* respuesta = crear_paquete(codigo_respuesta, crear_buffer());
+                agregar_a_paquete(respuesta, &id_proceso, sizeof(int));
                 enviar_paquete(respuesta, socket_conexion);
                 destruir_paquete(respuesta);
 
@@ -426,16 +417,23 @@ void* atender_kernel_scheduler(void* args) {
 
                 t_acceso_memory_resultado resultado = write_in_memory(pid, dir_logica, size_a_escribir, contenido, logger);
 
+                op_code codigo_respuesta;
+
                 if (resultado == MEMORY_ACCESS_OK) {
-                    enviar_cod_op(socket_conexion, OP_KM_KS_MEMORY_WRITE_DONE);
+                    codigo_respuesta = OP_KM_KS_MEMORY_WRITE_DONE;
                 }
                 else if (resultado == MEMORY_ACCESS_SEG_FAULT) {
-                    enviar_cod_op(socket_conexion, OP_KM_KS_SEG_FAULT);
+                    codigo_respuesta = OP_KM_KS_SEG_FAULT;
                 }
                 else {
-                    enviar_cod_op(socket_conexion, OP_KM_KS_MEMORY_ERROR);
+                    codigo_respuesta = OP_KM_KS_MEMORY_ERROR;
                 }
 
+                t_paquete* respuesta = crear_paquete(codigo_respuesta, crear_buffer());
+                agregar_a_paquete(respuesta, &pid, sizeof(int));
+                enviar_paquete(respuesta, socket_conexion);
+                destruir_paquete(respuesta);
+                
                 list_destroy_and_destroy_elements(paquete_escritura, free);
                 break;
             }
@@ -596,14 +594,7 @@ void* atender_memory_stick(void* args) {
                 new_memory_stick->base_fisica
             );
 
-            t_paquete* paquete = crear_paquete(OP_KM_KS_NEW_STICK_MEMORY, crear_buffer());
-            agregar_a_paquete(paquete, &size_memory, sizeof(int));
-            if (socket_conexion_scheduler != -1) {
-                enviar_paquete(paquete, socket_conexion_scheduler);
-            } else {
-                log_warning(logger, "No se notificó al Kernel Scheduler: aún no está conectado");
-            }
-            destruir_paquete(paquete);
+            enviar_cod_op(socket_conexion_scheduler, OP_KM_KS_NEW_STICK_MEMORY);//CHEQUEAR
 
             // Paso 7 de la estrategia: avisar a todas las CPU ya conectadas
             notificar_nuevo_stick_a_cpus_conectadas(new_memory_stick, logger);

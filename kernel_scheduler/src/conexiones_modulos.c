@@ -231,31 +231,27 @@ void *atender_io(void *arg)
             list_destroy_and_destroy_elements(paquete_data, free);
             break;
         }
-        case OP_IO_KS_STDIN_RESP:
-        {
-            t_list* paquete_data=recibir_paquete(socket_io);
-            int pid=*(int*)list_get(paquete_data,0);
-            t_pcb* pcb= io->pcb_bloqueado;
-            char* texto=(char*)list_get(paquete_data,1);
+        case OP_IO_KS_STDIN_RESP: {
+            t_list* paquete_data = recibir_paquete(socket_io);
+            t_pcb* pcb = io->pcb_bloqueado;
+            void* texto = list_get(paquete_data, 0);
+            t_syscall* syscall = pcb->syscall;
+            t_syscall_stdin_args* args = syscall->syscall_args;
 
-            //log_obligatorio_6
-            log_info(logger, "## PID: <%d> - Finalizo IO_STDIN y Pasa a READY/ READY_SUSPENDED", pcb->pid);
-
-            t_syscall* syscall = (t_syscall*)io->pcb_bloqueado->syscall;
-            t_syscall_stdin_args* args = (t_syscall_stdin_args*) syscall->syscall_args;//necesario para obtener la dir_fisica.
+            log_info(logger, "## PID: <%d> - Finalizó IO_STDIN", pcb->pid);
 
             t_paquete* paquete = crear_paquete(OP_KS_KM_MEMORY_WRITE_REQUEST, crear_buffer());
-            agregar_a_paquete(paquete, &(args->pid), sizeof(int));
-            agregar_a_paquete(paquete, texto, string_length(texto) + 1);//+1 para agregar el /0
-            agregar_a_paquete(paquete, &(args->dir_fisica), sizeof(int));
-            enviar_paquete(paquete, conexion_memoria);
+            agregar_a_paquete(paquete, &args->pid, sizeof(int));
+            agregar_a_paquete(paquete, &args->dir_fisica, sizeof(int));
+            agregar_a_paquete(paquete, &args->size, sizeof(int));
+            agregar_a_paquete(paquete, texto, args->size);
+            enviar_paquete(paquete, conexion_memoria); //[pid, dirección, tamaño, contenido]
+            destruir_paquete(paquete);
+
             list_destroy_and_destroy_elements(paquete_data, free);
-            //no pedimos desbloqueo por que aun falta cosas en KM
             set_io_libre(io);
-    
             break;
         }
-
         case OP_IO_KS_STDOUT_DONE:{
             t_list* paquete_data=recibir_paquete(socket_io);
             //int pid=*(int*)list_get(paquete_data,0);
@@ -323,10 +319,14 @@ void* atender_kernel_memory (void* arg){
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
+                
+                t_syscall_destroy(pcb->syscall);
+
                 pcb->syscall=NULL;
                 desbloquear_proceso(pcb);
             
                 list_destroy_and_destroy_elements(paquete_data,free);
+                break;
             }
             
             case OP_KM_KS_CREATE_SEGMENT_DONE:{
@@ -346,11 +346,29 @@ void* atender_kernel_memory (void* arg){
                 list_destroy_and_destroy_elements(paquete_data,free);
                 break;
             }
+            case OP_KM_KS_SEG_FAULT: {
+                t_list* paquete_data = recibir_paquete(conexion_memoria);
+                int pid = *(int*)list_get(paquete_data, 0);
+                t_pcb* pcb = get_pcb_por_id(pid);
+                log_error(logger, "PID %d finalizado por SEG_FAULT", pid);
+                terminar_proceso(pcb);
+                list_destroy_and_destroy_elements(paquete_data, free);
+                break;
+            }
             case OP_KM_KS_NEW_STICK_MEMORY:{
                 solicitar_desuspension_a_km();
                 break;
             }
-             case OP_KM_KS_FREE_SEGMENT_DONE:{
+            case OP_KM_KS_MEMORY_ERROR: {
+                t_list* paquete_data = recibir_paquete(conexion_memoria);
+                int pid = *(int*)list_get(paquete_data, 0);
+                t_pcb* pcb = get_pcb_por_id(pid);
+                log_error(logger, "Error de memoria para PID %d", pid);
+                terminar_proceso(pcb);
+                list_destroy_and_destroy_elements(paquete_data, free);
+                break;
+            }
+            case OP_KM_KS_FREE_SEGMENT_DONE:{
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
@@ -359,6 +377,15 @@ void* atender_kernel_memory (void* arg){
 
                 solicitar_desuspension_a_km();
               
+                break;
+            }
+            case OP_KM_KS_FREE_SEGMENT_FAIL: {
+                t_list* paquete_data = recibir_paquete(conexion_memoria);
+                int pid = *(int*)list_get(paquete_data, 0);
+                t_pcb* pcb = get_pcb_por_id(pid);
+                log_error(logger, "Kernel Memory no pudo eliminar un segmento del PID %d", pid);
+                terminar_proceso(pcb);
+                list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
             case OP_KM_KS_UNSUSPEND_PROCESS_DONE:{
