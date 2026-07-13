@@ -773,7 +773,7 @@ void solicitar_desuspension_a_km(void){
     if(list_is_empty(lista_procesos_susp)) return;
     log_info(logger, "ST_SCHEDULER: Solicitando desuspensión a Kernel Memory");
     t_pcb* pcb =list_get(lista_procesos_susp,0);
-    t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
+    t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPEND_PROCESS_REQUEST,crear_buffer());
     agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
     enviar_paquete(paquete,conexion_memoria) ;
     destruir_paquete(paquete);
@@ -793,6 +793,6 @@ void manejar_compactacion (){
         
     }
     pthread_mutex_lock(&mutex_enviar_compact_ready);
-    enviar_cod_op(conexion_memoria,OP_KS_KM_COMPACT_MEMORY_READY);
+    enviar_cod_op(conexion_memoria,OP_KS_KM_COMPACTATION_READY);
 
 }

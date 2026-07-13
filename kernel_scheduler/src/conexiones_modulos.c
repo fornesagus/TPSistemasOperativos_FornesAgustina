@@ -98,13 +98,7 @@ void *atender_cpu(void *arg)
                 break;
             }
             
-        //CONFIRMACIONES DE INTERRUPCIONES 
-            
-        case OP_CPU_KS_INTERRUPT_SYSCALL:{
-                log_info(logger, "CPU %d interrumpido por ejecutar SYSCALL, proceso PID <%d> ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
-                interrumpir_cpu(cpu);
-                break;
-            }
+        //CONFIRMACIONES DE INTERRUPCIONES
     
             case OP_CPU_KS_INTERRUPT_QUANTUM:{
                 log_info(logger, "CPU %d interrumpido por quantum,proceso PID <%d> ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
@@ -250,7 +244,7 @@ void *atender_io(void *arg)
             t_syscall* syscall = (t_syscall*)io->pcb_bloqueado->syscall;
             t_syscall_stdin_args* args = (t_syscall_stdin_args*) syscall->syscall_args;//necesario para obtener la dir_fisica.
 
-            t_paquete* paquete = crear_paquete(OP_KS_KM_WRITE, crear_buffer());
+            t_paquete* paquete = crear_paquete(OP_KS_KM_MEMORY_WRITE_REQUEST, crear_buffer());
             agregar_a_paquete(paquete, &(args->pid), sizeof(int));
             agregar_a_paquete(paquete, texto, string_length(texto) + 1);//+1 para agregar el /0
             agregar_a_paquete(paquete, &(args->dir_fisica), sizeof(int));
@@ -313,7 +307,7 @@ void* atender_kernel_memory (void* arg){
 
         switch (cod_op) 
         {
-            case OP_KM_KS_READ_RESP:{ //respuesta de pedido de lectura provocado por syscall stdout.
+            case OP_KM_KS_MEMORY_READ_RESP:{ //respuesta de pedido de lectura provocado por syscall stdout.
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 char* valor_leido=(char*)list_get(paquete_data,0); 
@@ -335,7 +329,7 @@ void* atender_kernel_memory (void* arg){
                 list_destroy_and_destroy_elements(paquete_data,free);
             }
             
-            case OP_KM_KS_SEGMENT_CREATE_DONE:{
+            case OP_KM_KS_CREATE_SEGMENT_DONE:{
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
@@ -344,7 +338,7 @@ void* atender_kernel_memory (void* arg){
                 list_destroy_and_destroy_elements(paquete_data,free);
                 break;
             }
-            case OP_KM_KS_SEGMENT_CREATE_FAIL:{
+            case OP_KM_KS_CREATE_SEGMENT_FAIL:{
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
@@ -356,7 +350,7 @@ void* atender_kernel_memory (void* arg){
                 solicitar_desuspension_a_km();
                 break;
             }
-             case OP_KM_KS_MEM_FREE_DONE:{
+             case OP_KM_KS_FREE_SEGMENT_DONE:{
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
@@ -380,10 +374,10 @@ void* atender_kernel_memory (void* arg){
                 //revisar,preguntar qu se hace;
                 break;
             }
-            case OP_KM_KS_COMPACT_MEMORY_REQUEST:{
+            case OP_KM_KS_COMPACTATION_REQUEST:{
                 manejar_compactacion();
             }
-            case OP_KM_KS_COMPACT_MEMORY_DONE:{
+            case OP_KM_KS_COMPACTATION_DONE:{
                 //liberamos todas las cpus
                 pthread_mutex_lock(&mutex_lista_cpu);
                 for (int i = 0; i < list_size(cpus_conectadas); i++)

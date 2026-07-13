@@ -5,6 +5,7 @@ extern t_list* lista_de_sticks;
 extern sem_t sem_lista_de_sticks;
 extern int socket_conexion_kernel_memory;
 extern int socket_conexion_kernel_scheduler;
+extern int index_de_stick;
 
 
 void* conexion_kernel_memory (void* args) {
@@ -148,14 +149,20 @@ void* conexion_kernel_memory (void* args) {
     int socket = crear_conexion(ip,puerto,logger);
     if(socket == -1){
         log_error(logger, "No se pudo conectar a SOCKET ");
-        return -1;
+        free(ip);
+        free(puerto);
+        return NULL;
+        
+        
+        
     }
-    log_info(logger,"=======SE CONECTO EL STICK %d de tamanio: %d =========", indice, stick_actual->tamanio);
+    log_info(logger,"=======SE CONECTO EL STICK: %d de tamanio: %d =========", stick_actual->index, stick_actual->tamanio);
     stick_actual->socket = socket;
     stick_actual->activo = true;
     free(ip);
     free(puerto);
-    return 1;
+    return NULL;
+    
 
 }*/
 
@@ -184,7 +191,7 @@ int conectar_servidor_stick(info_server* stick_actual) {
         return -1;
     }
 
-    t_paquete* paquete = crear_paquete(OP_CPU_MS_REGISTER, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_MS_REGISTER, crear_buffer());
     agregar_a_paquete(paquete, &id_cpu, sizeof(int));
     enviar_paquete(paquete, socket);
     destruir_paquete(paquete);

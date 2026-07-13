@@ -111,7 +111,7 @@ t_rta_creacion_segmento manejar_compactacion(int socket_scheduler, int id_proces
 
 bool solicitar_desalojo_para_compactacion(int socket_scheduler, int id_proceso, t_log* logger) {
     t_paquete* paquete = crear_paquete(
-        OP_KM_KS_COMPACTACION_REQUEST,
+        OP_KM_KS_COMPACTATION_REQUEST,
         crear_buffer()
     );
 
@@ -122,7 +122,7 @@ bool solicitar_desalojo_para_compactacion(int socket_scheduler, int id_proceso, 
 
     int confirmacion = recibir_cod_op(socket_scheduler);
 
-    if (confirmacion != OP_KS_KM_COMPACTACION_READY) {
+    if (confirmacion != OP_KS_KM_COMPACTATION_READY) {
         log_error(
             logger,
             "Kernel Scheduler no confirmó desalojo para compactación. Código recibido: %d",
@@ -154,7 +154,7 @@ bool ejecutar_compactacion(t_log* logger) {
 
 
 void notificar_fin_compactacion(int socket_scheduler, t_log* logger) {
-    enviar_cod_op(socket_scheduler, OP_KM_KS_COMPACTACION_FINISHED);
+    enviar_cod_op(socket_scheduler, OP_KM_KS_COMPACTATION_DONE);
 
     log_info(logger, "Kernel Scheduler notificado de fin de compactación");
 }
@@ -329,7 +329,7 @@ void* atender_kernel_scheduler(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
-            case OP_KS_KM_DELETE_SEGMENT_REQUEST: {
+            case OP_KS_KM_FREE_SEGMENT_REQUEST: {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
 
                 int id_segmento = *((int*) list_get(paquete_data, 0));
@@ -398,7 +398,7 @@ void* atender_kernel_scheduler(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
-            case OP_KS_KM_DESUSPEND_PROCESS_REQUEST: {
+            case OP_KS_KM_UNSUSPEND_PROCESS_REQUEST: {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
 
                 int pid = *((int*) list_get(paquete_data, 0));
@@ -407,7 +407,7 @@ void* atender_kernel_scheduler(void* args) {
 
                 informar_resultado_desuspension(resultado, pid, logger);
 
-                t_paquete* respuesta = crear_paquete(OP_KM_KS_DESUSPEND_PROCESS_RESP, crear_buffer());
+                t_paquete* respuesta = crear_paquete(OP_KM_KS_UNSUSPEND_PROCESS_RESP, crear_buffer());
                 
                 agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_desuspension_proceso));
                 enviar_paquete(respuesta, socket_conexion);
@@ -416,7 +416,7 @@ void* atender_kernel_scheduler(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
-            case OP_KS_KM_MEMORY_WRITE: {
+            case OP_KS_KM_MEMORY_WRITE_REQUEST: {
                 t_list* paquete_escritura = recibir_paquete(socket_conexion);
 
                 int pid = *((int*) list_get(paquete_escritura, 0));
@@ -439,7 +439,7 @@ void* atender_kernel_scheduler(void* args) {
                 list_destroy_and_destroy_elements(paquete_escritura, free);
                 break;
             }
-            case OP_KS_KM_MEMORY_READ: {
+            case OP_KS_KM_MEMORY_READ_REQUEST: {
                 t_list* paquete_lectura = recibir_paquete(socket_conexion);
 
                 int pid = *((int*) list_get(paquete_lectura, 0));
@@ -451,7 +451,7 @@ void* atender_kernel_scheduler(void* args) {
                 t_acceso_memory_resultado resultado = read_in_memory(pid, dir_logica, size_a_leer, buffer, logger);
 
                 if (resultado == MEMORY_ACCESS_OK) {
-                    t_paquete* respuesta = crear_paquete(OP_KM_KS_READ_RESP, crear_buffer());
+                    t_paquete* respuesta = crear_paquete(OP_KM_KS_MEMORY_READ_RESP, crear_buffer());
                     agregar_a_paquete(respuesta, buffer, size_a_leer);
                     enviar_paquete(respuesta, socket_conexion);
                     destruir_paquete(respuesta);
@@ -562,7 +562,7 @@ void* atender_memory_stick(void* args) {
 
         switch (cod_op)
         {
-        case OP_MS_KM_REGISTRO: {
+        case OP_MS_REGISTER: {
             t_list* paquete_data = recibir_paquete(socket_cliente);
 
             char* ip_stick     = (char*) list_get(paquete_data, 0);
@@ -580,7 +580,7 @@ void* atender_memory_stick(void* args) {
             add_memory_stick(new_memory_stick);
             pthread_mutex_unlock(&mutex_physical_memory);
 
-            t_paquete* resp_ms = crear_paquete(OP_KM_MS_REGISTER_RESP, crear_buffer());
+            t_paquete* resp_ms = crear_paquete(OP_MS_REGISTER_RESP, crear_buffer()); //OP_MS_REGISTER_RESP, TO DO: preguntar que hace
             agregar_a_paquete(resp_ms, &new_memory_stick->id, sizeof(int));
             agregar_a_paquete(resp_ms, &new_memory_stick->base_fisica, sizeof(int));
             agregar_a_paquete(resp_ms, &new_memory_stick->size_memoria, sizeof(int));

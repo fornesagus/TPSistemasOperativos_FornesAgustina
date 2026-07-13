@@ -291,7 +291,7 @@ void syscall_mutex_unlock(t_cpu* cpu, char* nombre){
 
 void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento){
     t_pcb* pcb = cpu->pcb_ejecutando;
-    t_paquete* paquete= crear_paquete(OP_KS_KM_SEGMENT_CREATE_REQUEST,crear_buffer());
+    t_paquete* paquete= crear_paquete(OP_KS_KM_CREATE_SEGMENT_REQUEST,crear_buffer());
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     agregar_a_paquete(paquete, &id_segmento, sizeof(int));   
     agregar_a_paquete(paquete, &size_segmento, sizeof(int));   
@@ -303,7 +303,7 @@ void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento){
 void syscall_mem_free(t_cpu* cpu,int id_segmento){
 
     t_pcb* pcb = cpu->pcb_ejecutando;
-    t_paquete* paquete= crear_paquete(OP_KS_KM_SEGMENT_FREE_REQUEST,crear_buffer());
+    t_paquete* paquete= crear_paquete(OP_KS_KM_FREE_SEGMENT_REQUEST,crear_buffer());
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     agregar_a_paquete(paquete, &id_segmento, sizeof(int));    
     enviar_paquete(paquete, conexion_memoria);   

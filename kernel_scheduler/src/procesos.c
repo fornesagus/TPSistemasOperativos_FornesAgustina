@@ -204,7 +204,7 @@ void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y ca
     pthread_mutex_lock(&mutex_block);
 
     add_proceso_a_suspendidos(pcb);
-    t_paquete* paquete= crear_paquete(OP_KS_KM_SUSPENDED_PROCESS,crear_buffer());//revisar.
+    t_paquete* paquete= crear_paquete(OP_KS_KM_SUSPEND_PROCESS_REQUEST,crear_buffer());//revisar.
     agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
     enviar_paquete(paquete,conexion_memoria);
 }

@@ -219,7 +219,7 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir){
         return direccion_fisica;
     }else {
         log_error(logger,"#SEGMENT FAULT");
-        t_paquete* paquete = crear_paquete(OP_SEGMENT_FAULT, crear_buffer());
+        t_paquete* paquete = crear_paquete(1, crear_buffer());//OP_SEGMENT_FAULT, TO DO: que hace? que indica? revisar si no existe otro enum que haga lo mismo.
         agregar_a_paquete(paquete, &g_pid_actual, sizeof(uint32_t));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
@@ -253,11 +253,12 @@ info_server* lista_de_stick_filter(t_list* lista_de_sticks, int direccion_fisica
     int index = list_size(lista); // se empieza desde el ultimo
 
     while(1<=index){
-        info_server* stick_actual = list_get(lista,index-1);
+        info_server* stick_actual = (info_server* )list_get(lista,index-1);
         if(stick_actual->activo == true){
             index = 0;
         }
-        pthread_create(&stick_actual->hilo_stick, NULL, conectar_servidor_stick(index-1), NULL);
+        indice_real = index - 1;
+        pthread_create(&stick_actual->hilo_stick, NULL,conectar_servidor_stick(&(indice_real)), NULL);
         index--;
     }
 
@@ -271,12 +272,13 @@ void* leer_datos_de_memoria(info_server* stick_actual, int direccion_fisica, int
 
     int socket_conexion_stick_actual = stick_actual->socket_conexion;
 
-    t_paquete* paquete = crear_paquete(OP_MS_READ, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_MS_READ_REQUEST, crear_buffer());
 
     agregar_a_paquete(paquete, &direccion_fisica, sizeof(int));
     agregar_a_paquete(paquete, &tamanio_de_contenido, sizeof(int));
 
     enviar_paquete(paquete, socket_conexion_stick_actual);
+    
     destruir_paquete(paquete);
 
     int cod_op = recibir_cod_op(socket_conexion_stick_actual);
@@ -304,7 +306,7 @@ int escribir_datos_en_memoria(info_server* stick_actual, int direccion_fisica, v
 
     int socket_conexion_stick_actual = stick_actual->socket_conexion;
 
-    t_paquete* paquete = crear_paquete(OP_MS_WRITE, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_MS_WRITE_REQUEST, crear_buffer());
 
     agregar_a_paquete(paquete, &direccion_fisica, sizeof(int));
     agregar_a_paquete(paquete, &tamanio, sizeof(int));
@@ -315,7 +317,7 @@ int escribir_datos_en_memoria(info_server* stick_actual, int direccion_fisica, v
 
     int cod_op = recibir_cod_op(socket_conexion_stick_actual);
 
-    if (cod_op == OP_MS_WRITE_ACK) {
+    if (cod_op == OP_MS_WRITE_DONE) {
         return 0;
     }
 

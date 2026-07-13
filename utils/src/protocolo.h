@@ -63,65 +63,44 @@ typedef enum
             - _DONE → confirma operación finalizada.
             - _FAIL → la operacion fallo.
     */
+    OP_INICIAL=1, // para que inicie a partir de 1.
 
-    // KM <-> CPU
-    OP_KM_CPU_NEW_MEMORY_STICK, // paquete = [id, ip, puerto, base_fisica, size_memoria]     
+//=== KM <-> CPU ===
 
-    // Pedido de instrucciones
-    OP_CPU_KM_INSTR_REQUEST = 1,  // paquete = [PID,PC]
-    OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
+    //KM avisa existencia de un MS
+    OP_KM_CPU_NEW_MEMORY_STICK, // paquete = [id, ip, puerto, base_fisica, size_memoria]    
 
+    //CPU se identifica
     OP_CPU_KM_CPU_ID_SEND, // envia id del cpu
 
-    OP_CPU_KM_SET_CONTEXTO, // paquete = [pid, [PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ]
-    OP_KM_CPU_SET_CONTEXTO_DONE,
-
-    OP_CPU_KM_SEGMENT_REQUEST, // [base, limite]
-    OP_CPU_KM_SEGMENT_REQUEST_RESP,
-
-    // Para ver ESpacio libre
-    OP_CPU_KM_GET_FREE,
-    OP_KM_CPU_FREE_RESP,
-
-    // CPU -> MS
-    OP_CPU_MS_REGISTER, //[id_cpu]
-
-    // solicitud de contexto
+    //CPU Solicita Contexto
     OP_CPU_KM_CONTEXT_REQUEST,      // paquete = [PID]
     OP_KM_CPU_CONTEXT_REQUEST_RESP, // paquete = [ [PC,AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI] ] (todos los registros)
 
-    // envio de contexto actualizado
+    //CPU Solicita Instruccion - FETCH
+    OP_CPU_KM_INSTR_REQUEST ,  // paquete = [PID,PC]
+    OP_KM_CPU_INSTR_REQUEST_RESP, // paquete  = [instruccion]
+    
+    //CPU envia Contexto actualizado
     OP_CPU_KM_CONTEXT_UPDATE, // paquete = [pid, PC, AX, BX, CX, DX, EAX, EBX, ECX, EDX, SI, DI]
 
-    // CPU <-> KS --------------------------------------------------------
-    
-    //DISPATCH
-    OP_KS_CPU_DISPATCH, //paquete= [pid]
+    //CPU Solicita informacion de Segmento
+    OP_CPU_KM_SEGMENT_REQUEST, // [base, limite]
+    OP_CPU_KM_SEGMENT_REQUEST_RESP,
 
-    //ID del CPU
+    // Para ver ESpacio libre, TO DO: preguntar para que es.
+    OP_CPU_KM_GET_FREE,
+    OP_KM_CPU_FREE_RESP,
+
+//=== CPU <-> KS ===
+
+    //CPU se identifica a KS
     OP_CPU_KS_CPU_ID_SEND,
 
-    //INTERRUPCIONES
-
-    OP_CPU_KS_INTERRUPT_SYSCALL,//paquete = [pid] 
-    OP_CPU_KS_INTERRUPT_QUANTUM, //paquete = [pid]
-    OP_CPU_KS_INTERRUPT_PREEMTION, //paquete=[pid,pid_best]
-    OP_CPU_KS_INTERRUPT_COMPACTATION,//paquete=[pid]
-
+    //KS envia proceso a ejecutar a CPU - DISPATCH
+    OP_KS_CPU_DISPATCH, //paquete= [pid]
     
-    OP_KS_CPU_INTERRUPT_QUANTUM,//paquete = []
-    OP_KS_CPU_INTERRUPT_PREEMTION,//paquete=[pid_best]
-    OP_KS_CPU_INTERRUPT_COMPACTATION,//paquete=[]
-
-    //CPU->KM | KM->CPU PEDIR VALORES A KERNEL MEMORY
-
-    
-    OP_CPU_KM_READ_MEMORY_REQUEST,
-    OP_CPU_KM_READ_MEMORY_REQUEST_RESP,
-    OP_CPU_KM_WRITE_MEMORY_REQUEST,
-    OP_CPU_KM_WRITE_MEMORY_REQUEST_RESP,
-
-    // Para mandar sycall al KS
+    //CPU solicita Syscall.
     OP_CPU_KS_MUTEX_CREATE_REQUEST,
     OP_CPU_KS_MUTEX_LOCK_REQUEST,
     OP_CPU_KS_MUTEX_UNLOCK_REQUEST,
@@ -133,85 +112,87 @@ typedef enum
     OP_CPU_KS_INIT_PROC_REQUEST, // paquete = [programa/nombre_archivo,prioridad, pid_actual]
     OP_CPU_KS_EXIT_REQUEST,
 
+    //INTERRUPCIONES
+    OP_CPU_KS_INTERRUPT_SYSCALL,//paquete = [pid] 
+    OP_CPU_KS_INTERRUPT_QUANTUM, //paquete = [pid]
+    OP_CPU_KS_INTERRUPT_PREEMTION, //paquete=[pid,pid_best]
+    OP_CPU_KS_INTERRUPT_COMPACTATION,//paquete=[pid]
 
-    //=== KS <-> KM ===
-    OP_KM_KS_MEMORY_CORRUPTION, // Se desconectó un Memory Stick
-    OP_KM_KS_SEG_FAULT,
-    OP_KM_KS_MEMORY_ERROR,
+    OP_KS_CPU_INTERRUPT_QUANTUM,//paquete = []
+    OP_KS_CPU_INTERRUPT_PREEMTION,//paquete=[pid_best]
+    OP_KS_CPU_INTERRUPT_COMPACTATION,//paquete=[]
 
-    ///Lectura
-    OP_KS_KM_READ,// paquete = [pid, size_a_leer, dir_fisica].
-    OP_KM_KS_READ_RESP, //paquete = [pid, valor_leido].
+//=== KS <-> KM ===
+    ///KS Solicita Lectura a KM
+    OP_KS_KM_MEMORY_READ_REQUEST,// paquete = [pid, size_a_leer, dir_fisica].
+    OP_KM_KS_MEMORY_READ_RESP, //paquete = [pid, valor_leido].
 
-    /// Escritura
-    OP_KS_KM_WRITE,//paquete = [pid, texto_a_escribir, dir_fisica]
+    ///KS Solicita Escritura a KM
+    OP_KS_KM_MEMORY_WRITE_REQUEST,//paquete = [pid, texto_a_escribir, dir_fisica]
     OP_KM_KS_MEMORY_WRITE_DONE, //paquete = [pid]
 
-    // Lectura memoria
-    OP_KS_KM_MEMORY_READ,      // paquete=[pid, direccion_logica, size_a_leer] → respuesta con paquete = [datos_leidos]
-    
-    OP_KS_KM_NEW_PROCESS,      // paquete = [pid, path_proceso]
+    //KM notifica nuevo MS
     OP_KM_KS_NEW_STICK_MEMORY, // paquete = [size_memoria]
 
-    // Operaciones con procesos
-    OP_KS_KM_CREATE_SEGMENT_REQUEST, // paquete = [id_segmento, size_segmento, id_proceso]
-    OP_KM_KS_CREATE_SEGMENT_RESP,    // Paquete = [t_rta_creacion_segmento] (un num)
-    OP_KS_KM_DELETE_SEGMENT_REQUEST, // paquete = [id_segmento, id_proceso]
-    OP_KM_KS_DELETE_SEGMENT_RESP,    // paquete = [t_rta_eliminacion_segmento]
-    OP_KS_KM_FINISH_PROCESS_REQUEST, // paquete = [pid]
-    OP_KM_KS_FINISH_PROCESS_RESP,    // paquete = [t_rta_finalizacion_proceso]
+    //KM notifica a KS que un MS se desconecto
+    OP_KM_KS_MEMORY_CORRUPTION, // Se desconectó un Memory Stick
 
-    //Suspension de proceso
-    OP_KS_KM_SUSPEND_PROCESS_REQUEST, // paquete = [pid]
+    OP_KM_KS_SEG_FAULT,
+    OP_KM_KS_MEMORY_ERROR,
+   
+    //KS solicita creacion de proceso a KM
+    OP_KS_KM_NEW_PROCESS,      // paquete = [pid, path_proceso]
+
+    //KS solicita creacion de Segmento
+    OP_KS_KM_CREATE_SEGMENT_REQUEST, // paquete = [id_segmento, size_segmento, id_proceso]
+    OP_KM_KS_CREATE_SEGMENT_DONE,
+    OP_KM_KS_CREATE_SEGMENT_FAIL,
+    OP_KM_KS_CREATE_SEGMENT_RESP,    // Paquete = [t_rta_creacion_segmento] (un num)
+    //KS solciita liberacion de Segmento
+    OP_KS_KM_FREE_SEGMENT_REQUEST, // paquete = [id_segmento, id_proceso]
+    OP_KM_KS_FREE_SEGMENT_DONE, // paquete = [id_segmento, id_proceso]
+    OP_KM_KS_FREE_SEGMENT_FAIL, // paquete = [id_segmento, id_proceso]
+    OP_KM_KS_DELETE_SEGMENT_RESP,    // paquete = [t_rta_eliminacion_segmento]
+    //KS solicita finalizacion de proceso
+    OP_KS_KM_FINISH_PROCESS_REQUEST, // paquete = [pid]
+    OP_KM_KS_FINISH_PROCESS_RESP,   // paquete = [t_rta_finalizacion_proceso]
+
+    //KS solicita Suspension de proceso
+    OP_KS_KM_SUSPEND_PROCESS_REQUEST,   // paquete = [pid]
+    OP_KM_KS_SUSPEND_PROCESS_FAIL,  // paquete = [pid]
+    OP_KM_KS_SUSPEND_PROCESS_DONE,  // paquete = [pid]
     OP_KM_KS_SUSPEND_PROCESS_RESP,    // paquete = [t_rta_suspension_proceso]
 
-    //Desuspension de proceso
-    OP_KS_KM_DESUSPEND_PROCESS_REQUEST,  // paquete = [pid]
-    OP_KM_KS_DESUSPEND_PROCESS_RESP,     // paquete = [t_rta_desuspension_proceso]
+    //KS solicita Desuspension de proceso
+    OP_KS_KM_UNSUSPEND_PROCESS_REQUEST, // paquete = [pid]
+    OP_KM_KS_UNSUSPEND_PROCESS_FAIL,    // paquete = [pid]
+    OP_KM_KS_UNSUSPEND_PROCESS_DONE,    // paquete = [pid]
+    OP_KM_KS_UNSUSPEND_PROCESS_RESP,    // paquete = [t_rta_desuspension_proceso]
 
-    // Compactacion
-    OP_KM_KS_COMPACTACION_REQUEST,
-    OP_KS_KM_COMPACTACION_READY,
-    OP_KM_KS_COMPACTACION_FINISHED,
+    //Compactacion
+    OP_KM_KS_COMPACTATION_REQUEST,
+    OP_KS_KM_COMPACTATION_READY,
+    OP_KM_KS_COMPACTATION_DONE,
 
-    OP_KM_MS_REGISTER_RESP, //[id_stick, base_fisica, size_memoria]
+//=== MS GENERICOS - Lectura y Escritura (Tanto de CPU como KM)
+    OP_MS_REGISTER,
+    OP_MS_REGISTER_RESP,// de momento solo para KM
 
-    //Creacion de memoria.
-    OP_KS_KM_SEGMENT_CREATE_REQUEST,// paquete = [pid, id_segmento, size_segmento]
-    OP_KM_KS_SEGMENT_CREATE_DONE,// paquete = [pid]
-    OP_KM_KS_SEGMENT_CREATE_FAIL,//paquete = [pid]
-    OP_KM_KS_COMPACT_MEMORY_REQUEST,//paquete = [--] //KM indica a KS que quiere compactar
-    OP_KS_KM_COMPACT_MEMORY_READY,//paquete = [--] //KS indica a KM que puede compactar.
-    OP_KM_KS_COMPACT_MEMORY_DONE,//paquete = [--] //KM indica a KS que finalizo compactacion.
-    
-    //Liberacion de memoria
-    OP_KS_KM_SEGMENT_FREE_REQUEST,//paquete = [pid, id_segmento]
-    OP_KM_KS_MEM_FREE_DONE,
-
-    //desuspension de proceso
-    OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,
-    OP_KM_KS_UNSUSPEND_PROCESS_DONE,
-    OP_KM_KS_UNSUSPEND_PROCESS_FAIL,
-
-    // === MS GENERICOS - Lectura y Escritura (Tanto de CPU como KM)
-    OP_MS_WRITE,        // paquete = [dir_fisica, size_a_escribir, datos_a_escribir]
-    OP_MS_WRITE_ACK,    // escritura OK
+    OP_MS_WRITE_REQUEST,        // paquete = [dir_fisica, size_a_escribir, datos_a_escribir]
+    OP_MS_WRITE_DONE,    // escritura OK
     OP_MS_WRITE_FAIL,   // escritura fallida
 
-    OP_MS_READ,         // paquete = [dir_fisica, size_a_leer]
+    OP_MS_READ_REQUEST,         // paquete = [dir_fisica, size_a_leer]
     OP_MS_READ_RESP,    // paquete = [datos_leidos]
     OP_MS_READ_FAIL,    // lectura fallida
     
 
-    //KS <-> SWAP
+//=== KS <-> SWAP ===
     OP_SW_KS_SIZE, // paquete = [size_total_swap, size_block_swap]
-    OP_KS_KM_SUSPENDED_PROCESS,
 
-    // de MS a KM
-    OP_MS_KM_SIZE, // paquete = [size_memoria del stick] Cambiar ESTE POR EL REGISTRO
-    OP_MS_KM_REGISTRO, // paquete = [ip, puerto, size_memoria]
 
-    // IO <-> Kernel Scheduler
+//=== IO <-> Kernel Scheduler ===
+
     OP_KS_IO_STDIN, //paquete = [pid,tamanio_texto_a_obtener]
     OP_IO_KS_STDIN_RESP,//paquete = [pid,texto_obtenido]
 
@@ -223,24 +204,13 @@ typedef enum
 
     OP_IO_KS_REGISTER,
 
-    // SWAP <-> KM
+//=== SWAP <-> KM ===
     OP_SW_KM_INIT,            // paquete = [size_block_swap, size_total_swap]
     OP_KM_SW_LECTURA_BLOQUE,       // paquete = [nro_bloque]
     OP_SW_KM_LECTURA_BLOQUE_RESP,  // paquete = [datos_bloque]
     OP_KM_SW_ESCRITURA_BLOQUE,     // paquete = [nro_bloque, datos_bloque]
     OP_SW_KM_ESCRITURA_BLOQUE_ACK, // paquete = [nro_bloque]
     OP_SW_KM_SIZE,
-    // Para manejar desconecion 
-    OP_MS_DISCONNECT,
-
-  
-
-
-    // segment fault
-    OP_SEGMENT_FAULT,
-
-    // mandar pid cpu -> ks por sycall
-   
 
 
 } op_code;

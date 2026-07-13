@@ -12,7 +12,7 @@ void fn_SYCALL(t_instruccion* instruccion){
         log_info(logger, "#SYCALL POR MUTEX_CREATE#");
         t_paquete* paquete = crear_paquete(OP_CPU_KS_MUTEX_CREATE_REQUEST,crear_buffer());
         agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
-        char* parametro = list_get(instruccion->tokens,1);
+        char* parametro = (char* )list_get(instruccion->tokens,1);
         int tamParametro = strlen(parametro)+1;
         agregar_a_paquete(paquete,parametro,tamParametro);
         agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
@@ -23,7 +23,7 @@ void fn_SYCALL(t_instruccion* instruccion){
         log_info(logger, "#SYCALL POR MUTEX LOCK#");
         t_paquete* paquete = crear_paquete(OP_CPU_KS_MUTEX_LOCK_REQUEST,crear_buffer());
         agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
-        char* parametro = list_get(instruccion->tokens,1);
+        char* parametro = (char* )list_get(instruccion->tokens,1);
         int tamParametro = strlen(parametro)+1;
         agregar_a_paquete(paquete,parametro,tamParametro);
         agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
@@ -34,7 +34,7 @@ void fn_SYCALL(t_instruccion* instruccion){
         log_info(logger, "#SYCALL POR MUTEX_UNLOCK#");
         t_paquete* paquete = crear_paquete(OP_CPU_KS_MUTEX_UNLOCK_REQUEST,crear_buffer());
         agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
-        char* parametro = list_get(instruccion->tokens,1);
+        char* parametro = (char* )list_get(instruccion->tokens,1);
         int tamParametro = strlen(parametro)+1;
         agregar_a_paquete(paquete,parametro,tamParametro);
         agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
@@ -80,8 +80,8 @@ void fn_SYCALL(t_instruccion* instruccion){
         log_info(logger, "#SYCALL POR STDUOT#");
         t_paquete* paquete = crear_paquete(OP_CPU_KS_STDOUT_REQUEST,crear_buffer());
         agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
-        char* regA = list_get(instruccion->tokens,1);
-        char* regB = list_get(instruccion->tokens,2);
+        char* regA = (char* )list_get(instruccion->tokens,1);
+        char* regB = (char* )list_get(instruccion->tokens,2);
         sycall_registro registroA = convertir_registro_a_enum(regA);
         sycall_registro registroB = convertir_registro_a_enum(regB);
 
@@ -95,8 +95,8 @@ void fn_SYCALL(t_instruccion* instruccion){
         log_info(logger, "#SYCALL POR STDIN#");
         t_paquete* paquete = crear_paquete(OP_CPU_KS_STDIN_REQUEST,crear_buffer());
         agregar_a_paquete(paquete,&(instruccion->opcode),sizeof(int));
-        char* regA = list_get(instruccion->tokens,1);
-        char* regB = list_get(instruccion->tokens,2);
+        char* regA = (char* )list_get(instruccion->tokens,1);
+        char* regB = (char* )list_get(instruccion->tokens,2);
         sycall_registro registroA = convertir_registro_a_enum(regA);
         sycall_registro registroB = convertir_registro_a_enum(regB);
 
