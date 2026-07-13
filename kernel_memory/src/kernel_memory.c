@@ -38,6 +38,8 @@ int main(int argc, char* argv[]) {
     diccionario_procesos = dictionary_create();
     diccionario_programas = dictionary_create();
     physical_memory = t_physical_memory_new();
+    lista_cpus_conectadas = list_create();   // NUEVO
+
 
     swap = NULL;
     tabla_segmentos_swap = list_create();

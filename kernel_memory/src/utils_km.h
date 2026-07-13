@@ -68,7 +68,14 @@ void t_programa_destroy(t_programa* programa);
 t_physical_memory* t_physical_memory_new();
 
 
-t_memory_stick* t_memory_stick_create(int socket_conexion, int size_memoria, int base_fisica);
+
+t_memory_stick* t_memory_stick_create(
+    int socket_conexion,
+    char* ip,
+    char* puerto,
+    int size_memoria,
+    int base_fisica
+);
 
 t_physical_memory* t_physical_memory_new();
 void t_physical_memory_destroy(t_physical_memory* physical_memory);

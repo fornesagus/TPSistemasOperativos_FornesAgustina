@@ -63,7 +63,7 @@ int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
             datos_stick->tamanio
         );
 
-        enviar_cod_op(socket, OP_MS_KM_WRITE_FAIL);
+        enviar_cod_op(socket, OP_MS_WRITE_FAIL);
         list_destroy_and_destroy_elements(paquete_data, free);
         return -1;
     }
@@ -78,7 +78,7 @@ int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
 
     log_info(datos_stick->logger, "## Escritura de %d bytes", size);
 
-    enviar_cod_op(socket, OP_MS_KM_WRITE_ACK);
+    enviar_cod_op(socket, OP_MS_WRITE_ACK);
 
     list_destroy_and_destroy_elements(paquete_data, free);
     return 0;
@@ -101,7 +101,7 @@ int atender_read_memory_stick(int socket, t_memory_stick_datos* datos_stick)
             datos_stick->tamanio
         );
 
-        enviar_cod_op(socket, OP_MS_KM_READ_FAIL);
+        enviar_cod_op(socket, OP_MS_READ_FAIL);
         list_destroy_and_destroy_elements(paquete_data, free);
         return -1;
     }
@@ -118,7 +118,7 @@ int atender_read_memory_stick(int socket, t_memory_stick_datos* datos_stick)
 
     log_info(datos_stick->logger, "## Lectura de %d bytes", size);
 
-    t_paquete* respuesta = crear_paquete(OP_MS_KM_READ_RESP, crear_buffer());
+    t_paquete* respuesta = crear_paquete(OP_MS_READ_RESP, crear_buffer());
     agregar_a_paquete(respuesta, datos_leidos, size);
     enviar_paquete(respuesta, socket);
     destruir_paquete(respuesta);
@@ -150,14 +150,13 @@ void* atender_kernel_memory(void* args)
 
         switch (cod_op)
         {
-            case OP_KM_MS_MEMORY_WRITE:
+            case OP_MS_WRITE:
                 atender_write_memory_stick(socket_cliente, datos_stick);
                 break;
 
-            case OP_KM_MS_READ:
+            case OP_MS_READ:
                 atender_read_memory_stick(socket_cliente, datos_stick);
                 break;
-
             default:
                 log_warning(datos_stick->logger, "Operación desconocida desde Kernel Memory: %d", cod_op);
                 break;
@@ -189,14 +188,13 @@ void* atender_cliente(void* args)
 
         switch (cod_op)
         {
-            case OP_KM_MS_MEMORY_WRITE:
+            case OP_MS_WRITE:
                 atender_write_memory_stick(socket_cliente, datos_stick);
                 break;
 
-            case OP_KM_MS_READ:
+            case OP_MS_READ:
                 atender_read_memory_stick(socket_cliente, datos_stick);
                 break;
-
             default:
                 log_warning(
                     datos_stick->logger,
@@ -253,7 +251,10 @@ int main(int argc, char *argv[])
 
     char *ip_memoria = config_get_string_value(config, "IP_MEMORIA");
     char *puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
+
     char *puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
+    char *ip_escucha = config_get_string_value(config, "IP_ESCUCHA"); // PARA CONEXIÓN CON CPU
+
     
 
     log_info(logger, "Iniciando Memory Stick...");
@@ -275,11 +276,13 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // le envia su tamaño al KM
-    t_paquete *paquete_size = crear_paquete(OP_MS_KM_SIZE, crear_buffer());
-    agregar_a_paquete(paquete_size, &tamanio, sizeof(int));
-    enviar_paquete(paquete_size, conexion_memoria);
-    destruir_paquete(paquete_size);
+    //Cuando se crea un Memory Stick, se "Registra" ante el KM
+    t_paquete *paquete_registro = crear_paquete(OP_MS_KM_REGISTRO, crear_buffer());
+    agregar_a_paquete(paquete_registro, ip_escucha, strlen(ip_escucha) + 1);
+    agregar_a_paquete(paquete_registro, puerto_escucha, strlen(puerto_escucha) + 1);
+    agregar_a_paquete(paquete_registro, &tamanio, sizeof(int));
+    enviar_paquete(paquete_registro, conexion_memoria);
+    destruir_paquete(paquete_registro);
 
     // Recibe rta del KM con los datos de su registro. Necesita conocer su base para funciones futuras
     recibir_datos_registro(conexion_memoria, datos_stick); 

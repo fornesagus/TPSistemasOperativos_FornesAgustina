@@ -316,7 +316,7 @@ void syscall_init_proc(t_cpu* cpu, char* nombre_archivo, int prioridad){
     t_pcb *nuevo_pcb = crear_pcb(nombre_archivo, prioridad);
     register_pcb(nuevo_pcb);
     //log_obligatorio_3
-    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
+    log_info(logger, "## PID:<%d> - Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
     avisar_creacion_proceso_a_memoria(nuevo_pcb);
 
     pthread_mutex_lock(&mutex_new);

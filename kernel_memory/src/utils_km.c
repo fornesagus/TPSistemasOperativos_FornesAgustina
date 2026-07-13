@@ -57,13 +57,20 @@ t_segmento* t_segmento_create(int id_segmento,int id_proceso, int size, int base
     return segmento;
 }
 
-t_memory_stick* t_memory_stick_create(int socket_conexion,int size_memoria,int base_fisica) {
+t_memory_stick* t_memory_stick_create(int socket_conexion, char* ip, char* puerto, int size_memoria, int base_fisica) {
     t_memory_stick* new_memory_stick = malloc(sizeof(t_memory_stick));
+
     new_memory_stick->id = siguiente_id_stick_memory;
     siguiente_id_stick_memory++;
+
     new_memory_stick->socket_conexion = socket_conexion;
+
+    new_memory_stick->ip = strdup(ip);
+    new_memory_stick->puerto = strdup(puerto);
+
     new_memory_stick->size_memoria = size_memoria;
     new_memory_stick->base_fisica = base_fisica;
+
     return new_memory_stick;
 }
 
@@ -583,12 +590,7 @@ int copiar_segmento_a_swap(t_segmento* segmento, t_list* bloques, t_log* logger)
         return -1;
     }
 
-    t_acceso_memory_resultado lectura = read_physical_memory(
-        segmento->base_fisica,
-        segmento->size,
-        buffer_segmento,
-        logger
-    );
+    t_acceso_memory_resultado lectura = read_physical_memory(segmento->base_fisica, segmento->size, buffer_segmento, logger);
 
     if(lectura != MEMORY_ACCESS_OK) {
         free(buffer_segmento);
@@ -1016,10 +1018,11 @@ void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
 
 //LECTURA y ESCRITURA MEMORIA EN MEMORY STICKS
 //offset_stick nos puede llegar a servir para saber cuánto espacio queda dentro del stick
+//Manejan lo del cruce de stick
 
 int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_datos, int size)
 {
-    t_paquete* paquete = crear_paquete(OP_KM_MS_MEMORY_WRITE, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_MS_WRITE, crear_buffer());
 
     agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
     agregar_a_paquete(paquete, &size, sizeof(int));
@@ -1030,7 +1033,7 @@ int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_da
 
     int cod_respuesta = recibir_cod_op(stick->socket_conexion);
 
-    if (cod_respuesta == OP_MS_KM_WRITE_ACK) {
+    if (cod_respuesta == OP_MS_WRITE_ACK) {
         return 0;
     }
 
@@ -1040,7 +1043,7 @@ int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_da
 
 int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_salida, int size)
 {
-    t_paquete* paquete = crear_paquete(OP_KM_MS_READ, crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_MS_READ, crear_buffer());
 
     agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
     agregar_a_paquete(paquete, &size, sizeof(int));
@@ -1050,7 +1053,7 @@ int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_sal
 
     int cod_respuesta = recibir_cod_op(stick->socket_conexion);
 
-    if (cod_respuesta != OP_MS_KM_READ_RESP) {
+    if (cod_respuesta != OP_MS_READ_RESP) {
         return -1;
     }
 

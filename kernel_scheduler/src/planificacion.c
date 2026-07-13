@@ -97,7 +97,10 @@ void *planificador_corto_plazo(void *arg){
                     t_paquete* paquete= crear_paquete(OP_KS_CPU_INTERRUPT_PREEMTION,crear_buffer());
                     agregar_a_paquete(paquete,& worst_cpu->pcb_ejecutando->pid,sizeof(int));
                     enviar_paquete(paquete,worst_cpu->socket_interrupt);
-                    
+                    log_info(logger, "ST_SCHEDULER: Interrumpiendo PID %d (prioridad %d) en CPU %d",
+                             worst_cpu->pcb_ejecutando->pid,
+                             worst_cpu->pcb_ejecutando->prioridad_actual,
+                             worst_cpu->id_cpu);
                     //lo siguiente se hara cuando el proceso confirme bloqueo;
                 }
             }
@@ -195,6 +198,7 @@ void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     enviar_paquete(paquete, cpu->socket_dispatch);
     destruir_paquete(paquete);
+    log_info(logger, "ST_SCHEDULER: Se envió dispatch a CPU %d para ejecutar PID <%d>", cpu->id_cpu, pcb->pid);
 }
 
 t_cpu* get_cpu_por_pid(int pid){
@@ -767,6 +771,7 @@ t_cpu* get_cpu_with_worst_exec(void)
 
 void solicitar_desuspension_a_km(void){
     if(list_is_empty(lista_procesos_susp)) return;
+    log_info(logger, "ST_SCHEDULER: Solicitando desuspensión a Kernel Memory");
     t_pcb* pcb =list_get(lista_procesos_susp,0);
     t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPENDED_PROCESS_REQUEST,crear_buffer());
     agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
