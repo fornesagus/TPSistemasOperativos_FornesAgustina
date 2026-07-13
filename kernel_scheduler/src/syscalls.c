@@ -5,41 +5,81 @@
 #include "planificacion.h"
 
 //Funciones de manejo de syscalls
-void manejar_mutex_create(t_cpu *cpu)
-{
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
-    char *nombre = strdup((char *)list_get(valores, 1));
+void manejar_mutex_create(t_cpu* cpu) {
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
 
-    syscall_mutex_create(cpu,nombre);
-    
-    free(nombre);
-    list_destroy_and_destroy_elements(valores, free);
-}
-void manejar_mutex_lock(t_cpu *cpu)
-{
-    //t_pcb *pcb = cpu->pcb_ejecutando; //no se usa
+    if (list_size(valores) < 1) {
+        log_error(logger, "MUTEX_CREATE inválido: falta el nombre del mutex");
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
 
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
-    char *nombre = strdup((char *)list_get(valores, 1));
+    t_pcb* pcb = cpu->pcb_ejecutando;
 
-    syscall_mutex_lock(cpu,nombre);
-    
-    free(nombre);
-    list_destroy_and_destroy_elements(valores, free);
-}
+    if (pcb == NULL) {
+        log_error(logger, "CPU %d pidió MUTEX_CREATE pero no tenía PCB ejecutando", cpu->id_cpu);
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
 
-void manejar_mutex_unlock(t_cpu *cpu)
-{
-    //t_pcb *pcb = cpu->pcb_ejecutando; //no se usa
+    char* nombre = strdup((char*)list_get(valores, 0));
 
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
-    char *nombre = strdup((char *)list_get(valores, 1));
-
-    syscall_mutex_unlock(cpu,nombre);
+    syscall_mutex_create(cpu, nombre);
 
     free(nombre);
     list_destroy_and_destroy_elements(valores, free);
 }
+
+void manejar_mutex_lock(t_cpu* cpu) {
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
+
+    if (list_size(valores) < 1) {
+        log_error(logger, "MUTEX_LOCK inválido: falta el nombre del mutex");
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
+
+    t_pcb* pcb = cpu->pcb_ejecutando;
+
+    if (pcb == NULL) {
+        log_error(logger, "CPU %d pidió MUTEX_LOCK pero no tenía PCB ejecutando", cpu->id_cpu);
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
+
+    char* nombre = strdup((char*)list_get(valores, 0));
+
+    syscall_mutex_lock(cpu, nombre);
+
+    free(nombre);
+    list_destroy_and_destroy_elements(valores, free);
+}
+
+void manejar_mutex_unlock(t_cpu* cpu) {
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
+
+    if (list_size(valores) < 1) {
+        log_error(logger, "MUTEX_UNLOCK inválido: falta el nombre del mutex");
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
+
+    t_pcb* pcb = cpu->pcb_ejecutando;
+
+    if (pcb == NULL) {
+        log_error(logger, "CPU %d pidió MUTEX_UNLOCK pero no tenía PCB ejecutando", cpu->id_cpu);
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
+
+    char* nombre = strdup((char*)list_get(valores, 0));
+
+    syscall_mutex_unlock(cpu, nombre);
+
+    free(nombre);
+    list_destroy_and_destroy_elements(valores, free);
+}
+
 
 void manejar_mem_alloc(t_cpu* cpu){
     t_pcb *pcb_actual = cpu->pcb_ejecutando;
@@ -49,18 +89,43 @@ void manejar_mem_alloc(t_cpu* cpu){
     }
     t_list *valores = recibir_paquete(cpu->socket_dispatch);
 
-    if (list_size(valores) < 3) {
+    if (list_size(valores) < 2) {
         log_error(logger, "INIT_PROC inválido: faltan parámetros");
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
+
     int id_segmento = *(int *)list_get(valores, 0);
     int size_segmento= *((int *)list_get(valores, 1));
 
     syscall_mem_alloc(cpu,id_segmento,size_segmento);
 
     list_destroy_and_destroy_elements(valores, free);
+}void manejar_mem_alloc(t_cpu* cpu) {
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
+
+    if (list_size(valores) < 2) {
+        log_error(logger, "MEM_ALLOC inválido: faltan parámetros");
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
+
+    t_pcb* pcb = cpu->pcb_ejecutando;
+
+    if (pcb == NULL) {
+        log_error(logger, "CPU %d pidió MEM_ALLOC pero no tenía PCB ejecutando", cpu->id_cpu);
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
+
+    int id_segmento = *(int*)list_get(valores, 0);
+    int size_segmento = *(int*)list_get(valores, 1);
+
+    syscall_mem_alloc(cpu, id_segmento, size_segmento);
+
+    list_destroy_and_destroy_elements(valores, free);
 }
+
 void manejar_mem_free(t_cpu* cpu){
     t_pcb *pcb_actual = cpu->pcb_ejecutando;
     if (pcb_actual == NULL) {
@@ -69,11 +134,12 @@ void manejar_mem_free(t_cpu* cpu){
     }
     t_list *valores = recibir_paquete(cpu->socket_dispatch);
 
-    if (list_size(valores) < 2) {
+    if (list_size(valores) < 1) {
         log_error(logger, "INIT_PROC inválido: faltan parámetros");
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
+
     int id_segmento = *(int *)list_get(valores, 0);
 
     syscall_mem_free(cpu,id_segmento);
@@ -81,79 +147,87 @@ void manejar_mem_free(t_cpu* cpu){
     list_destroy_and_destroy_elements(valores, free);
 }
 
-void manejar_sleep(t_cpu *cpu) {
-    t_pcb *pcb = cpu->pcb_ejecutando;
-    if (pcb == NULL) {
-        log_error(logger, "CPU %d pidió SLEEP pero no tenía PCB ejecutando", cpu->id_cpu); //revisar. que hacer con los datos que quedaron.
-        return;
-    }
+void manejar_sleep(t_cpu* cpu) {
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
 
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
     if (list_size(valores) < 1) {
-        log_error(logger, "SLEEP inválido: faltan parámetros");
+        log_error(logger, "SLEEP inválido: falta el tiempo");
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
-    int tiempo = *((int *)list_get(valores, 1));
-    log_info(logger, "## (%d) - Solicitó syscall: SLEEP", pcb->pid);
 
-    //interrumpir_cpu(cpu);
+    t_pcb* pcb = cpu->pcb_ejecutando;
 
-    t_syscall* syscall = syscall_sleep_create(pcb->pid,cpu->id_cpu,tiempo);
-    pcb->syscall=syscall;
-    push_pedido_cola_io(syscall,IO_SLEEP);
-
-    list_destroy_and_destroy_elements(valores, free);
-    return;
-}
-
-void manejar_stdout(t_cpu *cpu) {
-    t_pcb *pcb = cpu->pcb_ejecutando;
     if (pcb == NULL) {
-        log_error(logger, "CPU %d pidió STDOUT pero no tenía PCB ejecutando", cpu->id_cpu);
+        log_error(logger, "CPU %d pidió SLEEP pero no tenía PCB ejecutando", cpu->id_cpu);
+        list_destroy_and_destroy_elements(valores, free);
         return;
     }
 
+    int tiempo = *(int*)list_get(valores, 0);
+
+    log_info(logger, "## (%d) - Solicitó syscall: SLEEP", pcb->pid);
+
+    t_syscall* syscall = syscall_sleep_create(pcb->pid, cpu->id_cpu, tiempo);
+    pcb->syscall = syscall;
+
+    push_pedido_cola_io(syscall, IO_SLEEP);
+
+    list_destroy_and_destroy_elements(valores, free);
+}
+
+void manejar_stdout(t_cpu *cpu) {
     t_list *valores = recibir_paquete(cpu->socket_dispatch);
     if (list_size(valores) < 2) {
         log_error(logger, "STDOUT inválido: faltan parámetros");
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
+
+    t_pcb *pcb = cpu->pcb_ejecutando;
+    if (pcb == NULL) {
+        log_error(logger, "CPU %d pidió STDOUT pero no tenía PCB ejecutando", cpu->id_cpu);
+        return;
+    }
+
     int dir_fisica = *((int *)list_get(valores, 0));
     int tamanio = *((int *)list_get(valores, 1));
     log_info(logger, "## (%d) - Solicitó syscall: STDOUT", pcb->pid);
 
+    t_syscall* syscall = syscall_stdout_create(pcb->pid,cpu->id_cpu,tamanio,dir_fisica);
+    pcb->syscall = syscall;
+
     bloquear_proceso(pcb);
     liberar_cpu(cpu);
-
-    t_syscall* syscall = syscall_stdout_create(pcb->pid,cpu->id_cpu,tamanio,dir_fisica);
     push_pedido_cola_io(syscall,IO_STDOUT);
 
     list_destroy_and_destroy_elements(valores, free);
 }
 
 void manejar_stdin(t_cpu *cpu) {
-    t_pcb *pcb = cpu->pcb_ejecutando;
-    if (pcb == NULL) {
-        log_error(logger, "CPU %d pidió STDIN pero no tenía PCB ejecutando", cpu->id_cpu);
-        return;
-    }
     t_list *valores = recibir_paquete(cpu->socket_dispatch);
     if (list_size(valores) < 2) {
         log_error(logger, "STDIN inválido: faltan parámetros");
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
+
+    t_pcb *pcb = cpu->pcb_ejecutando;
+    if (pcb == NULL) {
+        log_error(logger, "CPU %d pidió STDIN pero no tenía PCB ejecutando", cpu->id_cpu);
+        return;
+    }
+    
     int dir_fisica = *((int *)list_get(valores, 0));//base
     int tamanio = *((int *)list_get(valores, 1));
     log_info(logger, "## (%d) - Solicitó syscall: STDIN", pcb->pid);
 
+    t_syscall* syscall = syscall_stdin_create(pcb->pid, cpu->id_cpu, tamanio, dir_fisica);
+    pcb->syscall = syscall;
+
     bloquear_proceso(pcb);
     liberar_cpu(cpu);
-
-    t_syscall* syscall = syscall_stdin_create(pcb->pid,cpu->id_cpu,tamanio,dir_fisica);
-    push_pedido_cola_io(syscall,IO_STDIN);
+    push_pedido_cola_io(syscall, IO_STDIN);
 
     list_destroy_and_destroy_elements(valores, free);
     return;
@@ -161,25 +235,29 @@ void manejar_stdin(t_cpu *cpu) {
 }
 
 
-void manejar_init_proc(t_cpu *cpu) {
-    t_pcb *pcb_actual = cpu->pcb_ejecutando;
-    if (pcb_actual == NULL) {
-        log_error(logger, "CPU %d envió INIT_PROC pero no tiene PCB ejecutando", cpu->id_cpu);
-        return;
-    }
-    // El paquete que manda CPU debería tener: [path_nuevo_proceso, prioridad]
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
+void manejar_init_proc(t_cpu* cpu) {
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
 
     if (list_size(valores) < 2) {
         log_error(logger, "INIT_PROC inválido: faltan parámetros");
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
-    char *nombre_archivo = strdup((char *)list_get(valores, 0));
-    int prioridad = *((int *)list_get(valores, 1));
-    //log_obligatorio_4
-    log_info(logger, "## PID:<%d> - Solicitó syscall: INIT_PROC <%s,%d>", pcb_actual->pid,nombre_archivo,prioridad);
-    syscall_init_proc(cpu,nombre_archivo,prioridad);
+
+    t_pcb* pcb_actual = cpu->pcb_ejecutando;
+
+    if (pcb_actual == NULL) {
+        log_error(logger, "CPU %d pidió INIT_PROC pero no tenía PCB ejecutando", cpu->id_cpu);
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
+
+    char* nombre_archivo = strdup((char*)list_get(valores, 0));
+    int prioridad = *(int*)list_get(valores, 1);
+
+    log_info(logger, "## PID:<%d> - Solicitó syscall: INIT_PROC <%s,%d>", pcb_actual->pid, nombre_archivo, prioridad);
+
+    syscall_init_proc(cpu, nombre_archivo, prioridad);
 
     free(nombre_archivo);
     list_destroy_and_destroy_elements(valores, free);
@@ -300,15 +378,14 @@ void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento){
 
     //interrumpir_cpu(cpu);
 }
-void syscall_mem_free(t_cpu* cpu,int id_segmento){
 
+void syscall_mem_free(t_cpu* cpu, int id_segmento) {
     t_pcb* pcb = cpu->pcb_ejecutando;
-    t_paquete* paquete= crear_paquete(OP_KS_KM_FREE_SEGMENT_REQUEST,crear_buffer());
+    t_paquete* paquete = crear_paquete(OP_KS_KM_FREE_SEGMENT_REQUEST, crear_buffer());
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
-    agregar_a_paquete(paquete, &id_segmento, sizeof(int));    
-    enviar_paquete(paquete, conexion_memoria);   
-
-   //interrumpir_cpu(cpu);
+    agregar_a_paquete(paquete, &id_segmento, sizeof(int));
+    enviar_paquete(paquete, conexion_memoria);
+    destruir_paquete(paquete);
 }
 
 

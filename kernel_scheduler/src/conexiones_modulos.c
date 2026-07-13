@@ -72,7 +72,7 @@ void *atender_cpu(void *arg)
                 break;
             } 
             case OP_CPU_KS_MEM_FREE_REQUEST:{
-                //enviar pedido a memoria
+                manejar_mem_free(cpu);
 
                 break;
             }
