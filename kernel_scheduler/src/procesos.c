@@ -112,14 +112,13 @@ char *estado_a_string(estadoProceso estado)
 
 
 void bloquear_proceso(t_pcb* pcb){//EXEC->BLOCK. No libera la cpu
-    //enviar_cod_op(pcb->cpu->socket_interrupt,OP_KS_CPU_INTERRUP);
+
     pcb->blocked_since=current_time();
     //liberar_cpu(pcb->cpu);//mover fuera, hacia el st_cheduler para que este decida si debe liberar o no la cpu
     cambiar_estado_pcb(pcb,BLOCK);
     pthread_mutex_lock(&mutex_block);
     queue_push(cola_block,pcb);
-    pthread_mutex_lock(&mutex_block);
-   
+    pthread_mutex_unlock(&mutex_block);
     pthread_cond_signal(&cond_cola_block);//indicamos cambio en la cola para el planificador de mediano plazo.//revisar posible fuga de señales
 }
 //liberar_cpu();
@@ -201,7 +200,7 @@ void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y ca
 
     pthread_mutex_lock(&mutex_block);
     queue_pop(cola_block);
-    pthread_mutex_lock(&mutex_block);
+    pthread_mutex_unlock(&mutex_block);
 
     add_proceso_a_suspendidos(pcb);
     t_paquete* paquete= crear_paquete(OP_KS_KM_SUSPEND_PROCESS_REQUEST,crear_buffer());//revisar.
@@ -212,7 +211,7 @@ void desuspender_proceso(t_pcb* pcb){
 
     pthread_mutex_lock(&mutex_procesos_susp);
     list_remove_element(lista_procesos_susp,pcb);
-    pthread_mutex_lock(&mutex_procesos_susp);
+    pthread_mutex_unlock(&mutex_procesos_susp);
     
     cambiar_estado_pcb(pcb,READY);
     push_cola_ready(pcb);

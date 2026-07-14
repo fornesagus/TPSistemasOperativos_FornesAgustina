@@ -25,5 +25,5 @@
 #include "sycall_cpu.h"
 
 extern t_list* lista_sticks;
-
+extern pthread_mutex_t mutex_aceptar_dispatch;
 #endif

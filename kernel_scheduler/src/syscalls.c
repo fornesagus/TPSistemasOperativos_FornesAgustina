@@ -22,10 +22,12 @@ void manejar_mutex_create(t_cpu* cpu) {
         return;
     }
 
+    log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", pcb->pid);
+
     char* nombre = strdup((char*)list_get(valores, 0));
 
     syscall_mutex_create(cpu, nombre);
-
+    interrumpir_cpu(cpu);
     free(nombre);
     list_destroy_and_destroy_elements(valores, free);
 }
@@ -46,10 +48,10 @@ void manejar_mutex_lock(t_cpu* cpu) {
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
-
     char* nombre = strdup((char*)list_get(valores, 0));
-
+    log_info(logger, "## (%d) - Solicitó syscall: MUTEX_LOCK: %s", pcb->pid,nombre);
     syscall_mutex_lock(cpu, nombre);
+    interrumpir_cpu(cpu);
 
     free(nombre);
     list_destroy_and_destroy_elements(valores, free);
@@ -71,11 +73,10 @@ void manejar_mutex_unlock(t_cpu* cpu) {
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
-
     char* nombre = strdup((char*)list_get(valores, 0));
-
+    log_info(logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK:%s", pcb->pid,nombre);
     syscall_mutex_unlock(cpu, nombre);
-
+    interrumpir_cpu(cpu);
     free(nombre);
     list_destroy_and_destroy_elements(valores, free);
 }
@@ -101,8 +102,10 @@ void manejar_mem_alloc(t_cpu* cpu) {
     int id_segmento = *(int*)list_get(valores, 0);
     int size_segmento = *(int*)list_get(valores, 1);
 
+    log_info(logger, "## (%d) - Solicitó syscall: MEM_ALLOC: ID_SEG:%d, SIZE:%d ", pcb->pid,id_segmento,size_segmento);
+    
     syscall_mem_alloc(cpu, id_segmento, size_segmento);
-
+    interrumpir_cpu(cpu);
     list_destroy_and_destroy_elements(valores, free);
 }
 
@@ -119,11 +122,10 @@ void manejar_mem_free(t_cpu* cpu){
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
-
     int id_segmento = *(int *)list_get(valores, 0);
-
+    log_info(logger, "## (%d) - Solicitó syscall: MEM_FREE: ID_SEG:%d", pcb_actual->pid,id_segmento);
     syscall_mem_free(cpu,id_segmento);
-
+    interrumpir_cpu(cpu);
     list_destroy_and_destroy_elements(valores, free);
 }
 
@@ -146,12 +148,14 @@ void manejar_sleep(t_cpu* cpu) {
 
     int tiempo = *(int*)list_get(valores, 0);
 
-    log_info(logger, "## (%d) - Solicitó syscall: SLEEP", pcb->pid);
+    log_info(logger, "## (%d) - Solicitó syscall: SLEEP: %d ms", pcb->pid,tiempo);
 
     t_syscall* syscall = syscall_sleep_create(pcb->pid, cpu->id_cpu, tiempo);
     pcb->syscall = syscall;
-
     push_pedido_cola_io(syscall, IO_SLEEP);
+
+    bloquear_proceso(pcb);
+    liberar_cpu(cpu);
 
     list_destroy_and_destroy_elements(valores, free);
 }
@@ -238,6 +242,7 @@ void manejar_init_proc(t_cpu* cpu) {
     log_info(logger, "## PID:<%d> - Solicitó syscall: INIT_PROC <%s,%d>", pcb_actual->pid, nombre_archivo, prioridad);
 
     syscall_init_proc(cpu, nombre_archivo, prioridad);
+    interrumpir_cpu(cpu);
 
     free(nombre_archivo);
     list_destroy_and_destroy_elements(valores, free);
@@ -250,14 +255,14 @@ void manejar_exit(t_cpu *cpu) {
         log_error(logger, "CPU %d aviso EXIT pero no tenia PCB ejecutando", cpu->id_cpu);
         return;
     }
-
-    syscall_exit(cpu);
-    
+    log_info(logger, "## PID:<%d> - Solicitó syscall: EXIT",pcb->pid);
+    syscall_exit(cpu);//dentro ya maneja el paso a EXIT
+    liberar_cpu(cpu);
 }
 
 void syscall_mutex_create(t_cpu* cpu, char* nombre){
     t_pcb* pcb = cpu->pcb_ejecutando;
-
+    interrumpir_cpu(cpu);
     pthread_mutex_lock(&mutex_mutexes);
     t_mutex_kernel *existente = buscar_mutex(nombre);
     if (existente != NULL)//intenta crear un mutex con nombre ya existente
@@ -273,8 +278,7 @@ void syscall_mutex_create(t_cpu* cpu, char* nombre){
     //crear constructor?
     list_add(lista_mutex, nuevo);
     pthread_mutex_unlock(&mutex_mutexes);
-    log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", pcb->pid);
-    //interrumpir_cpu(cpu);
+    
 }
 
 void syscall_mutex_lock(t_cpu* cpu, char* nombre){
@@ -297,8 +301,6 @@ void syscall_mutex_lock(t_cpu* cpu, char* nombre){
 
     }
     log_info(logger, "## (%d) -Pidio: MUTEX_LOCK pero esta ocupado -> BLOCK", pcb->pid);
-
-    //interrumpir_cpu(cpu);
     recalcular_prioridad(get_pcb_por_id(mutex->pid_proceso_actual));
     pthread_mutex_unlock(&mutex_mutexes);
 
@@ -355,8 +357,6 @@ void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento){
     agregar_a_paquete(paquete, &size_segmento, sizeof(int));   
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
-
-    //interrumpir_cpu(cpu);
 }
 
 void syscall_mem_free(t_cpu* cpu, int id_segmento) {
@@ -379,8 +379,6 @@ void syscall_init_proc(t_cpu* cpu, char* nombre_archivo, int prioridad){
     pthread_mutex_lock(&mutex_new);
     queue_push(cola_new, nuevo_pcb);
     pthread_mutex_unlock(&mutex_new);
-
-    // interrumpir_cpu(cpu);
     sem_post(&sem_procesos_new);
 }
 
@@ -440,8 +438,8 @@ void t_syscall_destroy(t_syscall* syscall){
         return;
     }
     if (syscall->syscall_args != NULL) {
-        list_destroy_and_destroy_elements(syscall->syscall_args, free);
+        free(syscall);
     }
-    free(syscall);
+    
 }
 

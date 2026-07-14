@@ -229,10 +229,14 @@ void funcion_io_sleep() {
             usleep(tiempo * 1000);
 
             // avisar al kernel que terminó
-            enviar_cod_op(SOCKET_CONEXION_KERNEL_SCHEDULER, OP_IO_KS_SLEEP_DONE);
+            t_paquete* paquete= crear_paquete(OP_IO_KS_SLEEP_DONE,crear_buffer());
+            agregar_a_paquete(paquete,&pid,sizeof(int));
+            enviar_paquete(paquete,SOCKET_CONEXION_KERNEL_SCHEDULER);
 
             log_info(logger, "## PID: <%d> - Fin de IO", pid);
+
             list_destroy_and_destroy_elements(list_paquete,free);
+            destruir_paquete(paquete);
         }
         else {
             log_error(logger, "Código de operación desconocido: %d", cod_op);

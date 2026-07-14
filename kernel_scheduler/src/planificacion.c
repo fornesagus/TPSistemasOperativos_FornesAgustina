@@ -48,7 +48,7 @@ void *planificador_mediano_plazo(void *arg){
 
         if (rc == ETIMEDOUT)//se desperto por tiempo vencido.
         {
-            pcb=queue_pop(cola_block);
+            //pcb=queue_pop(cola_block);
             pthread_mutex_unlock(&mutex_block);
             suspender_proceso(pcb);
             continue;
@@ -84,10 +84,17 @@ void *planificador_corto_plazo(void *arg){
                 t_pcb* best_ready = get_best_ready();
                 t_cpu* worst_cpu = get_cpu_with_worst_exec();
 
+                bool puede_desalojar =
+                    best_ready->cpu_preferida == NULL ||
+                    best_ready->cpu_preferida == worst_cpu;
+
                 if (best_ready != NULL &&
                     worst_cpu != NULL &&
                     worst_cpu->pcb_ejecutando != NULL &&
-                    best_ready->prioridad_actual < worst_cpu->pcb_ejecutando->prioridad_actual)
+                    best_ready->prioridad_actual < worst_cpu->pcb_ejecutando->prioridad_actual &&
+                    puede_desalojar
+                     
+                )
                 {
                     log_info(logger, "ST_SCHEDULER: Desalojando proceso <PID: %d> de CPU <ID: %d> para dar lugar a proceso <PID: %d>",
                              worst_cpu->pcb_ejecutando->pid,
@@ -224,6 +231,7 @@ void liberar_cpu(t_cpu* cpu)//Marca CPU como libre y pcb_ejecutando = NULL. sem_
 
     pthread_mutex_unlock(&mutex_lista_cpu);
 
+    log_info(logger,"CPU:%d liberada",cpu->id_cpu);
     sem_post(&sem_cpus_libres);
     sem_post(&sem_pedidos_replanificar_st);
 }
@@ -250,7 +258,7 @@ void interrumpir_cpu(t_cpu* cpu){ //similiar a interrumpir_proceso().
     liberar_cpu(cpu);
 }
 
-t_cpu *obtener_cpu_libre(t_cpu *cpu_buscada)
+t_cpu *obtener_cpu_libre(t_cpu *cpu_buscada) //si se envia NULL entonces busca la primer CPU libre.
 {
     pthread_mutex_lock(&mutex_lista_cpu);
 
@@ -491,7 +499,6 @@ void* atender_pedidos_io_sleep (void* args){
     while (1)
     {
         sem_wait(&sem_io_libres_sleep);
-        
         sem_wait(&sem_pedidos_io_sleep);
         
         t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_SLEEP);
@@ -611,7 +618,7 @@ void set_io_libre (t_io_kernel* io){ //marca io como libre. Hace sem_post del se
 void push_pedido_cola_io (void* pedido_io, tipo_io_KS tipo_io){// hace push y sem_post correspondiente.
     switch (tipo_io) {
         case IO_SLEEP:{
-            pthread_mutex_lock(& cola_pedidos_io_sleep->mutex);
+            pthread_mutex_lock(&cola_pedidos_io_sleep->mutex);
             queue_push(cola_pedidos_io_sleep->queue,pedido_io);
             pthread_mutex_unlock(&cola_pedidos_io_sleep->mutex);
             sem_post(&sem_pedidos_io_sleep);
@@ -619,16 +626,16 @@ void push_pedido_cola_io (void* pedido_io, tipo_io_KS tipo_io){// hace push y se
             break; 
         }
         case IO_STDIN:{
-            pthread_mutex_lock(&cola_pedidos_io_sleep->mutex);
+            pthread_mutex_lock(&cola_pedidos_io_stdin->mutex);
             queue_push(cola_pedidos_io_stdin->queue, pedido_io);
-            pthread_mutex_unlock(&cola_pedidos_io_sleep->mutex);
+            pthread_mutex_unlock(&cola_pedidos_io_stdin->mutex);
             sem_post(&sem_pedidos_io_stdin);
             break;
         }
         case IO_STDOUT:{
-            pthread_mutex_lock(&cola_pedidos_io_sleep->mutex);
+            pthread_mutex_lock(&cola_pedidos_io_stdout->mutex);
             queue_push(cola_pedidos_io_stdout->queue, pedido_io);
-            pthread_mutex_unlock(&cola_pedidos_io_sleep->mutex);
+            pthread_mutex_unlock(&cola_pedidos_io_stdout->mutex);
             sem_post(&sem_pedidos_io_stdout);
             break;
         }
@@ -647,7 +654,6 @@ void* pop_pedido_cola_io (tipo_io_KS tipo_io){ //va void ya que puede devolver c
             if (!queue_is_empty(cola_pedidos_io_sleep->queue))
             {   
                 pedido_io= queue_pop(cola_pedidos_io_sleep->queue);
-                break;
             }
             pthread_mutex_unlock(&cola_pedidos_io_sleep->mutex);
             
@@ -658,7 +664,6 @@ void* pop_pedido_cola_io (tipo_io_KS tipo_io){ //va void ya que puede devolver c
             if (!queue_is_empty(cola_pedidos_io_stdin->queue))
             {   
                 pedido_io= queue_pop(cola_pedidos_io_stdin->queue);
-                break;
             }
             
             pthread_mutex_unlock(&cola_pedidos_io_stdin->mutex);
@@ -669,7 +674,7 @@ void* pop_pedido_cola_io (tipo_io_KS tipo_io){ //va void ya que puede devolver c
             if (!queue_is_empty(cola_pedidos_io_stdout->queue))
             {   
                 pedido_io= queue_pop(cola_pedidos_io_stdout->queue);
-                break;
+        
             }
             
             pthread_mutex_unlock(&cola_pedidos_io_stdout->mutex);

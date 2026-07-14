@@ -65,7 +65,7 @@ void* conexion_kernel_memory (void* args) {
                 list_destroy_and_destroy_elements(valores, free);
 
                 fetch();
-                incrementarPC();//PC+1
+                
                 break;
                 
             }
@@ -78,7 +78,7 @@ void* conexion_kernel_memory (void* args) {
                 g_instruccion_actual->tokens = separarEnTokens(g_instruccion_actual->nombre);
                 list_destroy(valores_paquete);
                 decode();
-               
+               incrementarPC();//PC+1
                 //“## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”
                 log_info(logger, "## PID: <%d> - Ejecutando: <%s>", g_pid_actual, g_instruccion_actual->nombre);
                 execute();   
@@ -239,6 +239,7 @@ void* conexion_kernel_scheduler (void* args) {
 
         switch (cod_op) {
             case OP_KS_CPU_DISPATCH: { //
+                pthread_mutex_lock(&mutex_aceptar_dispatch);
                 t_list* valores = recibir_paquete(socket_conexion);
 
                 pid_actual = *(int*)list_get(valores, 0);
@@ -325,9 +326,6 @@ void devolver_motivo_interrupcion_a_ks(int motivo_de_interrupcion){
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
         break;
-    }
-    case INTERRUPT_SYSCALL: {
-        enviar_cod_op(socket_conexion_kernel_scheduler,INTERRUPT_SYSCALL);
     }
     default:
         break;

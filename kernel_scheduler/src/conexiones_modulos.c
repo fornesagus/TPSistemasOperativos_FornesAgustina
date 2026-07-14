@@ -133,15 +133,6 @@ void *atender_cpu(void *arg)
 
                 break;
             }
-            case OP_CPU_KS_INTERRUPT_SYSCALL: {
-                
-                // La CPU confirmó que terminó la syscall y guardó el contexto
-                // No hace falta hacer nada más, el KS ya procesó la syscall antes
-                interrumpir_cpu(cpu); // si no hay pcb ejecutando enotnces libera_cpu.
-                //posible problema con syscall exit.No deberia interrumpir CPU si no que deberia liberarlo. Arreglado al modificar interrumpir_cpu.
-                break;
-            }
-            
             default:{
                 log_error(logger, "Opcode no reconocido desde CPU: %d", cod_op);
                 break;

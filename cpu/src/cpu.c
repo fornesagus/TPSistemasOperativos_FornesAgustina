@@ -15,30 +15,26 @@ int socket_conexion_kernel_scheduler;
 t_motivo_interrupcion motivo_de_interrupcion = 0;
 bool hubo_syscall = false;
 void* valor_leido;
-//para usar la variable global "lista_de_sticks"
-sem_t sem_lista_de_sticks;
+pthread_mutex_t mutex_aceptar_dispatch;
 sem_t sem2;
 int* base;
 int* limite;
 //======================
 t_list* lista_sticks;
-int index_de_stick;
-
 
 int main(int argc, char* argv[]) {
     g_contexto_ejecucion = malloc(sizeof(t_exec_context));
     g_instruccion_actual = malloc(sizeof(t_instruccion));
-    index_de_stick = 0;
+    
     
 
     /* Inicializar campos para evitar accesos a basura */
     g_instruccion_actual->nombre = NULL;
     g_instruccion_actual->tokens = NULL;
     g_instruccion_actual->funcion = NULL;
-    
-    sem_init(&sem_lista_de_sticks,0,1);
-    sem_init(&sem2,0,0);
 
+    sem_init(&sem2,0,0);
+    pthread_mutex_init(&mutex_aceptar_dispatch,NULL);
 
     if(argc < 3){
         printf("Uso: ./cpu [config] [id_proceso]\n");

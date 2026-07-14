@@ -126,15 +126,15 @@ void check_interrupt() {
         if(hubo_syscall){
             
             log_info(logger, "## Interrupcion por Syscall");
-            motivo_de_interrupcion=INTERRUPT_SYSCALL
-        }
+        } 
+        enviar_contexto_a_kernel_memory();//ENVIAR TODOS LOS REGISTROS ACTUALIZADOS --> KERNEL MEMORY
         devolver_motivo_interrupcion_a_ks(motivo_de_interrupcion);
         motivo_de_interrupcion = 0; //RESETEAMOS EL FLAG DE INTERRUPCION
         hubo_syscall = false;
         log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
-        enviar_contexto_a_kernel_memory();//ENVIAR TODOS LOS REGISTROS ACTUALIZADOS --> KERNEL MEMORY
+       
         list_destroy(g_instruccion_actual->tokens);
-        
+        pthread_mutex_unlock(&mutex_aceptar_dispatch);
     }
     else{ //NO HAY INTERRUPCIONES 
         //PROCEDEMOS A HACER FETCH
