@@ -378,3 +378,33 @@ int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, int size, void*
 
     return -1;
 }
+
+
+bool obtener_valor_registro(char* nombre_registro, uint32_t* valor) {
+    int tipo_registro = tipoDeRegistro(nombre_registro);
+
+    if (tipo_registro == 1) {
+        uint8_t* registro = registro_16bits_involucrado(nombre_registro);
+
+        if (registro == NULL) {
+            return false;
+        }
+
+        *valor = (uint32_t)(*registro);
+        return true;
+    }
+
+    if (tipo_registro == 2) {
+        uint32_t* registro = registro_32bits_involucrado(nombre_registro);
+
+        if (registro == NULL) {
+            return false;
+        }
+
+        *valor = *registro;
+        return true;
+    }
+
+    log_error(logger, "No se reconoció el registro %s", nombre_registro);
+    return false;
+}

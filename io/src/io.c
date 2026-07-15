@@ -103,9 +103,9 @@ void funcion_io_stdin() {
         if (cod_op == OP_KS_IO_STDIN) {
 
             t_list* paquete = recibir_paquete(SOCKET_CONEXION_KERNEL_SCHEDULER);
-            int N = *(int*) list_get(paquete, 0);
-            int pid = *(int*) list_get(paquete, 1);
-
+            int pid = *(int*)list_get(paquete, 0);
+            int N = *(int*)list_get(paquete, 1);
+            
             log_info(logger, "## PID: %d - Inicio de IO", pid);
 
             // buffer temporal (grande, inicializado en 0)

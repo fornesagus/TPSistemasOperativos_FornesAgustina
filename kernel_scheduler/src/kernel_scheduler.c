@@ -52,8 +52,7 @@ pthread_mutex_t mutex_procesos_susp; //proteger lista g_procesos_susp_block;
 
 pthread_mutex_t mutex_dispatch; // necesario para que durante pedido de compactacion los dispatch no ocurran. 
 pthread_mutex_t mutex_st_scheduler;//para deshabilitar st_scheduler durante compactacion.
-pthread_mutex_t mutex_enviar_compact_ready;//para avisar a manejar_compactacion() que pude enviar el mensaje a KM.
-
+//pthread_mutex_t mutex_enviar_compact_ready;//para avisar a manejar_compactacion() que pude enviar el mensaje a KM.
 pthread_cond_t cond_cola_block;
 
 // SEMAFOROS - contador
@@ -62,6 +61,7 @@ sem_t sem_procesos_ready;
 sem_t sem_procesos_block;
 
 sem_t sem_cpus_libres;
+sem_t sem_cpus_desalojadas;
 
 sem_t sem_io_libres_sleep;
 sem_t sem_io_libres_stdin;
@@ -189,6 +189,7 @@ int main(int argc, char *argv[])
     sem_init (&sem_procesos_block,0,0);
 
     sem_init(&sem_cpus_libres, 0, 0);
+    sem_init(&sem_cpus_desalojadas, 0, 0);
 
     sem_init(&sem_io_libres_sleep,0,0) ;
     sem_init(&sem_io_libres_stdin,0,0) ;

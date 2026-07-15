@@ -110,25 +110,14 @@ t_rta_creacion_segmento manejar_compactacion(int socket_scheduler, int id_proces
 }
 
 bool solicitar_desalojo_para_compactacion(int socket_scheduler, int id_proceso, t_log* logger) {
-    t_paquete* paquete = crear_paquete(
-        OP_KM_KS_COMPACTATION_REQUEST,
-        crear_buffer()
-    );
+    (void)id_proceso; // El PID ya no es necesario para solicitar la compactación.
 
-    agregar_a_paquete(paquete, &id_proceso, sizeof(int));
-
-    enviar_paquete(paquete, socket_scheduler);
-    destruir_paquete(paquete);
+    enviar_cod_op(socket_scheduler, OP_KM_KS_COMPACTATION_REQUEST);
 
     int confirmacion = recibir_cod_op(socket_scheduler);
 
     if (confirmacion != OP_KS_KM_COMPACTATION_READY) {
-        log_error(
-            logger,
-            "Kernel Scheduler no confirmó desalojo para compactación. Código recibido: %d",
-            confirmacion
-        );
-
+        log_error(logger, "Kernel Scheduler no confirmó desalojo para compactación. Código recibido: %d", confirmacion);
         return false;
     }
 
@@ -380,9 +369,9 @@ void* atender_kernel_scheduler(void* args) {
 
                 informar_resultado_suspension(resultado, pid, logger);
 
-                t_paquete* respuesta = crear_paquete(OP_KM_KS_SUSPEND_PROCESS_RESP, crear_buffer());
-
-                agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_suspension_proceso));
+                op_code codigo = resultado == KM_SUSPENDER_PROCESO_OK ? OP_KM_KS_SUSPEND_PROCESS_DONE : OP_KM_KS_SUSPEND_PROCESS_FAIL;
+                t_paquete* respuesta = crear_paquete(codigo, crear_buffer());
+                agregar_a_paquete(respuesta, &pid, sizeof(int));
                 enviar_paquete(respuesta, socket_conexion);
                 destruir_paquete(respuesta);
 
@@ -398,9 +387,11 @@ void* atender_kernel_scheduler(void* args) {
 
                 informar_resultado_desuspension(resultado, pid, logger);
 
-                t_paquete* respuesta = crear_paquete(OP_KM_KS_UNSUSPEND_PROCESS_RESP, crear_buffer());
+                op_code codigo = resultado == KM_SUSPENDER_PROCESO_OK ? OP_KM_KS_SUSPEND_PROCESS_DONE : OP_KM_KS_SUSPEND_PROCESS_FAIL;
                 
-                agregar_a_paquete(respuesta, &resultado, sizeof(t_rta_desuspension_proceso));
+                t_paquete* respuesta = crear_paquete(codigo, crear_buffer());
+                agregar_a_paquete(respuesta, &pid, sizeof(int));
+
                 enviar_paquete(respuesta, socket_conexion);
                 destruir_paquete(respuesta);
 
@@ -450,7 +441,10 @@ void* atender_kernel_scheduler(void* args) {
 
                 if (resultado == MEMORY_ACCESS_OK) {
                     t_paquete* respuesta = crear_paquete(OP_KM_KS_MEMORY_READ_RESP, crear_buffer());
-                    agregar_a_paquete(respuesta, buffer, size_a_leer);
+                    agregar_a_paquete(respuesta, &pid, sizeof(int));
+                    agregar_a_paquete(respuesta, &size_a_leer, sizeof(int));
+                    agregar_a_paquete(respuesta, buffer, size_a_leer);                    
+                    
                     enviar_paquete(respuesta, socket_conexion);
                     destruir_paquete(respuesta);
                 }

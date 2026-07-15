@@ -27,4 +27,6 @@ int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, int size, void* 
 int write_memory(int dir_fisica,int size, void* buffer_datos);
 int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, int size, void* buffer_datos);
 
+bool obtener_valor_registro(char* nombre_registro, uint32_t* valor);
+
 #endif

@@ -149,35 +149,46 @@ void *planificador_corto_plazo(void *arg){
     return NULL;
 }
 
-void *reloj_quantum(void *arg)
+void* reloj_quantum(void* arg)
 {
-    t_cpu *cpu = (t_cpu *)arg;
-    int dispatch_id_guardado=cpu->dispatch_id;
+    t_quantum_args* args = (t_quantum_args*)arg;
+    t_cpu* cpu = args->cpu;
+    int dispatch_id_guardado = args->dispatch_id;
+
+    free(args);
+
     log_info(logger, "RR: Iniciando reloj de quantum para CPU %d con dispatch_id %d", cpu->id_cpu, dispatch_id_guardado);
+
     usleep(rr_quantum * 1000);
 
     pthread_mutex_lock(&mutex_lista_cpu);
-    if (cpu->dispatch_id != dispatch_id_guardado){ //si al vencer el tiempo CPU puedo haber hecho RUN->BLOCK->RUN. con el dispatch id verificamos
+
+    // Si cambió el dispatch_id, esta CPU ya está ejecutando otro proceso.
+    if (cpu->dispatch_id != dispatch_id_guardado)
+    {
         pthread_mutex_unlock(&mutex_lista_cpu);
         return NULL;
     }
-    t_pcb *pcb = cpu->pcb_ejecutando;
+
+    t_pcb* pcb = cpu->pcb_ejecutando;
+
     pthread_mutex_unlock(&mutex_lista_cpu);
 
-    if (pcb == NULL)//si al vencer el tiempo la cpu desalojo el proceso pero no tomo uno nuevo (quedando con el mismo dispatch_id)
+    // La CPU pudo quedar libre antes de que terminara el quantum.
+    if (pcb == NULL)
     {
         log_debug(logger, "RR: venció quantum en CPU %d, pero la CPU ya no tiene PCB ejecutando", cpu->id_cpu);
         return NULL;
     }
 
-   // Interrumpir Proceso
+    // Interrumpir proceso.
     interrumpir_proceso(pcb);
-    t_paquete *paquete = crear_paquete(OP_KS_CPU_INTERRUPT_QUANTUM, crear_buffer());
+
+    t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT_QUANTUM, crear_buffer());
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     enviar_paquete(paquete, cpu->socket_interrupt);
     destruir_paquete(paquete);
 
-   
     return NULL;
 }
 
@@ -540,7 +551,6 @@ void* atender_pedidos_io_stdin (void* args){
         t_paquete *paquete = crear_paquete(OP_KS_IO_STDIN, crear_buffer());
         agregar_a_paquete(paquete, &(args->pid), sizeof(int));
         agregar_a_paquete(paquete, &(args->size), sizeof(int));
-        agregar_a_paquete(paquete, &(args->dir_fisica), sizeof(int));
         enviar_paquete(paquete, io_libre->socket);
         destruir_paquete(paquete);
         log_info(logger,"Se envió pedido de lectura STDIN a IO_STDIN para PID: %d",args->pid);
@@ -794,20 +804,30 @@ void solicitar_desuspension_a_km(void){
     destruir_paquete(paquete);
 }
 
-void manejar_compactacion (){
+void manejar_compactacion() {
     pthread_mutex_lock(&mutex_st_scheduler);
-    pthread_mutex_lock(&mutex_lista_cpu);
-    t_list* cpus_conectadas_cpy= list_duplicate(cpus_conectadas);
-    pthread_mutex_unlock(&mutex_lista_cpu);
-    for (int i = 0; i < list_size(cpus_conectadas_cpy); i++)
-    {
-        t_cpu* cpu =list_get(cpus_conectadas_cpy,i);
-        if(cpu->pcb_ejecutando != NULL){
-            enviar_cod_op(OP_KS_CPU_INTERRUPT_COMPACTATION,cpu->socket_interrupt);//decidir cual usar.
-        }
-        
-    }
-    pthread_mutex_lock(&mutex_enviar_compact_ready);
-    enviar_cod_op(conexion_memoria,OP_KS_KM_COMPACTATION_READY);
 
+    pthread_mutex_lock(&mutex_lista_cpu);
+    t_list* cpus_conectadas_cpy = list_duplicate(cpus_conectadas);
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
+    int cantidad_cpus_a_desalojar = 0;
+
+    for (int i = 0; i < list_size(cpus_conectadas_cpy); i++) {
+        t_cpu* cpu = list_get(cpus_conectadas_cpy, i);
+
+        if (cpu->pcb_ejecutando != NULL) {
+            cantidad_cpus_a_desalojar++;
+            enviar_cod_op(cpu->socket_interrupt, OP_KS_CPU_INTERRUPT_COMPACTATION);
+        }
+    }
+
+    list_destroy(cpus_conectadas_cpy);
+
+    // Esperamos una confirmación por cada CPU que estaba ejecutando un proceso.
+    for (int i = 0; i < cantidad_cpus_a_desalojar; i++) {
+        sem_wait(&sem_cpus_desalojadas);
+    }
+
+    enviar_cod_op(conexion_memoria, OP_KS_KM_COMPACTATION_READY);
 }

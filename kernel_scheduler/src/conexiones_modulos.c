@@ -39,6 +39,7 @@ void *atender_cpu(void *arg)
                 cpu->socket_interrupt = socket_cpu;
                 cpu->libre = true;
                 cpu->pcb_ejecutando = NULL;
+                cpu->dispatch_id = 0;
                 //contador_cpu++;
                 
                 pthread_mutex_lock(&mutex_lista_cpu);
@@ -101,14 +102,18 @@ void *atender_cpu(void *arg)
         //CONFIRMACIONES DE INTERRUPCIONES
     
             case OP_CPU_KS_INTERRUPT_QUANTUM:{
+                // El proceso se mueve a READY recién cuando CPU confirma que guardó su contexto.
+                t_list* paquete_data = recibir_paquete(socket_cpu);
+                int pid = *(int*)list_get(paquete_data, 0);
+                
                 log_info(logger, "CPU %d interrumpido por quantum,proceso PID %d ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
                 interrumpir_cpu(cpu);
-                
+                list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
             case OP_CPU_KS_INTERRUPT_PREEMTION:{
                 t_list* paquete_data=recibir_paquete(socket_cpu);
-                int pid=*(int*)list_get(paquete_data,0);
+                //int pid=*(int*)list_get(paquete_data,0);
                 int pid_best=*(int*)list_get(paquete_data,1);
                 t_pcb* pcb=get_pcb_por_id(pid_best);
                 desalojar_proceso(pcb,cpu);
@@ -116,6 +121,9 @@ void *atender_cpu(void *arg)
                 break;
             }     
             case OP_CPU_KS_INTERRUPT_COMPACTATION:{
+                t_list* paquete_data = recibir_paquete(socket_cpu);
+                int pid = *(intlist_get(paquete_data, 0);
+                
                 bloquear_cpu(cpu);
                 pthread_mutex_lock(&mutex_lista_cpu);
                 for (int i = 0; i < list_size(cpus_conectadas); i++)
@@ -295,13 +303,20 @@ void* atender_kernel_memory (void* arg){
         {
             case OP_KM_KS_MEMORY_READ_RESP:{ //respuesta de pedido de lectura provocado por syscall stdout.
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
-                int pid= *(int*)list_get(paquete_data,0);
-                char* valor_leido=(char*)list_get(paquete_data,0); 
+
+                // La respuesta incluye PID, tamaño y contenido para asociar la lectura con la syscall correcta.
+                int pid = *(int*)list_get(paquete_data, 0);
+                int size = *(int*)list_get(paquete_data, 1);
+                void* valor_leido = list_get(paquete_data, 2);
+
                 t_pcb* pcb=get_pcb_por_id(pid);
-            
-                t_syscall_stdout_args* args= (t_syscall_stdout_args*) (pcb->syscall);
-                args->texto_a_mostrar= strdup(valor_leido);
-                push_pedido_cola_io(pcb->syscall,IO_STDOUT);
+                // Los argumentos particulares de STDOUT están dentro de syscall_args.
+                t_syscall* syscall = pcb->syscall;
+                t_syscall_stdout_args* args = syscall->syscall_args;
+                args->texto_a_mostrar = malloc(size);
+                memcpy(args->texto_a_mostrar, valor_leido, size);
+                push_pedido_cola_io(syscall, IO_STDOUT);
+
                 list_destroy_and_destroy_elements(paquete_data,free);
                 break;
             }
@@ -387,12 +402,19 @@ void* atender_kernel_memory (void* arg){
                 
             }
 
-            case OP_KM_KS_UNSUSPEND_PROCESS_FAIL:{
-                //revisar,preguntar qu se hace;
+            case OP_KM_KS_UNSUSPEND_PROCESS_FAIL: {
+                t_list* paquete_data = recibir_paquete(conexion_memoria);
+                int pid = *(int*)list_get(paquete_data, 0);
+
+                log_warning(logger, "No se pudo des-suspender el proceso PID %d. Permanece suspendido", pid);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
                 break;
+                // Si falla la des-suspensión, el proceso permanece suspendido hasta que haya memoria disponible.
             }
             case OP_KM_KS_COMPACTATION_REQUEST:{
                 manejar_compactacion();
+                break;
             }
             case OP_KM_KS_COMPACTATION_DONE:{
                 //liberamos todas las cpus

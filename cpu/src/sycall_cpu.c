@@ -92,31 +92,57 @@ void fn_SYCALL(t_instruccion *instruccion)
         t_paquete *paquete = crear_paquete(OP_CPU_KS_STDOUT_REQUEST, crear_buffer());
         char *regA = (char *)list_get(instruccion->tokens, 1);
         char *regB = (char *)list_get(instruccion->tokens, 2);
-        sycall_registro registroA = convertir_registro_a_enum(regA);
-        sycall_registro registroB = convertir_registro_a_enum(regB);
+        int registroA;
+        int registroB;
 
-        agregar_a_paquete(paquete, &registroA, sizeof(sycall_registro));
-        agregar_a_paquete(paquete, &registroB, sizeof(sycall_registro));
+        if (!obtener_valor_registro(regA, &registroA) || !obtener_valor_registro(regB, &registroB)) {
+            log_error(logger, "No se reconoció alguno de los registros");
+            destruir_paquete(paquete);
+            break;
+        }
 
+        registroA = mmu(registroA, registroB);
+
+        if (registroA == -1) {
+            destruir_paquete(paquete);
+            break;
+        }
+
+        agregar_a_paquete(paquete, &registroA, sizeof(int));
+        agregar_a_paquete(paquete, &registroB, sizeof(int));
         enviar_paquete(paquete, socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
         break;
     }
+    
     case INSTRUCCION_STDIN:
     {
         log_info(logger, "#SYCALL POR STDIN#");
         t_paquete *paquete = crear_paquete(OP_CPU_KS_STDIN_REQUEST, crear_buffer());
         char *regA = (char *)list_get(instruccion->tokens, 1);
         char *regB = (char *)list_get(instruccion->tokens, 2);
-        sycall_registro registroA = convertir_registro_a_enum(regA);
-        sycall_registro registroB = convertir_registro_a_enum(regB);
+        int registroA;
+        int registroB;
 
-        agregar_a_paquete(paquete, &registroA, sizeof(sycall_registro));
-        agregar_a_paquete(paquete, &registroB, sizeof(sycall_registro));
+        if (!obtener_valor_registro(regA, &registroA) || !obtener_valor_registro(regB, &registroB)) {
+            log_error(logger, "No se reconoció alguno de los registros");
+            destruir_paquete(paquete);
+            break;
+        }
+
+        registroA = mmu(registroA, registroB);
+
+        if (registroA == -1) {
+            destruir_paquete(paquete);
+            break;
+        }
+
+        agregar_a_paquete(paquete, &registroA, sizeof(int));
+        agregar_a_paquete(paquete, &registroB, sizeof(int));
         enviar_paquete(paquete, socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
         break;
-    }
+    }   
     case INSTRUCCION_INIT_PROC:
     {
         log_info(logger, "#SYCALL POR INIT PROC#");

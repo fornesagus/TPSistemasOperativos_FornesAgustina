@@ -141,6 +141,7 @@ extern pthread_cond_t cond_cola_block;
 extern sem_t sem_procesos_new;
 extern sem_t sem_procesos_ready;
 extern sem_t sem_cpus_libres;
+extern sem_t sem_cpus_desalojadas;
 
 extern sem_t sem_io_libres_sleep;
 extern sem_t sem_io_libres_stdin;
