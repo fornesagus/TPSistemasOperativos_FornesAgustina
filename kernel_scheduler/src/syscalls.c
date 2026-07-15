@@ -256,7 +256,7 @@ void manejar_exit(t_cpu *cpu) {
         log_error(logger, "CPU %d aviso EXIT pero no tenia PCB ejecutando", cpu->id_cpu);
         return;
     }
-    log_info(logger, "## PID:<%d> - Solicitó syscall: EXIT",pcb->pid);
+    log_info(logger, "## PID: %d - Solicitó syscall: EXIT",pcb->pid);
     syscall_exit(cpu);//dentro ya maneja el paso a EXIT
     liberar_cpu(cpu);
 }

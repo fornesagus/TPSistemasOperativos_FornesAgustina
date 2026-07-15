@@ -104,7 +104,7 @@ void *atender_cpu(void *arg)
             case OP_CPU_KS_INTERRUPT_QUANTUM:{
                 // El proceso se mueve a READY recién cuando CPU confirma que guardó su contexto.
                 t_list* paquete_data = recibir_paquete(socket_cpu);
-                int pid = *(int*)list_get(paquete_data, 0);
+                //int pid = *(int*)list_get(paquete_data, 0);
                 
                 log_info(logger, "CPU %d interrumpido por quantum,proceso PID %d ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
                 interrumpir_cpu(cpu);
@@ -120,10 +120,10 @@ void *atender_cpu(void *arg)
 
                 break;
             }     
-            case OP_CPU_KS_INTERRUPT_COMPACTATION:{
+            /*case OP_CPU_KS_INTERRUPT_COMPACTATION:{
                 t_list* paquete_data = recibir_paquete(socket_cpu);
-                int pid = *(intlist_get(paquete_data, 0);
-                
+                int pid =*(int*)list_get(paquete_data, 0);
+
                 bloquear_cpu(cpu);
                 pthread_mutex_lock(&mutex_lista_cpu);
                 for (int i = 0; i < list_size(cpus_conectadas); i++)
@@ -138,6 +138,17 @@ void *atender_cpu(void *arg)
                 }
                 pthread_mutex_unlock(&mutex_enviar_compact_ready);
                 pthread_mutex_unlock(&mutex_lista_cpu);
+
+                break;
+            }*/
+            case OP_CPU_KS_INTERRUPT_COMPACTATION:{
+                t_list* paquete_data = recibir_paquete(socket_cpu);
+                list_destroy_and_destroy_elements(paquete_data, free);
+
+                bloquear_cpu(cpu);
+                // Avisa a manejar_compactacion() que esta CPU ya fue desalojada.
+                // manejar_compactacion() hace un sem_wait por cada CPU que interrumpió y espera este post.
+                sem_post(&sem_cpus_desalojadas);
 
                 break;
             }
@@ -214,18 +225,21 @@ void *atender_io(void *arg)
             break;
         }
 
-        case OP_IO_KS_SLEEP_DONE:{
-            t_list* paquete_data=recibir_paquete(socket_io);
-            int pid=*(int*)list_get(paquete_data,0);
-            t_pcb* pcb= get_pcb_por_id(pid);
-           
-            //log_obligatorio_6
-            log_info(logger, "## (%d) finalizó IO y pasa a %s", pcb->pid, estado_destino);              t_syscall_destroy(pcb->syscall);
-            pcb->syscall=NULL;
+        case OP_IO_KS_SLEEP_DONE: {
+            t_list* paquete_data = recibir_paquete(socket_io);
+            int pid = *(int*)list_get(paquete_data, 0);
+            t_pcb* pcb = get_pcb_por_id(pid);
+
+            t_syscall_destroy(pcb->syscall);
+            pcb->syscall = NULL;
 
             desbloquear_proceso(pcb);
+
+            char* destino_sleep = (leer_estado_pcb(pcb) == SUSP_BLOCK) ? "SUSP. READY" : "READY";
+            log_info(logger, "## (%d) finalizó IO y pasa a %s", pcb->pid, destino_sleep);
+
             set_io_libre(io);
-            
+
             list_destroy_and_destroy_elements(paquete_data, free);
             break;
         }
@@ -236,14 +250,12 @@ void *atender_io(void *arg)
             t_syscall* syscall = pcb->syscall;
             t_syscall_stdin_args* args = syscall->syscall_args;
 
-            log_info(logger, "## (%d) finalizó IO y pasa a %s", pcb->pid, estado_destino);
-            
             t_paquete* paquete = crear_paquete(OP_KS_KM_MEMORY_WRITE_REQUEST, crear_buffer());
             agregar_a_paquete(paquete, &args->pid, sizeof(int));
             agregar_a_paquete(paquete, &args->dir_fisica, sizeof(int));
             agregar_a_paquete(paquete, &args->size, sizeof(int));
             agregar_a_paquete(paquete, texto, args->size);
-            enviar_paquete(paquete, conexion_memoria); //[pid, dirección, tamaño, contenido]
+            enviar_paquete(paquete, conexion_memoria);
             destruir_paquete(paquete);
 
             list_destroy_and_destroy_elements(paquete_data, free);
@@ -328,12 +340,15 @@ void* atender_kernel_memory (void* arg){
                 t_syscall_destroy(pcb->syscall);
 
                 pcb->syscall=NULL;
+
+                char* destino_stdin = (leer_estado_pcb(pcb) == SUSP_BLOCK) ? "SUSP. READY" : "READY";
+                log_info(logger, "## (%d) finalizó IO y pasa a %s", pcb->pid, destino_stdin);
+
                 desbloquear_proceso(pcb);
-            
+
                 list_destroy_and_destroy_elements(paquete_data,free);
                 break;
             }
-            
             case OP_KM_KS_CREATE_SEGMENT_DONE:{
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
