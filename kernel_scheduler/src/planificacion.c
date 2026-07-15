@@ -15,7 +15,7 @@ void *planificador_largo_plazo(void *arg)
         
         pthread_mutex_lock(&mutex_new);
         t_pcb *pcb = queue_pop(cola_new);
-        log_info(logger, "LT_SCHEDULER: <PID: %d> obtenido de COLA_NEW", pcb->pid);
+        log_info(logger, "LT_SCHEDULER: PID: %dobtenido de COLA_NEW", pcb->pid);
         pthread_mutex_unlock(&mutex_new);
         cambiar_estado_pcb(pcb, READY);
         push_cola_ready(pcb);
@@ -124,7 +124,7 @@ void *planificador_corto_plazo(void *arg){
         pthread_mutex_unlock(&mutex_lista_cpu);
 
         enviar_dispatch_a_cpu(cpu, pcb);
-        log_info(logger, "ST_SCHEDULER: DISPATCH <PID: %d> hacia <CPU: %d>", pcb->pid, cpu->id_cpu);
+        log_info(logger, "ST_SCHEDULER: DISPATCH PID: %d hacia CPU: %d", pcb->pid, cpu->id_cpu);
 
         // Verificar si corresponde RR
         t_list_ready* cola;
@@ -193,7 +193,7 @@ void avisar_creacion_proceso_a_memoria(t_pcb *pcb)
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
 
-    log_info(logger, "Se informó a Kernel Memory la creación del <PID %d> con <path: %s >",
+    log_info(logger, "Se informó a Kernel Memory la creación del PID: %d con path: %s",
               pcb->pid,
               pcb->path);
 }
@@ -205,7 +205,7 @@ void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     enviar_paquete(paquete, cpu->socket_dispatch);
     destruir_paquete(paquete);
-    log_info(logger, "ST_SCHEDULER: Se envió dispatch a CPU %d para ejecutar PID <%d>", cpu->id_cpu, pcb->pid);
+    log_info(logger, "ST_SCHEDULER: Se envió dispatch a CPU %d para ejecutar PID %d", cpu->id_cpu, pcb->pid);
 }
 
 t_cpu* get_cpu_por_pid(int pid){
@@ -310,7 +310,7 @@ void push_cola_ready(t_pcb* pcb){
             t_list_ready* lista_ready;
             t_list_ready* worst_cola_ready = (t_list_ready*)list_get(lista_colas_ready,list_size(lista_colas_ready)-1) ;
             if (pcb->prioridad_actual < 0 || pcb->prioridad_actual > worst_cola_ready->prioridad) {
-                log_warning(logger, "<PID %d> tiene prioridad_actual <%d> fuera de rango para CMN. Se agregará a <COLA READY: %d - %s> .",
+                log_warning(logger, "PID %d tiene prioridad_actual %d fuera de rango para CMN. Se agregará a COLA READY: %d - %s .",
                     pcb->pid, 
                     pcb->prioridad_actual,
                     worst_cola_ready->prioridad,
@@ -325,7 +325,7 @@ void push_cola_ready(t_pcb* pcb){
             pthread_mutex_lock(&lista_ready->mutex);
             list_add(lista_ready->lista, pcb);
             pthread_mutex_unlock(&lista_ready->mutex);
-            log_info(logger, "<PID: %d> agregado a COLA_READY: < %d - %s >", pcb->pid, lista_ready->prioridad, algoritmo_a_string(lista_ready->algoritmo));
+            log_info(logger, "## PID: %d agregado a COLA_READY: %d - %s", pcb->pid, lista_ready->prioridad, algoritmo_a_string(lista_ready->algoritmo));
             break;
         }
         default:
@@ -386,7 +386,7 @@ t_pcb* peak_cola_ready(void) {
             t_pcb* pcb = list_get(lista_ready->lista,0);
 
             pthread_mutex_unlock(&lista_ready->mutex);
-            log_info(logger, "ST_SCHEDULER: <PID: %d > obtenido de COLA_READY < %d - %s >", pcb->pid,i, algoritmo_a_string(lista_ready->algoritmo));
+            log_info(logger, "ST_SCHEDULER: PID: %d obtenido de COLA_READY %d - %s ", pcb->pid,i, algoritmo_a_string(lista_ready->algoritmo));
             return pcb;
         }
 

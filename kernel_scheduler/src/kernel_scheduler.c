@@ -206,7 +206,7 @@ int main(int argc, char *argv[])
     char *path_inicial = argv[2];
     t_pcb *pcb_inicial = crear_pcb(path_inicial, 0);
 
-    log_info(logger, "## (<%d>) Se crea el proceso - Estado: NEW", pcb_inicial->pid);
+    log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb_inicial->pid);
 
     avisar_creacion_proceso_a_memoria(pcb_inicial);
 

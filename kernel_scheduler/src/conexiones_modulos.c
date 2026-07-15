@@ -17,12 +17,12 @@ void *atender_cpu(void *arg)
 
         if (cod_op == -1)
         {
-            log_info(logger, "CPU ID:<%d> Desconectada abruptamente", cpu->id_cpu);
+            log_info(logger, "CPU ID: %d Desconectada abruptamente", cpu->id_cpu);
             return NULL;
         }
         else if (cod_op == 0)
         {
-            log_info(logger, "CPU ID:<%d> Desconectada normalmente", cpu->id_cpu);
+            log_info(logger, "CPU ID: %d Desconectada normalmente", cpu->id_cpu);
             return NULL;
         }
  
@@ -45,7 +45,7 @@ void *atender_cpu(void *arg)
                 list_add(cpus_conectadas, cpu);
                 pthread_mutex_unlock(&mutex_lista_cpu);
                 //log_obligatorio_2
-                log_info(logger, "## CPU ID:<%d> Conectada", cpu->id_cpu);
+                log_info(logger, "## CPU: %d Conectada", cpu->id_cpu);
                 sem_post(&sem_cpus_libres);
                 sem_post(&sem_pedidos_replanificar_st);
 
@@ -101,7 +101,7 @@ void *atender_cpu(void *arg)
         //CONFIRMACIONES DE INTERRUPCIONES
     
             case OP_CPU_KS_INTERRUPT_QUANTUM:{
-                log_info(logger, "CPU %d interrumpido por quantum,proceso PID <%d> ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
+                log_info(logger, "CPU %d interrumpido por quantum,proceso PID %d ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
                 interrumpir_cpu(cpu);
                 
                 break;
@@ -210,9 +210,9 @@ void *atender_io(void *arg)
             t_list* paquete_data=recibir_paquete(socket_io);
             int pid=*(int*)list_get(paquete_data,0);
             t_pcb* pcb= get_pcb_por_id(pid);
+           
             //log_obligatorio_6
-            log_info(logger, "## PID: <%d> - Finalizo IO_SLEEP y Pasa a READY/ READY_SUSPENDED", pcb->pid);
-            t_syscall_destroy(pcb->syscall);
+            log_info(logger, "## (%d) finalizó IO y pasa a %s", pcb->pid, estado_destino);              t_syscall_destroy(pcb->syscall);
             pcb->syscall=NULL;
 
             desbloquear_proceso(pcb);
@@ -228,8 +228,8 @@ void *atender_io(void *arg)
             t_syscall* syscall = pcb->syscall;
             t_syscall_stdin_args* args = syscall->syscall_args;
 
-            log_info(logger, "## PID: <%d> - Finalizó IO_STDIN", pcb->pid);
-
+            log_info(logger, "## (%d) finalizó IO y pasa a %s", pcb->pid, estado_destino);
+            
             t_paquete* paquete = crear_paquete(OP_KS_KM_MEMORY_WRITE_REQUEST, crear_buffer());
             agregar_a_paquete(paquete, &args->pid, sizeof(int));
             agregar_a_paquete(paquete, &args->dir_fisica, sizeof(int));
@@ -247,7 +247,7 @@ void *atender_io(void *arg)
             //int pid=*(int*)list_get(paquete_data,0);
             t_pcb* pcb= io->pcb_bloqueado;
             //log_obligatorio_6
-            log_info(logger, "## PID: <%d> - Finalizo IO_STDOUT y Pasa a READY/ READY_SUSPENDED", pcb->pid);
+            log_info(logger, "## PID: %d - Finalizo IO_STDOUT y Pasa a READY/ READY_SUSPENDED", pcb->pid);
             t_syscall_destroy(pcb->syscall);
             pcb->syscall=NULL;
 

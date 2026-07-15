@@ -48,15 +48,16 @@ void manejar_mutex_lock(t_cpu* cpu) {
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
+
     char* nombre = strdup((char*)list_get(valores, 0));
-    log_info(logger, "## (%d) - Solicitó syscall: MUTEX_LOCK: %s", pcb->pid,nombre);
+
+    log_info(logger, "## (%d) - Solicitó syscall: MUTEX_LOCK: %s", pcb->pid, nombre);
+
     syscall_mutex_lock(cpu, nombre);
-    interrumpir_cpu(cpu);
 
     free(nombre);
     list_destroy_and_destroy_elements(valores, free);
 }
-
 void manejar_mutex_unlock(t_cpu* cpu) {
     t_list* valores = recibir_paquete(cpu->socket_dispatch);
 
@@ -239,7 +240,7 @@ void manejar_init_proc(t_cpu* cpu) {
     char* nombre_archivo = strdup((char*)list_get(valores, 0));
     int prioridad = *(int*)list_get(valores, 1);
 
-    log_info(logger, "## PID:<%d> - Solicitó syscall: INIT_PROC <%s,%d>", pcb_actual->pid, nombre_archivo, prioridad);
+    log_info(logger, "## PID: %d - Solicitó syscall: INIT_PROC %s, %d", pcb_actual->pid, nombre_archivo, prioridad);
 
     syscall_init_proc(cpu, nombre_archivo, prioridad);
     interrumpir_cpu(cpu);
@@ -281,72 +282,88 @@ void syscall_mutex_create(t_cpu* cpu, char* nombre){
     
 }
 
-void syscall_mutex_lock(t_cpu* cpu, char* nombre){
+void syscall_mutex_lock(t_cpu* cpu, char* nombre) {
     t_pcb* pcb = cpu->pcb_ejecutando;
 
     pthread_mutex_lock(&mutex_mutexes);
-    t_mutex_kernel* mutex = buscar_mutex(nombre);
-    if (mutex == NULL){
-        pthread_mutex_unlock(&mutex_mutexes);
-        log_error(logger, "PID %d intentó usar mutex %s que no existe",pcb->pid, nombre);
-        return;
-    }
-    if (mutex->pid_proceso_actual == -1){//->El mutex/recurso no esta ocupado. Lo tomamos y pasamos proceso a READY
-        mutex->pid_proceso_actual = pcb->pid; 
-        pthread_mutex_unlock(&mutex_mutexes);
-        list_add( pcb->mutex_poseidos,mutex);
-        interrumpir_cpu(cpu);
-        log_info(logger, "## (%d) Toma el Mutex <%s>",pcb->pid, nombre);
-        return;
 
+    t_mutex_kernel* mutex = buscar_mutex(nombre);
+
+    if (mutex == NULL) {
+        pthread_mutex_unlock(&mutex_mutexes);
+        log_error(logger, "PID %d intentó usar mutex %s que no existe", pcb->pid, nombre);
+        interrumpir_cpu(cpu);
+        return;
     }
-    log_info(logger, "## (%d) -Pidio: MUTEX_LOCK pero esta ocupado -> BLOCK", pcb->pid);
-    recalcular_prioridad(get_pcb_por_id(mutex->pid_proceso_actual));
+
+    if (mutex->pid_proceso_actual == -1) {
+        mutex->pid_proceso_actual = pcb->pid;
+        list_add(pcb->mutex_poseidos, mutex);
+
+        pthread_mutex_unlock(&mutex_mutexes);
+
+        log_info(logger, "## (%d) Toma el Mutex %s", pcb->pid, nombre);
+
+        interrumpir_cpu(cpu);
+        return;
+    }
+
+    t_pcb* duenio = get_pcb_por_id(mutex->pid_proceso_actual);
+
+    bloquear_proceso(pcb);
+    queue_push(mutex->cola_bloqueados, pcb);
+
+    if (duenio != NULL) recalcular_prioridad(duenio);
+
     pthread_mutex_unlock(&mutex_mutexes);
 
+    liberar_cpu(cpu);
 }
 
-void syscall_mutex_unlock(t_cpu* cpu, char* nombre){
+void syscall_mutex_unlock(t_cpu* cpu, char* nombre) {
     t_pcb* pcb = cpu->pcb_ejecutando;
+    t_pcb* desbloqueado = NULL;
 
     pthread_mutex_lock(&mutex_mutexes);
-    t_mutex_kernel *mutex = buscar_mutex(nombre);
-    if (mutex == NULL){
+
+    t_mutex_kernel* mutex = buscar_mutex(nombre);
+
+    if (mutex == NULL) {
         pthread_mutex_unlock(&mutex_mutexes);
-        log_error(logger, "PID %d intentó usar mutex %s que no existe",pcb->pid, nombre);
-        
+        log_error(logger, "PID %d intentó usar mutex %s que no existe", pcb->pid, nombre);
         return;
     }
-    if (mutex->pid_proceso_actual != pcb->pid){//-> proceso intento liberar mutex que no posee.
+
+    if (mutex->pid_proceso_actual != pcb->pid) {
         pthread_mutex_unlock(&mutex_mutexes);
         log_error(logger, "PID %d intentó liberar mutex %s que no posee", pcb->pid, nombre);
-    
         return;
     }
-    //-> libera el mutex y miramos si hay procesos en cola.
-    log_info(logger, "## (%d) Libera el Mutex %s", pcb->pid,nombre);
-    //interrumpir_cpu(cpu);//pasa a ready
-    if (queue_is_empty(mutex->cola_bloqueados))
-    {
+
+    log_info(logger, "## (%d) Libera el Mutex %s", pcb->pid, nombre);
+
+    list_remove_element(pcb->mutex_poseidos, mutex);
+
+    if (queue_is_empty(mutex->cola_bloqueados)) {
         mutex->pid_proceso_actual = -1;
-        //recalcular_prioridad(pcb); hace falta? si esta vacia significa que no bloquea ningun recurso.
+        recalcular_prioridad(pcb);
         pthread_mutex_unlock(&mutex_mutexes);
         return;
     }
-    else //-> hay procesos en cola
-    {
-        t_pcb* desbloqueado = queue_pop(mutex->cola_bloqueados);
-        mutex->pid_proceso_actual = desbloqueado->pid;
-        list_remove_element(pcb->mutex_poseidos,mutex);
 
-        recalcular_prioridad(pcb);
+    desbloqueado = queue_pop(mutex->cola_bloqueados);
+    mutex->pid_proceso_actual = desbloqueado->pid;
 
-        desbloquear_proceso(desbloqueado);
+    list_add(desbloqueado->mutex_poseidos, mutex);
 
-        log_info(logger, "## (%d) Toma el Mutex %s", desbloqueado->pid, nombre);
-    }
+    recalcular_prioridad(pcb);
+    recalcular_prioridad(desbloqueado);
 
     pthread_mutex_unlock(&mutex_mutexes);
+
+    desbloquear_proceso(desbloqueado);
+
+    log_info(logger, "## (%d) Toma el Mutex %s", desbloqueado->pid, nombre);
 }
 
 void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento){
@@ -373,7 +390,7 @@ void syscall_init_proc(t_cpu* cpu, char* nombre_archivo, int prioridad){
     t_pcb *nuevo_pcb = crear_pcb(nombre_archivo, prioridad);
     register_pcb(nuevo_pcb);
     //log_obligatorio_3
-    log_info(logger, "## PID:<%d> - Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
+    log_info(logger, "## PID: %d - Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
     avisar_creacion_proceso_a_memoria(nuevo_pcb);
 
     pthread_mutex_lock(&mutex_new);

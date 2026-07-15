@@ -42,7 +42,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Conectado a Kernel Scheduler");
+    log_info(logger, "## Conectado a Kernel Scheduler");
 
     if(!handshake_cliente(MODULE_IO, SOCKET_CONEXION_KERNEL_SCHEDULER, logger, "Kernel Scheduler")) {
         log_error(logger, "Handshake rechazado");
@@ -106,12 +106,12 @@ void funcion_io_stdin() {
             int N = *(int*) list_get(paquete, 0);
             int pid = *(int*) list_get(paquete, 1);
 
-            log_info(logger, "## PID: <%d> - Inicio de IO", pid);
+            log_info(logger, "## PID: %d - Inicio de IO", pid);
 
             // buffer temporal (grande, inicializado en 0)
             char input[1024] = {0};
 
-            log_info(logger, "## PID: <%d> - Ingrese <%d> caracteres:", pid, N);//## PID: <PID> - Ingrese <CANTIDAD A LEER> caracteres:
+            log_info(logger, "## PID: %d - Ingrese <%d> caracteres:", pid, N);//## PID: <PID> - Ingrese <CANTIDAD A LEER> caracteres:
             
            
             if (fgets(input, sizeof(input), stdin) == NULL) {
@@ -146,7 +146,7 @@ void funcion_io_stdin() {
             destruir_paquete(resp);
             list_destroy_and_destroy_elements(paquete, free);
 
-            log_info(logger, "## PID: <%d> - Fin de IO", pid);
+            log_info(logger, "## PID: %d - Fin de IO", pid);
         }
         else {
             log_error(logger, "Código de operación desconocido: %d", cod_op);
@@ -174,7 +174,7 @@ void funcion_io_stdout() {
             int size = *(int*) list_get(list_paquete, 1);
             int pid = *(int*) list_get(list_paquete, 2);
 
-            log_info(logger, "## PID: <%d> - Inicio de IO", pid);
+            log_info(logger, "## PID: %d - Inicio de IO", pid);
 
             // imprimir por pantalla (binario seguro)
             fwrite(buffer, 1, size, stdout);
@@ -222,8 +222,8 @@ void funcion_io_sleep() {
             int tiempo = *(int*) list_get(list_paquete, 1);
             
 
-            log_info(logger, "## PID: <%d> - Inicio de IO", pid);
-            log_info(logger, "## PID: <%d> - Haciendo sleep por <%d> milisegundos.", pid, tiempo);
+            log_info(logger, "## PID: %d - Inicio de IO", pid);
+            log_info(logger, "## PID: %d - Haciendo sleep por %d milisegundos.", pid, tiempo);
 
             //sleep(tiempo);
             usleep(tiempo * 1000);
@@ -233,7 +233,7 @@ void funcion_io_sleep() {
             agregar_a_paquete(paquete,&pid,sizeof(int));
             enviar_paquete(paquete,SOCKET_CONEXION_KERNEL_SCHEDULER);
 
-            log_info(logger, "## PID: <%d> - Fin de IO", pid);
+            log_info(logger, "## PID: %d - Fin de IO", pid);
 
             list_destroy_and_destroy_elements(list_paquete,free);
             destruir_paquete(paquete);

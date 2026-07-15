@@ -71,11 +71,8 @@ void cambiar_estado_pcb(t_pcb *pcb, estadoProceso nuevo_estado)//ademas si es bl
     estadoProceso anterior = pcb->estado;
     pcb->estado = nuevo_estado;
     //log_obligatorio_5
-    log_info(logger,
-             "## PID:<%d> - %s --> %s",
-             pcb->pid,
-             estado_a_string(anterior),
-             estado_a_string(nuevo_estado));
+    log_info(logger, "## (%d) Pasa del estado %s al estado %s", 
+        pcb->pid, estado_a_string(anterior), estado_a_string(nuevo_estado));;
 
     //revisar. agregar que en caso de pasar a estar bloqueado debemos guardar el instante.
 }
@@ -169,30 +166,31 @@ void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu){
     }
 
 }
-void desbloquear_proceso(t_pcb* pcb){ //revisar si usar mutex.
-    estadoProceso estado_actual= leer_estado_pcb(pcb);
-
-    if (pcb == NULL) {
-        //set_io_libre(io);
-        return;
-    }
+void desbloquear_proceso(t_pcb* pcb) {
     
-    if (estado_actual==BLOCK)
-    {
-        log_info(logger, "## PID:<%d> - Finalizó Evento y pasa a READY", pcb->pid);
+    if (pcb == NULL) return;
+
+    estadoProceso estado_actual = leer_estado_pcb(pcb);
+
+    if (estado_actual == BLOCK) {
+        pthread_mutex_lock(&mutex_block);
+
+        //Tambien elimina de la cola_block, pq si no, al desbloquear un proceso bloqueado, este quedaria en la cola_block y en la cola_ready, lo cual es incorrecto.
+        list_remove_element(cola_block->elements, pcb);
+
+        pthread_mutex_unlock(&mutex_block);
+
+        log_info(logger, "## PID:%d - Finalizó Evento y pasa a READY", pcb->pid);
+
         cambiar_estado_pcb(pcb, READY);
         push_cola_ready(pcb);
-        //sem_post(&sem_procesos_ready);
+        return;
+    }
 
-        return;
+    if (estado_actual == SUSP_BLOCK) {
+        log_info(logger, "## PID:%d - Finalizó Evento y pasa a SUSP_READY", pcb->pid);
+        cambiar_estado_pcb(pcb, SUSP_READY);
     }
-    if (estado_actual==SUSP_BLOCK)
-    {
-        log_info(logger, "## PID:<%d> - Finalizó Evento y pasa a SUSP_READY", pcb->pid);
-        cambiar_estado_pcb(pcb,SUSP_READY);
-        return;
-    }
-    
 }
 void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y cambia el estado a SUSP_BLOCK
     pcb->suspended_since=current_time();

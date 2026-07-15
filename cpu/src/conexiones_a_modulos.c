@@ -78,12 +78,27 @@ void* conexion_kernel_memory (void* args) {
                 g_instruccion_actual->tokens = separarEnTokens(g_instruccion_actual->nombre);
                 list_destroy(valores_paquete);
                 decode();
-               incrementarPC();//PC+1
-                //“## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”
-                log_info(logger, "## PID: <%d> - Ejecutando: <%s>", g_pid_actual, g_instruccion_actual->nombre);
-                execute();   
+                incrementarPC();
+
+                char* nombre_instruccion = list_get(g_instruccion_actual->tokens, 0);
+                char* parametros = string_new();
+
+                for (int i = 1; i < list_size(g_instruccion_actual->tokens); i++) {
+                    if (i > 1) string_append(&parametros, " ");
+                    string_append(&parametros, list_get(g_instruccion_actual->tokens, i));
+                }
+
+                if (list_size(g_instruccion_actual->tokens) > 1) {
+                    log_info(logger, "## PID: %d - Ejecutando: %s - %s", g_pid_actual, nombre_instruccion, parametros);
+                } else {
+                    log_info(logger, "## PID: %d - Ejecutando: %s", g_pid_actual, nombre_instruccion);
+                }
+
+                free(parametros);
+
+                execute();
+                check_interrupt();
                 
-                check_interrupt(); //SI NO HAY INTERRUPCION SE EJECUTA FETCH NUEVAMENTE CON EL PC NUEVO
                 //SI HAY INTERRUPCION NO SE REALIZA FETCH
                 //VIENE OTRO PROCESO              
                break;
