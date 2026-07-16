@@ -88,61 +88,59 @@ void fn_SYCALL(t_instruccion *instruccion)
     }
     case INSTRUCCION_STDOUT:
     {
-        log_info(logger, "#SYCALL POR STDUOT#");
-        t_paquete *paquete = crear_paquete(OP_CPU_KS_STDOUT_REQUEST, crear_buffer());
-        char *regA = (char *)list_get(instruccion->tokens, 1);
-        char *regB = (char *)list_get(instruccion->tokens, 2);
-        uint32_t registroA;
-        uint32_t registroB;
+        log_info(logger, "#SYCALL POR STDOUT#");
 
-        if (!obtener_valor_registro(regA, &registroA) || !obtener_valor_registro(regB, &registroB)) {
-            log_error(logger, "No se reconoció alguno de los registros");
-            destruir_paquete(paquete);
+        char* nombre_registro_direccion = list_get(instruccion->tokens, 1);
+        char* nombre_registro_tamanio = list_get(instruccion->tokens, 2);
+        uint32_t direccion_logica;
+        uint32_t tamanio;
+
+        if (!leer_registro(nombre_registro_direccion, &direccion_logica) || !leer_registro(nombre_registro_tamanio, &tamanio)) {
+            log_error(logger, "No se reconoció alguno de los registros de STDOUT");
             break;
         }
 
-        registroA = mmu(registroA, registroB);
+        int direccion_fisica = mmu((int)direccion_logica, (int)tamanio);
+        if (direccion_fisica < 0) break;
 
-        if (registroA == -1) {
-            destruir_paquete(paquete);
-            break;
-        }
+        int tamanio_bytes = (int)tamanio;
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_STDOUT_REQUEST, crear_buffer());
 
-        agregar_a_paquete(paquete, &registroA, sizeof(int));
-        agregar_a_paquete(paquete, &registroB, sizeof(int));
+        agregar_a_paquete(paquete, &direccion_fisica, sizeof(int));
+        agregar_a_paquete(paquete, &tamanio_bytes, sizeof(int));
         enviar_paquete(paquete, socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
+
         break;
     }
-    
+        
     case INSTRUCCION_STDIN:
     {
         log_info(logger, "#SYCALL POR STDIN#");
-        t_paquete *paquete = crear_paquete(OP_CPU_KS_STDIN_REQUEST, crear_buffer());
-        char *regA = (char *)list_get(instruccion->tokens, 1);
-        char *regB = (char *)list_get(instruccion->tokens, 2);
-        uint32_t registroA;
-        uint32_t registroB;
 
-        if (!obtener_valor_registro(regA, &registroA) || !obtener_valor_registro(regB, &registroB)) {
-            log_error(logger, "No se reconoció alguno de los registros");
-            destruir_paquete(paquete);
+        char* nombre_registro_direccion = list_get(instruccion->tokens, 1);
+        char* nombre_registro_tamanio = list_get(instruccion->tokens, 2);
+        uint32_t direccion_logica;
+        uint32_t tamanio;
+
+        if (!leer_registro(nombre_registro_direccion, &direccion_logica) || !leer_registro(nombre_registro_tamanio, &tamanio)) {
+            log_error(logger, "No se reconoció alguno de los registros de STDIN");
             break;
         }
 
-        registroA = mmu(registroA, registroB);
+        int direccion_fisica = mmu((int)direccion_logica, (int)tamanio);
+        if (direccion_fisica < 0) break;
 
-        if (registroA == -1) {
-            destruir_paquete(paquete);
-            break;
-        }
+        int tamanio_bytes = (int)tamanio;
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_STDIN_REQUEST, crear_buffer());
 
-        agregar_a_paquete(paquete, &registroA, sizeof(int));
-        agregar_a_paquete(paquete, &registroB, sizeof(int));
+        agregar_a_paquete(paquete, &direccion_fisica, sizeof(int));
+        agregar_a_paquete(paquete, &tamanio_bytes, sizeof(int));
         enviar_paquete(paquete, socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
+
         break;
-    }   
+    }
     case INSTRUCCION_INIT_PROC:
     {
         log_info(logger, "#SYCALL POR INIT PROC#");

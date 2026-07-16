@@ -20,7 +20,7 @@ void actualizar_contexto_ejecucion(t_exec_context* contexto_recibido) {
 int instruccion_a_codigo(char* instruccion) {
     
     // La primera palabra es el opcode, el resto se parsea en decode o execute.
-    int resultado;
+    int resultado = -1; //Si llega una instrucción basura no debe devolver basura a mem
     if (strcmp(instruccion, "NOOP") == 0) {
         resultado = INSTRUCCION_NOOP;
     } else if (strcmp(instruccion, "SET") == 0) {
@@ -73,122 +73,84 @@ t_list* separarEnTokens (char* palabra){
     return lista;
 }
 
-uint8_t* registro_16bits_involucrado(char*registro){
-    uint8_t* registroApuntado;
-    if(strcmp(registro, "AX")==0){
-        registroApuntado = &(g_contexto_ejecucion->AX);
-        return registroApuntado;
-    }
-    else if(strcmp(registro, "BX")==0){
-        registroApuntado = &(g_contexto_ejecucion->BX);
-        return registroApuntado;
-    }
-    else if(strcmp(registro, "CX")==0){
-        registroApuntado = &(g_contexto_ejecucion->CX);
-        return registroApuntado;
-    }
-    else if(strcmp(registro, "DX")==0){
-        registroApuntado = &(g_contexto_ejecucion->DX);
-        return registroApuntado;
-    }
-    else {
-        log_error(logger,"No se reconocio el registro de 16bits");
-        return NULL;
-    }
+uint8_t* obtener_registro_8_bits(const char* nombre_registro) {
+    if (nombre_registro == NULL) return NULL;
+
+    if (strcmp(nombre_registro, "AX") == 0) return &g_contexto_ejecucion->AX;
+    if (strcmp(nombre_registro, "BX") == 0) return &g_contexto_ejecucion->BX;
+    if (strcmp(nombre_registro, "CX") == 0) return &g_contexto_ejecucion->CX;
+    if (strcmp(nombre_registro, "DX") == 0) return &g_contexto_ejecucion->DX;
+
+    return NULL;
 }
 
-uint32_t* registro_32bits_involucrado(char*registro){
-    uint32_t* registroApuntado;
-    if(strcmp(registro, "EAX")==0){
-        registroApuntado = &(g_contexto_ejecucion->EAX);
-        return registroApuntado;
-    }
-    else if(strcmp(registro, "EBX")==0){
-        registroApuntado = &(g_contexto_ejecucion->EBX);
-        return registroApuntado;
-    }
-    else if(strcmp(registro, "ECX")==0){
-        registroApuntado = &(g_contexto_ejecucion->ECX);
-        return registroApuntado;
-    }
-    else if(strcmp(registro, "EDX")==0){
-        registroApuntado = &(g_contexto_ejecucion->EDX);
-        return registroApuntado;
-    }
-    else if(strcmp(registro, "PC")==0){
-        registroApuntado = &(g_contexto_ejecucion->PC);
-        return registroApuntado;
-    }
-    else if(strcmp(registro, "SI")==0){
-        registroApuntado = &(g_contexto_ejecucion->SI);
-        return registroApuntado;
-    }
-    else if(strcmp(registro, "DI")==0){
-        registroApuntado = &(g_contexto_ejecucion->DI);
-        return registroApuntado;
-    }
-    else {
-        log_error(logger,"no se reconocio el registro de 32bits");
-        return NULL;
-    }
+uint32_t* obtener_registro_32_bits(const char* nombre_registro) {
+    if (nombre_registro == NULL) return NULL;
+
+    if (strcmp(nombre_registro, "PC") == 0) return &g_contexto_ejecucion->PC;
+    if (strcmp(nombre_registro, "EAX") == 0) return &g_contexto_ejecucion->EAX;
+    if (strcmp(nombre_registro, "EBX") == 0) return &g_contexto_ejecucion->EBX;
+    if (strcmp(nombre_registro, "ECX") == 0) return &g_contexto_ejecucion->ECX;
+    if (strcmp(nombre_registro, "EDX") == 0) return &g_contexto_ejecucion->EDX;
+    if (strcmp(nombre_registro, "SI") == 0) return &g_contexto_ejecucion->SI;
+    if (strcmp(nombre_registro, "DI") == 0) return &g_contexto_ejecucion->DI;
+
+    return NULL;
 }
 
-int tipoDeRegistro(char* registro){
+t_tamanio_registro obtener_tamanio_registro(const char* nombre_registro) {
+    if (obtener_registro_8_bits(nombre_registro) != NULL) return REGISTRO_8_BITS;
+    if (obtener_registro_32_bits(nombre_registro) != NULL) return REGISTRO_32_BITS;
 
-    if(strcmp(registro, "AX") == 0 ||
-       strcmp(registro, "BX") == 0 ||
-       strcmp(registro, "CX") == 0 ||
-       strcmp(registro, "DX") == 0){
-        return 1;
-    }
-
-    if(strcmp(registro, "EAX") == 0 ||
-       strcmp(registro, "EBX") == 0 ||
-       strcmp(registro, "ECX") == 0 ||
-       strcmp(registro, "EDX") == 0){
-        return 2;
-    }
-
-    return -1;
+    return REGISTRO_INVALIDO;
 }
 
-sycall_registro convertir_registro_a_enum(char* registro){
-    if(strcmp(registro,"AX")==0){
-        return reg_AX;
+bool leer_registro(const char* nombre_registro, uint32_t* valor) {
+    if (nombre_registro == NULL || valor == NULL) return false;
+
+    t_tamanio_registro tamanio = obtener_tamanio_registro(nombre_registro);
+
+    if (tamanio == REGISTRO_8_BITS) {
+        uint8_t* registro = obtener_registro_8_bits(nombre_registro);
+        *valor = (uint32_t)*registro;
+        return true;
     }
-    else if(strcmp(registro,"BX")==0){
-        return reg_BX;
+
+    if (tamanio == REGISTRO_32_BITS) {
+        uint32_t* registro = obtener_registro_32_bits(nombre_registro);
+        *valor = *registro;
+        return true;
     }
-    else if(strcmp(registro,"CX")==0){
-        return reg_CX;
+
+    log_error(logger, "Registro no reconocido: %s", nombre_registro);
+    return false;
+}
+
+bool escribir_registro(const char* nombre_registro, uint32_t valor) {
+    if (nombre_registro == NULL) return false;
+
+    t_tamanio_registro tamanio = obtener_tamanio_registro(nombre_registro);
+
+    if (tamanio == REGISTRO_8_BITS) {
+        uint8_t* registro = obtener_registro_8_bits(nombre_registro);
+        *registro = (uint8_t)valor;
+        return true;
     }
-    else if(strcmp(registro,"DX")==0){
-        return reg_DX;
+
+    if (tamanio == REGISTRO_32_BITS) {
+        uint32_t* registro = obtener_registro_32_bits(nombre_registro);
+        *registro = valor;
+        return true;
     }
-    else if(strcmp(registro,"EAX")==0){
-        return reg_EAX;
-    }
-    else if(strcmp(registro,"EBX")==0){
-        return reg_EBX;
-    }
-    else if(strcmp(registro,"ECX")==0){
-        return reg_ECX;
-    }
-    else if(strcmp(registro,"EDX")==0){
-        return reg_EDX;
-    }else {
-        log_error(logger,"NO SE RECONOCIO EL REGISTRO");
-        return -1;
-        
-    }
+
+    log_error(logger, "Registro no reconocido: %s", nombre_registro);
+    return false;
 }
 
 void incrementarPC(){
     g_contexto_ejecucion->PC++;
 
 }
-
-
 
 int mmu(int direccion_logica, int tam_a_leer_o_escribir){
     int segmento;
@@ -377,32 +339,3 @@ int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, int size, void*
     return -1;
 }
 
-
-bool obtener_valor_registro(char* nombre_registro, uint32_t* valor) {
-    int tipo_registro = tipoDeRegistro(nombre_registro);
-
-    if (tipo_registro == 1) {
-        uint8_t* registro = registro_16bits_involucrado(nombre_registro);
-
-        if (registro == NULL) {
-            return false;
-        }
-
-        *valor = (uint32_t)(*registro);
-        return true;
-    }
-
-    if (tipo_registro == 2) {
-        uint32_t* registro = registro_32bits_involucrado(nombre_registro);
-
-        if (registro == NULL) {
-            return false;
-        }
-
-        *valor = *registro;
-        return true;
-    }
-
-    log_error(logger, "No se reconoció el registro %s", nombre_registro);
-    return false;
-}

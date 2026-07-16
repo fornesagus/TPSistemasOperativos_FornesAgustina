@@ -61,5 +61,11 @@ typedef struct {
     int base_fisica;
 } t_memory_stick;
 
+typedef enum {
+    REGISTRO_INVALIDO = 0,
+    REGISTRO_8_BITS = 1,
+    REGISTRO_32_BITS = 4
+} t_tamanio_registro;
+
 
 #endif
