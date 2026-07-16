@@ -102,8 +102,8 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    char *ip_memoria = config_get_string_value(config, "IP_MEMORIA");
-    char *puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
+    char *ip_memoria = config_get_string_value(config, "IP_KERNEL_MEMORY");
+    char *puerto_memoria = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
     char *puerto_kernel = config_get_string_value(config, "PUERTO_ESCUCHA");
 
     // para planificacion

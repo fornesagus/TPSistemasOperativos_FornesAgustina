@@ -19,8 +19,8 @@ int main(int argc, char* argv[]) {
 
     t_config* config = config_create(argv[1]);
 
-    char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
-    char* puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
+    char* ip_memoria = config_get_string_value(config, "IP_KERNEL_MEMORY");
+    char* puerto_memoria = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
     PATH_SWAP = config_get_string_value(config, "SWAP_FILE_PATH");
     SIZE_BLOCK = config_get_int_value(config, "BLOCK_SIZE");
     SIZE_SWAP = config_get_int_value(config, "SWAP_FILE_SIZE");
