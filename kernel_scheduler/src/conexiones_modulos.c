@@ -376,6 +376,7 @@ void* atender_kernel_memory (void* arg){
                 break;
             }
             case OP_KM_KS_NEW_STICK_MEMORY:{
+                log_info(logger,"Kernel_memory informa nuevo stick");
                 solicitar_desuspension_a_km();
                 break;
             }

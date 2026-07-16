@@ -48,10 +48,18 @@ void *planificador_mediano_plazo(void *arg){
 
         if (rc == ETIMEDOUT)//se desperto por tiempo vencido.
         {
-            //pcb=queue_pop(cola_block);
-            pthread_mutex_unlock(&mutex_block);
-            suspender_proceso(pcb);
+             // Verificamos que el proceso siga siendo el primero.
+            if (!queue_is_empty(cola_block) &&
+                queue_peek(cola_block) == pcb) {
+
+                pthread_mutex_unlock(&mutex_block);
+                suspender_proceso(pcb);
+            } else {
+                pthread_mutex_unlock(&mutex_block);
+            }
+
             continue;
+        
         }
         //se desperto por cambio entonces repetimos bucle.
         pthread_mutex_unlock(&mutex_block);
@@ -155,7 +163,7 @@ void* reloj_quantum(void* arg)
     t_cpu* cpu = args->cpu;
     int dispatch_id_guardado = args->dispatch_id;
 
-    free(args);
+    
 
     log_info(logger, "RR: Iniciando reloj de quantum para CPU %d con dispatch_id %d", cpu->id_cpu, dispatch_id_guardado);
 
@@ -172,7 +180,7 @@ void* reloj_quantum(void* arg)
 
     t_pcb* pcb = cpu->pcb_ejecutando;
 
-    pthread_mutex_unlock(&mutex_lista_cpu);
+   
 
     // La CPU pudo quedar libre antes de que terminara el quantum.
     if (pcb == NULL)
@@ -180,15 +188,10 @@ void* reloj_quantum(void* arg)
         log_debug(logger, "RR: venció quantum en CPU %d, pero la CPU ya no tiene PCB ejecutando", cpu->id_cpu);
         return NULL;
     }
-
-    // Interrumpir proceso.
-    interrumpir_proceso(pcb);
-
-    t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT_QUANTUM, crear_buffer());
-    agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
-    enviar_paquete(paquete, cpu->socket_interrupt);
-    destruir_paquete(paquete);
-
+    //interrumpir_cpu(cpu);
+    enviar_cod_op(cpu->socket_interrupt,OP_KS_CPU_INTERRUPT_QUANTUM);
+    pthread_mutex_unlock(&mutex_lista_cpu);
+    free(args);
     return NULL;
 }
 
