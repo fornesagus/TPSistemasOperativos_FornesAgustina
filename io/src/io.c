@@ -29,8 +29,8 @@ int main(int argc, char* argv[]) {
 
     TIPO_IO= argv[2];// STDIN, STDOUT, SLEEP
 
-    char* ip_kernel = config_get_string_value(config, "IP_KERNEL");
-    char* puerto_kernel = config_get_string_value(config, "PUERTO_KERNEL");
+    char* ip_kernel = config_get_string_value(config, "IP_KERNEL_SCHEDULER");
+    char* puerto_kernel = config_get_string_value(config, "PUERTO_KERNEL_SCHEDULER");
 
     log_info(logger, "Iniciando IO...");
 
