@@ -159,12 +159,9 @@ void fn_SYCALL(t_instruccion *instruccion)
     case INSTRUCCION_EXIT:
     {
         log_info(logger, "#SYCALL POR EXIT#");
-        t_paquete *paquete = crear_paquete(OP_CPU_KS_EXIT_REQUEST, crear_buffer());
-        enviar_paquete(paquete, socket_conexion_kernel_scheduler);
-        destruir_paquete(paquete);
+        enviar_cod_op(socket_conexion_kernel_scheduler, OP_CPU_KS_EXIT_REQUEST);
         break;
     }
-
     default:
         log_error(logger, "ERROR CON SYCALL");
         break;

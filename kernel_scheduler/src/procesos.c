@@ -173,32 +173,33 @@ void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu){
 
 }
 void desbloquear_proceso(t_pcb* pcb) {
-    
     if (pcb == NULL) return;
 
-    estadoProceso estado_actual = leer_estado_pcb(pcb);
+    bool pasa_a_ready = false;
+    bool pasa_a_susp_ready = false;
 
-    if (estado_actual == BLOCK) {
-        pthread_mutex_lock(&mutex_block);
+    pthread_mutex_lock(&mutex_block);
 
-        //Tambien elimina de la cola_block, pq si no, al desbloquear un proceso bloqueado, este quedaria en la cola_block y en la cola_ready, lo cual es incorrecto.
+    if (leer_estado_pcb(pcb) == BLOCK) {
         list_remove_element(cola_block->elements, pcb);
-
-        pthread_mutex_unlock(&mutex_block);
-
-        log_info(logger, "## PID:%d - Finalizó Evento y pasa a READY", pcb->pid);
-
         cambiar_estado_pcb(pcb, READY);
-        push_cola_ready(pcb);
-        return;
+        pthread_cond_broadcast(&cond_cola_block);
+        pasa_a_ready = true;
+    } else if (leer_estado_pcb(pcb) == SUSP_BLOCK) {
+        cambiar_estado_pcb(pcb, SUSP_READY);
+        pasa_a_susp_ready = true;
     }
 
-    if (estado_actual == SUSP_BLOCK) {
-        log_info(logger, "## PID:%d - Finalizó Evento y pasa a SUSP_READY", pcb->pid);
-        cambiar_estado_pcb(pcb, SUSP_READY);
+    pthread_mutex_unlock(&mutex_block);
+
+    if (pasa_a_ready) {
+        log_info(logger, "## PID:%d - Finalizó Evento y pasa a READY", pcb->pid);
+        push_cola_ready(pcb);
+    } else if (pasa_a_susp_ready) {
+        log_info(logger, "## PID:%d - Finalizó Evento y pasa a SUSP. READY", pcb->pid);
     }
 }
-void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y cambia el estado a SUSP_BLOCK
+/*void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y cambia el estado a SUSP_BLOCK
     pcb->suspended_since=current_time();
     cambiar_estado_pcb(pcb,SUSP_BLOCK);
 
@@ -210,6 +211,30 @@ void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y ca
     t_paquete* paquete= crear_paquete(OP_KS_KM_SUSPEND_PROCESS_REQUEST,crear_buffer());//revisar.
     agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
     enviar_paquete(paquete,conexion_memoria);
+}*/
+
+void suspender_proceso(t_pcb* pcb) {
+    if (pcb == NULL) return;
+
+    pthread_mutex_lock(&mutex_block);
+
+    if (leer_estado_pcb(pcb) != BLOCK || !list_remove_element(cola_block->elements, pcb)) {
+        pthread_mutex_unlock(&mutex_block);
+        return;
+    }
+
+    pcb->suspended_since = current_time();
+    cambiar_estado_pcb(pcb, SUSP_BLOCK);
+    pthread_cond_broadcast(&cond_cola_block);
+
+    pthread_mutex_unlock(&mutex_block);
+
+    add_proceso_a_suspendidos(pcb);
+
+    t_paquete* paquete = crear_paquete(OP_KS_KM_SUSPEND_PROCESS_REQUEST, crear_buffer());
+    agregar_a_paquete(paquete, &pcb->pid, sizeof(int));
+    enviar_paquete(paquete, conexion_memoria);
+    destruir_paquete(paquete);
 }
 void desuspender_proceso(t_pcb* pcb){
 

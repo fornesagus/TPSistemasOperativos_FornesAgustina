@@ -263,7 +263,6 @@ void manejar_exit(t_cpu *cpu) {
 
 void syscall_mutex_create(t_cpu* cpu, char* nombre){
     t_pcb* pcb = cpu->pcb_ejecutando;
-    interrumpir_cpu(cpu);
     pthread_mutex_lock(&mutex_mutexes);
     t_mutex_kernel *existente = buscar_mutex(nombre);
     if (existente != NULL)//intenta crear un mutex con nombre ya existente

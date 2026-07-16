@@ -111,7 +111,7 @@ void *atender_cpu(void *arg)
                     break;
                 }
 
-                log_info(logger, "CPU %d confirmó interrupción por quantum del PID %d", cpu->id_cpu, pid_confirmado);
+                log_info(logger, "## (%d) - Desalojado por fin de quantum", pid_confirmado);
                 interrumpir_cpu(cpu); //mueve de Exec a ready, agrega el pcb y libera cpu
 
                 list_destroy_and_destroy_elements(paquete_data, free);

@@ -79,7 +79,7 @@ void *planificador_corto_plazo(void *arg){
         {
             log_info(logger, "ST_SCHEDULER: No se encontró CPU libre");
 
-            if (queue_preemption)
+            if (algoritmo_planificacion == CMN && queue_preemption) //Solo CMN les importa la prioridad del proceso
             {
                 t_pcb* best_ready = get_best_ready();
                 t_cpu* worst_cpu = get_cpu_with_worst_exec();
@@ -102,8 +102,9 @@ void *planificador_corto_plazo(void *arg){
                              best_ready->pid);
                     remove_cola_ready(best_ready);
                     t_paquete* paquete= crear_paquete(OP_KS_CPU_INTERRUPT_PREEMTION,crear_buffer());
-                    agregar_a_paquete(paquete,& worst_cpu->pcb_ejecutando->pid,sizeof(int));
-                    enviar_paquete(paquete,worst_cpu->socket_interrupt);
+                    agregar_a_paquete(paquete, &best_ready->pid, sizeof(int)); //PID que debería entrar después.
+                    enviar_paquete(paquete,worst_cpu->socket_interrupt); //es el PID que se está desalojando.
+                    destruir_paquete(paquete);
                     log_info(logger, "ST_SCHEDULER: Interrumpiendo PID %d (prioridad %d) en CPU %d",
                              worst_cpu->pcb_ejecutando->pid,
                              worst_cpu->pcb_ejecutando->prioridad_actual,
@@ -265,7 +266,7 @@ void bloquear_cpu(t_cpu* cpu) {
     pthread_mutex_unlock(&mutex_lista_cpu);
 }
 
-void interrumpir_cpu(t_cpu* cpu){ //similiar a interrumpir_proceso().
+/*void interrumpir_cpu(t_cpu* cpu){ //similiar a interrumpir_proceso().
 
     t_pcb* pcb=cpu->pcb_ejecutando;
     if (pcb!=NULL)
@@ -274,6 +275,26 @@ void interrumpir_cpu(t_cpu* cpu){ //similiar a interrumpir_proceso().
         push_cola_ready(pcb);
     }
     liberar_cpu(cpu);
+}*/ //Antes hacia dos sem_post, dentro de las funciones que llama. Lo que generaba un doble incremento en dispatch_id
+
+void interrumpir_cpu(t_cpu* cpu) {
+    pthread_mutex_lock(&mutex_lista_cpu);
+    t_pcb* pcb = cpu->pcb_ejecutando;
+    cpu->libre = true;
+    cpu->pcb_ejecutando = NULL;
+    cpu->bloqueada_por_compactacion = false;
+    cpu->dispatch_id++;
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
+    if (pcb != NULL) {
+        cambiar_estado_pcb(pcb, READY);
+        push_cola_ready(pcb);
+    } else {
+        sem_post(&sem_pedidos_replanificar_st);
+    }
+
+    log_info(logger, "CPU:%d liberada", cpu->id_cpu);
+    sem_post(&sem_cpus_libres);
 }
 
 t_cpu *obtener_cpu_libre(t_cpu *cpu_buscada) //si se envia NULL entonces busca la primer CPU libre.
@@ -417,7 +438,7 @@ t_pcb* peak_cola_ready(void) {
 bool remove_cola_ready(t_pcb* pcb){//remueve el pcb de la cola ready (funciona para CMN)
     for (int i = 0; i < list_size(lista_colas_ready); i++)
     {
-        t_list_ready* cola_ready= list_get(lista_colas_ready,0);
+        t_list_ready* cola_ready= list_get(lista_colas_ready,i);
         pthread_mutex_lock(&cola_ready->mutex);
         
         if(list_remove_element(cola_ready->lista,pcb)){
