@@ -219,43 +219,49 @@ void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
     log_info(logger, "ST_SCHEDULER: Se envió dispatch a CPU %d para ejecutar PID %d", cpu->id_cpu, pcb->pid);
 }
 
-t_cpu* get_cpu_por_pid(int pid){
+t_cpu* get_cpu_por_pid(int pid) {
+    t_cpu* cpu_encontrada = NULL;
+
     pthread_mutex_lock(&mutex_lista_cpu);
-    for (int i = 0; i < list_size(cpus_conectadas); i++)
-    {
-        t_cpu* cpu=(t_cpu*)list_get(cpus_conectadas,i);
-        if(cpu->pcb_ejecutando->pid==pid){
-            pthread_mutex_lock(&mutex_lista_cpu);
-            return cpu;
+
+    for (int i = 0; i < list_size(cpus_conectadas); i++) {
+        t_cpu* cpu = list_get(cpus_conectadas, i);
+        
+        //Antes de leer el PID debe comprobar si esa cpu no tiene ningun proceso en ejecución
+        if (cpu->pcb_ejecutando != NULL && cpu->pcb_ejecutando->pid == pid) {
+            cpu_encontrada = cpu;
+            break;
         }
     }
-    pthread_mutex_lock(&mutex_lista_cpu);
-    return NULL;
+
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
+    return cpu_encontrada;
 }
-void liberar_cpu(t_cpu* cpu)//Marca CPU como libre y pcb_ejecutando = NULL. sem_post(sem_cpus_libres y sem_pedidos_replanificar_st).
-{
-    //revisar, deberia ademas disparar el evento replanificacion para el st_cheduler.
+
+//Marca CPU como libre y pcb_ejecutando = NULL. sem_post(sem_cpus_libres y sem_pedidos_replanificar_st).
+void liberar_cpu(t_cpu* cpu) {
     pthread_mutex_lock(&mutex_lista_cpu);
 
     cpu->libre = true;
     cpu->pcb_ejecutando = NULL;
+    cpu->bloqueada_por_compactacion = false;
 
     pthread_mutex_unlock(&mutex_lista_cpu);
 
-    log_info(logger,"CPU:%d liberada",cpu->id_cpu);
+    log_info(logger, "CPU:%d liberada", cpu->id_cpu);
     sem_post(&sem_cpus_libres);
     sem_post(&sem_pedidos_replanificar_st);
 }
-void bloquear_cpu(t_cpu* cpu){
-    t_pcb* pcb=cpu->pcb_ejecutando;
-    if(pcb != NULL){
-        cambiar_estado_pcb(pcb,READY);
-        push_cola_ready(pcb);
-        cpu->pcb_ejecutando=NULL;
-    }
-    cpu->libre=false;//no liberamos la cpu
-    //cantidad_bloqueados++
+
+void bloquear_cpu(t_cpu* cpu) {
+    pthread_mutex_lock(&mutex_lista_cpu);
+
+    cpu->libre = false;
+    cpu->pcb_ejecutando = NULL;
+    cpu->bloqueada_por_compactacion = true;
     
+    pthread_mutex_unlock(&mutex_lista_cpu);
 }
 
 void interrumpir_cpu(t_cpu* cpu){ //similiar a interrumpir_proceso().

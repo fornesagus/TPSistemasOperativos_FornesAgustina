@@ -50,7 +50,7 @@ pthread_mutex_t mutex_lista_cpu; // para protejer la lista de cpus_conectadas.
 pthread_mutex_t mutex_lista_io;//proteger lista de ios.
 pthread_mutex_t mutex_procesos_susp; //proteger lista g_procesos_susp_block;
 
-pthread_mutex_t mutex_dispatch; // necesario para que durante pedido de compactacion los dispatch no ocurran. 
+//pthread_mutex_t mutex_dispatch; // necesario para que durante pedido de compactacion los dispatch no ocurran. 
 pthread_mutex_t mutex_st_scheduler;//para deshabilitar st_scheduler durante compactacion.
 //pthread_mutex_t mutex_enviar_compact_ready;//para avisar a manejar_compactacion() que pude enviar el mensaje a KM.
 pthread_cond_t cond_cola_block;
@@ -111,6 +111,7 @@ int main(int argc, char *argv[])
     char** algoritmos_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
     suspension_timeout= config_get_int_value(config,"SUSPENSION_TIMEOUT");
     rr_quantum = config_get_int_value(config, "RR_QUANTUM");
+    queue_preemption = strcmp(config_get_string_value(config, "QUEUE_PREEMPTION"), "TRUE") == 0;
     
     
 
@@ -128,11 +129,7 @@ int main(int argc, char *argv[])
 
     handshake_cliente(MODULE_KERNEL_SCHEDULER, conexion_memoria, logger, "KERNEL MEMORIA");
 
-    pthread_t hilo_atender_kernel_memory;
-    pthread_create(&hilo_atender_kernel_memory, NULL, atender_kernel_memory, &conexion_memoria);
-    pthread_detach(hilo_atender_kernel_memory);
-
-    
+    //PRIMERO CREAMOS ESTRUCTURAS
     // #Creacion de diccionarios
     pcb_table=dictionary_create();
 
@@ -178,7 +175,13 @@ int main(int argc, char *argv[])
     pthread_mutex_init(&mutex_lista_io, NULL);
     pthread_mutex_init(&mutex_procesos_susp, NULL);
     pthread_mutex_init(&mutex_st_scheduler, NULL);
+    pthread_mutex_init(&mutex_pcb_table, NULL);
 
+    pthread_condattr_t cond_attr;
+    pthread_condattr_init(&cond_attr);
+    pthread_condattr_setclock(&cond_attr, CLOCK_MONOTONIC);
+    pthread_cond_init(&cond_cola_block, &cond_attr);
+    pthread_condattr_destroy(&cond_attr);
 
 
     log_info(logger, "Mutexs inicializados");
@@ -190,6 +193,7 @@ int main(int argc, char *argv[])
 
     sem_init(&sem_cpus_libres, 0, 0);
     sem_init(&sem_cpus_desalojadas, 0, 0);
+    sem_init(&sem_pedidos_replanificar_st, 0, 0); //Sem que activa al planificador de corto plazo
 
     sem_init(&sem_io_libres_sleep,0,0) ;
     sem_init(&sem_io_libres_stdin,0,0) ;
@@ -202,10 +206,16 @@ int main(int argc, char *argv[])
     sem_init(&sem_pedidos_syscalls,0,0) ;
     log_info(logger, "Semaforos inicializados");
 
-
     // # Proceso inicial (PID 0) #
     char *path_inicial = argv[2];
     t_pcb *pcb_inicial = crear_pcb(path_inicial, 0);
+    register_pcb(pcb_inicial);
+
+    //LUEGO EL HILO, por que sino genera race condition
+    pthread_t hilo_atender_kernel_memory;
+    pthread_create(&hilo_atender_kernel_memory, NULL, atender_kernel_memory, &conexion_memoria);
+    pthread_detach(hilo_atender_kernel_memory);
+
 
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb_inicial->pid);
 

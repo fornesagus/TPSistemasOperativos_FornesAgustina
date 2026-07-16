@@ -431,20 +431,31 @@ void* atender_kernel_memory (void* arg){
                 manejar_compactacion();
                 break;
             }
-            case OP_KM_KS_COMPACTATION_DONE:{
-                //liberamos todas las cpus
+            case OP_KM_KS_COMPACTATION_DONE: {
+                t_list* cpus_bloqueadas = list_create();
+
                 pthread_mutex_lock(&mutex_lista_cpu);
-                for (int i = 0; i < list_size(cpus_conectadas); i++)
-                {
-                    t_cpu* cpu =list_get(cpus_conectadas,i);
-                    liberar_cpu(cpu);
-                } 
+
+                for (int i = 0; i < list_size(cpus_conectadas); i++) {
+                    t_cpu* cpu = list_get(cpus_conectadas, i);
+
+                    if (cpu->bloqueada_por_compactacion) {
+                        list_add(cpus_bloqueadas, cpu);
+                    }
+                }
+
                 pthread_mutex_unlock(&mutex_lista_cpu);
-                //activamos nuevamente el st_scheduler
+
+                for (int i = 0; i < list_size(cpus_bloqueadas); i++) {
+                    t_cpu* cpu = list_get(cpus_bloqueadas, i);
+                    liberar_cpu(cpu);
+                }
+
+                list_destroy(cpus_bloqueadas);
+
                 pthread_mutex_unlock(&mutex_st_scheduler);
-                //intentamos desuspender
                 solicitar_desuspension_a_km();
-                
+
                 break;
             }
 

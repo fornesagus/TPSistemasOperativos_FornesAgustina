@@ -20,9 +20,15 @@ t_pcb *crear_pcb(char *nombre_archivo, int prioridad)
     pcb->cpu_preferida=NULL;
     return pcb;
 }
-t_pcb* get_pcb_por_id(int id){
-    char* char_id=string_itoa(id);
-    t_pcb* pcb=(t_pcb*)dictionary_get(pcb_table,char_id);
+
+t_pcb* get_pcb_por_id(int id) {
+    char* char_id = string_itoa(id);
+
+    pthread_mutex_lock(&mutex_pcb_table);
+    t_pcb* pcb = dictionary_get(pcb_table, char_id);
+    pthread_mutex_unlock(&mutex_pcb_table);
+
+    free(char_id);
     return pcb;
 }
 
