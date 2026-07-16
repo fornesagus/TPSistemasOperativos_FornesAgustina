@@ -4,23 +4,25 @@
 
 t_config* config;
 t_log* logger;
+
+int socket_conexion_kernel_memory;
+int socket_conexion_kernel_scheduler;
+t_list* lista_sticks;
+
 int id_cpu;
 t_exec_context* g_contexto_ejecucion;// Contexto de ejecución global para el proceso actual.
 uint32_t g_pid_actual; 
 uint32_t best_pid; 
 t_instruccion* g_instruccion_actual;
 int g_interrupcion_flag;
-int socket_conexion_kernel_memory;
-int socket_conexion_kernel_scheduler;
 t_motivo_interrupcion motivo_de_interrupcion = 0;
 bool hubo_syscall = false;
-void* valor_leido;
 pthread_mutex_t mutex_aceptar_dispatch;
 sem_t sem2;
 int* base;
 int* limite;
-//======================
-t_list* lista_sticks;
+
+
 
 int main(int argc, char* argv[]) {
     g_contexto_ejecucion = malloc(sizeof(t_exec_context));

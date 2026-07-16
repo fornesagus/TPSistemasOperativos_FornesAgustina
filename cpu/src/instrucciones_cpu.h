@@ -3,7 +3,6 @@
 
 #include "cpu.h"
 #include "estructuras_cpu.h"
-extern bool pc_se_a_modificado_por_instruccion_jnz;
 
 void fn_instruccion_NOOP(t_instruccion* instruccion);
 void fn_instruccion_SET(t_instruccion* instruccion);

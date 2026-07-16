@@ -70,6 +70,8 @@ typedef enum
     //KM avisa existencia de un MS
     OP_KM_CPU_NEW_MEMORY_STICK, // paquete = [id, ip, puerto, base_fisica, size_memoria]    
 
+    //KM informa size_maximo de segmento a cpu.
+    OP_KM_CPU_SEGMENT_MAX_SIZE, // paquete = [size_max]
     //CPU se identifica
     OP_CPU_KM_CPU_ID_SEND, // envia id del cpu
 

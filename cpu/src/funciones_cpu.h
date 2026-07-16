@@ -3,10 +3,6 @@
 
 #include "cpu.h"
 #include "estructuras_cpu.h"
-extern bool pc_se_a_modificado_por_instruccion_jnz;
-extern t_config* config;
-extern t_exec_context* g_contexto_ejecucion;
-extern t_log* logger;
 
 void actualizar_contexto_ejecucion(t_exec_context* contexto_recibido);
 //FUNCIONES DE EJECUCION DE INSTRUCCIONES

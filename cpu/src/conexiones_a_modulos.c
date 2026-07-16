@@ -6,7 +6,7 @@ extern sem_t sem_lista_de_sticks;
 extern int socket_conexion_kernel_memory;
 extern int socket_conexion_kernel_scheduler;
 extern int index_de_stick;
-
+int tam_max_segment;
 
 void* conexion_kernel_memory (void* args) {
     char* ip_kernel_memory = config_get_string_value(config, "IP_KERNEL_MEMORY");
@@ -137,6 +137,11 @@ void* conexion_kernel_memory (void* args) {
                 list_destroy_and_destroy_elements(recibido, free);
                 break;
             }
+            case OP_KM_CPU_SEGMENT_MAX_SIZE: {
+                t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
+                tam_max_segment= *(int*)list_get(recibido,0);
+
+            }
             default:{
                 log_warning(logger, "Código de operación desconocido recibido: %d", cod_op);
                 break;
@@ -151,32 +156,7 @@ void* conexion_kernel_memory (void* args) {
 
 }
 
-//Inicializar y poner en condiciones al sokcet 
-/*int conectar_servidor_stick(int indice){ 
-    info_server* stick_actual = list_get(lista_de_sticks, indice);
-    char* ip = malloc(sizeof(stick_actual->ip));
-    snprintf(ip,sizeof(stick_actual->ip),"%d",stick_actual->ip); // inicializamos ip
-    char* puerto = malloc(sizeof(stick_actual->puerto));
-    snprintf(puerto,sizeof(stick_actual->puerto),"%d",stick_actual->puerto); // inicializamos puerto
-    int socket = crear_conexion(ip,puerto,logger);
-    if(socket == -1){
-        log_error(logger, "No se pudo conectar a SOCKET ");
-        free(ip);
-        free(puerto);
-        return NULL;
-        
-        
-        
-    }
-    log_info(logger,"=======SE CONECTO EL STICK: %d de tamanio: %d =========", stick_actual->index, stick_actual->tamanio);
-    stick_actual->socket = socket;
-    stick_actual->activo = true;
-    free(ip);
-    free(puerto);
-    return NULL;
-    
 
-}*/
 
 //Cuando KM informa de un nuevo Stick, CPU se conecta y guarda el socket
 int conectar_a_stick(t_memory_stick* stick_actual) {

@@ -92,8 +92,8 @@ void fn_SYCALL(t_instruccion *instruccion)
         t_paquete *paquete = crear_paquete(OP_CPU_KS_STDOUT_REQUEST, crear_buffer());
         char *regA = (char *)list_get(instruccion->tokens, 1);
         char *regB = (char *)list_get(instruccion->tokens, 2);
-        int registroA;
-        int registroB;
+        uint32_t registroA;
+        uint32_t registroB;
 
         if (!obtener_valor_registro(regA, &registroA) || !obtener_valor_registro(regB, &registroB)) {
             log_error(logger, "No se reconoció alguno de los registros");
@@ -121,8 +121,8 @@ void fn_SYCALL(t_instruccion *instruccion)
         t_paquete *paquete = crear_paquete(OP_CPU_KS_STDIN_REQUEST, crear_buffer());
         char *regA = (char *)list_get(instruccion->tokens, 1);
         char *regB = (char *)list_get(instruccion->tokens, 2);
-        int registroA;
-        int registroB;
+        uint32_t registroA;
+        uint32_t registroB;
 
         if (!obtener_valor_registro(regA, &registroA) || !obtener_valor_registro(regB, &registroB)) {
             log_error(logger, "No se reconoció alguno de los registros");

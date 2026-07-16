@@ -699,7 +699,14 @@ void* atender_cpu(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
 
                 registrar_cpu_conectada(id_cpu, socket_cliente);   //tener registro de las cpus conectadas para enviales el nuevo stick
-                enviar_lista_sticks_a_cpu(socket_cliente, logger); 
+                //posiblemente mover a una funcion:
+                t_paquete* paquete=crear_paquete(OP_KM_CPU_SEGMENT_MAX_SIZE,crear_buffer());
+                agregar_a_paquete(paquete,&segment_max_size,sizeof(int));
+                enviar_paquete(paquete,socket_cliente);
+                destruir_paquete(paquete);
+                //
+
+                enviar_lista_sticks_a_cpu(socket_cliente, logger);
 
                 break;
             }

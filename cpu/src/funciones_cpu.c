@@ -195,8 +195,6 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir){
     int desplazamiento;
     int direccion_fisica;
 
-    int tam_max_segment = config_get_int_value(config,"SEGMENT_MAX_SIZE");
-
     segmento = floor(direccion_logica/tam_max_segment);
     desplazamiento = direccion_logica % tam_max_segment;
 
