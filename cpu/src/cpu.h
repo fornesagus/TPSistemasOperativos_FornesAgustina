@@ -33,6 +33,7 @@ extern t_motivo_interrupcion motivo_de_interrupcion;
 extern bool hubo_syscall;
 extern pthread_mutex_t mutex_aceptar_dispatch;
 extern sem_t sem2;
+extern sem_t sem_kernel_memory_conectada;
 extern int* base;
 extern int* limite;
 

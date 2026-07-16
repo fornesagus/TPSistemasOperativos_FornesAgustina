@@ -120,27 +120,33 @@ void execute() {
 }
 
 void check_interrupt() {
+    if (hubo_syscall) {
+        log_info(logger, "## Interrupcion por Syscall");
+        enviar_contexto_a_kernel_memory();
 
-    if((motivo_de_interrupcion != 0) || hubo_syscall ) { //HAY INTERRUPCION
-        
-        if(hubo_syscall){
-            
-            log_info(logger, "## Interrupcion por Syscall");
-        } 
-        enviar_contexto_a_kernel_memory();//ENVIAR TODOS LOS REGISTROS ACTUALIZADOS --> KERNEL MEMORY
-        devolver_motivo_interrupcion_a_ks(motivo_de_interrupcion);
-        motivo_de_interrupcion = 0; //RESETEAMOS EL FLAG DE INTERRUPCION
         hubo_syscall = false;
+        motivo_de_interrupcion = 0;
+
         log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
-       
+
         list_destroy(g_instruccion_actual->tokens);
         pthread_mutex_unlock(&mutex_aceptar_dispatch);
+        return;
     }
-    else{ //NO HAY INTERRUPCIONES 
-        //PROCEDEMOS A HACER FETCH
-        list_destroy(g_instruccion_actual->tokens);
-        fetch();
-    }
-    
 
+    if (motivo_de_interrupcion != 0) {
+        enviar_contexto_a_kernel_memory();
+        devolver_motivo_interrupcion_a_ks(motivo_de_interrupcion);
+
+        motivo_de_interrupcion = 0;
+
+        log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
+
+        list_destroy(g_instruccion_actual->tokens);
+        pthread_mutex_unlock(&mutex_aceptar_dispatch);
+        return;
+    }
+
+    list_destroy(g_instruccion_actual->tokens);
+    fetch();
 }

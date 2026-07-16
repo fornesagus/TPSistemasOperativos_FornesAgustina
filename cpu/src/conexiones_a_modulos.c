@@ -24,10 +24,12 @@ void* conexion_kernel_memory (void* args) {
 
     socket_conexion_kernel_memory = socket_conexion;
 
-    //envio del id del cpu
-    t_paquete* paquete = crear_paquete(OP_CPU_KM_CPU_ID_SEND,crear_buffer());
-    agregar_a_paquete(paquete,&id_cpu,sizeof(int));
-    enviar_paquete(paquete,socket_conexion_kernel_memory);
+    t_paquete* paquete = crear_paquete(OP_CPU_KM_CPU_ID_SEND, crear_buffer());
+    agregar_a_paquete(paquete, &id_cpu, sizeof(int));
+    enviar_paquete(paquete, socket_conexion_kernel_memory);
+    destruir_paquete(paquete);
+
+    sem_post(&sem_kernel_memory_conectada);
 
     while (1) {
         int cod_op = recibir_cod_op(socket_conexion);
@@ -242,6 +244,11 @@ void* conexion_kernel_scheduler (void* args) {
 
                 log_info(logger, "PID a ejecutar: %d", pid_actual);
 
+                sem_wait(&sem_kernel_memory_conectada);
+                sem_post(&sem_kernel_memory_conectada);
+                //Se vuelve a hacer sem_post inmediatamente porque no queremos consumir definitivamente el permiso
+                // todos los futuros dispatch deben poder comprobar que Kernel Memory continúa conectado.
+
                 t_paquete* request = crear_paquete(OP_CPU_KM_CONTEXT_REQUEST, crear_buffer());
                 agregar_a_paquete(request, &g_pid_actual, sizeof(int));
                 enviar_paquete(request, socket_conexion_kernel_memory); //avisamos a kernel memory que el cpu necesita el contexto de ejecución del proceso.
@@ -250,7 +257,14 @@ void* conexion_kernel_scheduler (void* args) {
                 break;
             }
             case OP_KS_CPU_INTERRUPT_QUANTUM: {
-                motivo_de_interrupcion = INTERRUPT_QUANTUM;
+                t_list* valores = recibir_paquete(socket_conexion); //Consume paquete
+                int pid_interrumpido = *(int*)list_get(valores, 0);
+
+                if ((uint32_t)pid_interrumpido == g_pid_actual) {
+                    motivo_de_interrupcion = INTERRUPT_QUANTUM;
+                }
+
+                list_destroy_and_destroy_elements(valores, free);
                 break;
             }
             case OP_KS_CPU_INTERRUPT_PREEMTION: {

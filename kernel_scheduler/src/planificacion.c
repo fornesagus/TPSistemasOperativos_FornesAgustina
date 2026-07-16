@@ -182,9 +182,9 @@ void* reloj_quantum(void* arg)
     }
 
     // Interrumpir proceso.
-    interrumpir_proceso(pcb);
+    //interrumpir_proceso(pcb); //Ya cambia de esta y agrega el PCB a Ready y libera CPU
 
-    t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT_QUANTUM, crear_buffer());
+   t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT_QUANTUM, crear_buffer());
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     enviar_paquete(paquete, cpu->socket_interrupt);
     destruir_paquete(paquete);
@@ -246,6 +246,7 @@ void liberar_cpu(t_cpu* cpu) {
     cpu->libre = true;
     cpu->pcb_ejecutando = NULL;
     cpu->bloqueada_por_compactacion = false;
+    cpu->dispatch_id++;
 
     pthread_mutex_unlock(&mutex_lista_cpu);
 

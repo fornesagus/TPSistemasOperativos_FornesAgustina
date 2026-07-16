@@ -18,7 +18,10 @@ int g_interrupcion_flag;
 t_motivo_interrupcion motivo_de_interrupcion = 0;
 bool hubo_syscall = false;
 pthread_mutex_t mutex_aceptar_dispatch;
+
 sem_t sem2;
+sem_t sem_kernel_memory_conectada;
+
 int* base;
 int* limite;
 
@@ -36,7 +39,11 @@ int main(int argc, char* argv[]) {
     g_instruccion_actual->funcion = NULL;
 
     sem_init(&sem2,0,0);
+    sem_init(&sem_kernel_memory_conectada, 0, 0);
     pthread_mutex_init(&mutex_aceptar_dispatch,NULL);
+
+    socket_conexion_kernel_memory = -1;
+    socket_conexion_kernel_scheduler = -1;
 
     if(argc < 3){
         printf("Uso: ./cpu [config] [id_proceso]\n");
@@ -50,6 +57,7 @@ int main(int argc, char* argv[]) {
     logger = log_create(nombre_cpu_log, "CPU", 1, LOG_LEVEL_INFO);
     config = config_create(argv[1]);
     lista_sticks = list_create();
+
 
     pthread_t hilo_kernel_memory, hilo_kernel_scheduler;
 

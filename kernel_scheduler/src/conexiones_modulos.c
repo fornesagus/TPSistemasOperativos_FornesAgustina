@@ -101,13 +101,19 @@ void *atender_cpu(void *arg)
             
         //CONFIRMACIONES DE INTERRUPCIONES
     
-            case OP_CPU_KS_INTERRUPT_QUANTUM:{
-                // El proceso se mueve a READY recién cuando CPU confirma que guardó su contexto.
+            case OP_CPU_KS_INTERRUPT_QUANTUM: {
                 t_list* paquete_data = recibir_paquete(socket_cpu);
-                //int pid = *(int*)list_get(paquete_data, 0);
-                
-                log_info(logger, "CPU %d interrumpido por quantum,proceso PID %d ", cpu->id_cpu, cpu->pcb_ejecutando->pid);
-                interrumpir_cpu(cpu);
+                int pid_confirmado = *(int*)list_get(paquete_data, 0);
+
+                if (cpu->pcb_ejecutando == NULL || cpu->pcb_ejecutando->pid != pid_confirmado) {
+                    log_warning(logger, "Se ignoró una confirmación de quantum vencida para PID %d en CPU %d", pid_confirmado, cpu->id_cpu);
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
+
+                log_info(logger, "CPU %d confirmó interrupción por quantum del PID %d", cpu->id_cpu, pid_confirmado);
+                interrumpir_cpu(cpu); //mueve de Exec a ready, agrega el pcb y libera cpu
+
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
