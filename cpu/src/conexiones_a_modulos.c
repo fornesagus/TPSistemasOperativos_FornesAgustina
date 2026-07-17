@@ -301,7 +301,7 @@ void* conexion_kernel_scheduler (void* args) {
                 }
 
                 best_pid = *(int*)list_get(lista, 0);
-                motivo_de_interrupcion = INTERRUPT_PREEMTION;
+                motivo_de_interrupcion = INTERRUPT_PREEMPTION;
 
                 log_info(logger, "Interrupción por prioridad recibida: PID actual %u, próximo PID %u", g_pid_actual, best_pid);
 
