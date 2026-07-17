@@ -131,16 +131,38 @@ void check_interrupt() {
         }
 
         if (g_instruccion_actual->opcode == INSTRUCCION_EXIT) {
-            enviar_cod_op(socket_conexion_kernel_scheduler, OP_CPU_KS_EXIT_REQUEST);}
+            enviar_cod_op(socket_conexion_kernel_scheduler, OP_CPU_KS_EXIT_REQUEST);
+        }
 
-            hubo_syscall = false;
+        hubo_syscall = false;
+        motivo_de_interrupcion = 0;
+
+        log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
+
+        list_destroy(g_instruccion_actual->tokens);
+        sem_post(&sem_aceptar_dispatch);
+        return;
+    }
+
+    if (motivo_de_interrupcion != 0) { //Evaluar motivo
+        t_motivo_interrupcion motivo = motivo_de_interrupcion;
+
+        log_info(logger, "## Interrupción recibida");
+
+        if (!enviar_contexto_a_kernel_memory()) { //Actualiza el contexto del proceso en Kernel Memory.
+            log_error(logger, "No se pudo guardar el contexto del PID %u", g_pid_actual);
             motivo_de_interrupcion = 0;
-
-            log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
-
             list_destroy(g_instruccion_actual->tokens);
             sem_post(&sem_aceptar_dispatch);
             return;
+        }
+
+        devolver_motivo_interrupcion_a_ks(motivo);
+        motivo_de_interrupcion = 0;
+
+        list_destroy(g_instruccion_actual->tokens); //Detiene el ciclo de instrucciones y deja la CPU esperando otro dispatch.
+        sem_post(&sem_aceptar_dispatch);
+        return;
     }
 
     list_destroy(g_instruccion_actual->tokens);
