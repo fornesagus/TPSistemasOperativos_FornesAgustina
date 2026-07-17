@@ -19,11 +19,11 @@ t_motivo_interrupcion motivo_de_interrupcion = 0;
 bool hubo_syscall = false;
 pthread_mutex_t mutex_aceptar_dispatch;
 
-sem_t sem2;
+sem_t sem_respuesta_segmento;
 sem_t sem_kernel_memory_conectada;
 
-int* base;
-int* limite;
+int base = -1;
+int limite = 0;
 
 
 
@@ -38,7 +38,7 @@ int main(int argc, char* argv[]) {
     g_instruccion_actual->tokens = NULL;
     g_instruccion_actual->funcion = NULL;
 
-    sem_init(&sem2,0,0);
+    sem_init(&sem_respuesta_segmento,0,0);
     sem_init(&sem_kernel_memory_conectada, 0, 0);
     pthread_mutex_init(&mutex_aceptar_dispatch,NULL);
 

@@ -185,16 +185,19 @@ void funcion_io_stdout() {
             memcpy(str, buffer, size);
             str[size] = '\0';
 
-            log_info(logger, "## PID: <%d> - <%s>", pid, str); //## PID: <PID> - <CONTENIDO A IMPRIMIR>
+            log_info(logger, "## PID: %d - %s", pid, str); //## PID: <PID> - <CONTENIDO A IMPRIMIR>
 
             free(str);
 
             // avisar al kernel que terminó
-            enviar_cod_op(SOCKET_CONEXION_KERNEL_SCHEDULER, OP_IO_KS_STDOUT_DONE);
-
+            t_paquete* respuesta = crear_paquete(OP_IO_KS_STDOUT_DONE, crear_buffer());
+            agregar_a_paquete(respuesta, &pid, sizeof(int));
+            enviar_paquete(respuesta, SOCKET_CONEXION_KERNEL_SCHEDULER);
+            destruir_paquete(respuesta);
+            
             list_destroy_and_destroy_elements(list_paquete, free); // liberar la lista y sus elementos
 
-            log_info(logger, "## PID: <%d> - Fin de IO", pid);
+            log_info(logger, "## PID: %d - Fin de IO", pid);
         }
         else {
             log_error(logger, "Código de operación desconocido: %d", cod_op);

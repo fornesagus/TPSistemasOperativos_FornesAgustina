@@ -184,7 +184,13 @@ void manejar_stdout(t_cpu *cpu) {
 
     bloquear_proceso(pcb);
     liberar_cpu(cpu);
-    push_pedido_cola_io(syscall,IO_STDOUT);
+
+    t_paquete* paquete = crear_paquete(OP_KS_KM_MEMORY_READ_REQUEST, crear_buffer()); //Primero Kernel Memory debe leer los bytes y devolverlos al Scheduler; recién ahí se manda el texto a IO
+    agregar_a_paquete(paquete, &pcb->pid, sizeof(int));
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
+    agregar_a_paquete(paquete, &tamanio, sizeof(int));
+    enviar_paquete(paquete, conexion_memoria);
+    destruir_paquete(paquete);
 
     list_destroy_and_destroy_elements(valores, free);
 }

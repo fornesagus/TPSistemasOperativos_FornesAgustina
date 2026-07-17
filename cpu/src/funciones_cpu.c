@@ -165,11 +165,11 @@ int mmu(int direccion_logica, int tam_a_leer_o_escribir){
     enviar_paquete(paquete,socket_conexion_kernel_memory);
 
     // esperamos a que nos llegue la base y segmento a variables globales "base" y "limite"
-    sem_wait(&sem2);
+    sem_wait(&sem_respuesta_segmento);
 
     // verificacion de #SEGMENT FAULT
-    if(desplazamiento + tam_a_leer_o_escribir < *limite){
-        direccion_fisica = *base + desplazamiento;
+    if (base >= 0 && desplazamiento + tam_a_leer_o_escribir <= limite) {
+        direccion_fisica = base + desplazamiento;
         return direccion_fisica;
     }else {
         log_error(logger,"#SEGMENT FAULT");

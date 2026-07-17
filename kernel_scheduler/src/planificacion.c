@@ -589,25 +589,34 @@ void* atender_pedidos_io_stdin (void* args){
     
 }
 
-void* atender_pedidos_io_stdout (void* args){
-    while (1)
-    {
+void* atender_pedidos_io_stdout(void* args) {
+    while (1) {
         sem_wait(&sem_io_libres_stdout);
         sem_wait(&sem_pedidos_io_stdout);
-        
+
         t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_STDOUT);
-        t_syscall_stdout_args* args=(t_syscall_stdout_args*)syscall->syscall_args;
+        t_syscall_stdout_args* argumentos = (t_syscall_stdout_args*)syscall->syscall_args;
         t_io_kernel* io_libre = get_io_libre(IO_STDOUT);
-        t_pcb* pcb=get_pcb_por_id(args->pid);
+
+        if (io_libre == NULL) {
+            log_error(logger, "No hay IO_STDOUT libre para atender pedido de PID: %d", argumentos->pid);
+            continue;
+        }
+
+        t_pcb* pcb = get_pcb_por_id(argumentos->pid);
         io_libre->pcb_bloqueado = pcb;
 
-        t_paquete *paquete = crear_paquete(OP_KS_IO_STDOUT, crear_buffer());
-        agregar_a_paquete(paquete, &(args->pid), sizeof(int));
-        agregar_a_paquete(paquete, &(args->texto_a_mostrar), sizeof(int));
+        t_paquete* paquete = crear_paquete(OP_KS_IO_STDOUT, crear_buffer());
+        agregar_a_paquete(paquete, argumentos->texto_a_mostrar, argumentos->size);
+        agregar_a_paquete(paquete, &argumentos->size, sizeof(int));
+        agregar_a_paquete(paquete, &argumentos->pid, sizeof(int));
         enviar_paquete(paquete, io_libre->socket);
         destruir_paquete(paquete);
+
+        log_info(logger, "Se envió pedido STDOUT a IO para PID: %d", argumentos->pid);
     }
-    
+
+    return NULL;
 }
 
 t_io_kernel* get_io_libre(tipo_io_KS tipo) { //devuelve puntero a un io_libre marcandolo como ocupado, si no hay libre devuelve null.

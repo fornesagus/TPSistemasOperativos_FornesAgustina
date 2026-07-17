@@ -104,7 +104,18 @@ void* conexion_kernel_memory (void* args) {
                 //SI HAY INTERRUPCION NO SE REALIZA FETCH
                 //VIENE OTRO PROCESO              
                break;
-            }    
+            } 
+            case OP_CPU_KM_SEGMENT_REQUEST_RESP: { //Kernel Memory enviaba la base y el límite, pero CPU no tenía ningún case para recibirlos. Por eso la CPU quedaba frenada para siempre en sem_wait(&sem_respuesta_segmento).
+                t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
+
+                base = *(int*)list_get(recibido, 0);
+                limite = *(int*)list_get(recibido, 1);
+
+                list_destroy_and_destroy_elements(recibido, free);
+
+                sem_post(&sem_respuesta_segmento);
+                break;
+            }
             case OP_KM_CPU_NEW_MEMORY_STICK: {
                 t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
                 t_memory_stick* stick_nuevo = malloc(sizeof(t_memory_stick));
@@ -141,8 +152,9 @@ void* conexion_kernel_memory (void* args) {
             }
             case OP_KM_CPU_SEGMENT_MAX_SIZE: {
                 t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
-                tam_max_segment= *(int*)list_get(recibido,0);
-
+                tam_max_segment = *(int*)list_get(recibido, 0);
+                list_destroy_and_destroy_elements(recibido, free);
+                break;
             }
             default:{
                 log_warning(logger, "Código de operación desconocido recibido: %d", cod_op);
