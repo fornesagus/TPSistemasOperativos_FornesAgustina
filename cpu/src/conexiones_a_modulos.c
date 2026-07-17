@@ -291,7 +291,7 @@ void* conexion_kernel_scheduler (void* args) {
                 list_destroy_and_destroy_elements(valores, free);
                 break;
             }
-            case OP_KS_CPU_INTERRUPT_PREEMTION: { 
+            case OP_KS_CPU_INTERRUPT_PREEMPTION: { 
                 t_list* lista = recibir_paquete(socket_conexion); 
 
                 if (list_size(lista) < 1) {
@@ -355,8 +355,8 @@ void devolver_motivo_interrupcion_a_ks(int motivo_de_interrupcion){
         destruir_paquete(paquete);
         break;
     }
-    case INTERRUPT_PREEMTION:{
-        t_paquete* paquete = crear_paquete(OP_CPU_KS_INTERRUPT_PREEMTION,crear_buffer());
+    case INTERRUPT_PREEMPTION:{
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_INTERRUPT_PREEMPTION,crear_buffer());
         agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
         agregar_a_paquete(paquete,&best_pid,sizeof(uint32_t));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);

@@ -108,8 +108,9 @@ void *planificador_corto_plazo(void *arg){
                              worst_cpu->pcb_ejecutando->pid,
                              worst_cpu->id_cpu,
                              best_ready->pid);
-                    remove_cola_ready(best_ready);
-                    t_paquete* paquete= crear_paquete(OP_KS_CPU_INTERRUPT_PREEMTION,crear_buffer());
+                   // remove_cola_ready(best_ready);
+                   //El PID que quiere entrar debe seguir en READY hasta que CPU confirme que desalojó al proceso actual.
+                    t_paquete* paquete= crear_paquete(OP_KS_CPU_INTERRUPT_PREEMPTION,crear_buffer());
                     agregar_a_paquete(paquete, &best_ready->pid, sizeof(int)); //PID que debería entrar después.
                     enviar_paquete(paquete,worst_cpu->socket_interrupt); //es el PID que se está desalojando.
                     destruir_paquete(paquete);
@@ -164,8 +165,6 @@ void* reloj_quantum(void* arg)
     t_cpu* cpu = args->cpu;
     int dispatch_id_guardado = args->dispatch_id;
 
-    
-
     log_info(logger, "RR: Iniciando reloj de quantum para CPU %d con dispatch_id %d", cpu->id_cpu, dispatch_id_guardado);
 
     usleep(rr_quantum * 1000);
@@ -173,28 +172,25 @@ void* reloj_quantum(void* arg)
     pthread_mutex_lock(&mutex_lista_cpu);
 
     // Si cambió el dispatch_id, esta CPU ya está ejecutando otro proceso.
-    if (cpu->dispatch_id != dispatch_id_guardado)
-    {
+    if (cpu->dispatch_id != dispatch_id_guardado || cpu->pcb_ejecutando == NULL) {
         pthread_mutex_unlock(&mutex_lista_cpu);
+        free(args);
         return NULL;
     }
 
-    t_pcb* pcb = cpu->pcb_ejecutando;
+    int pid_interrumpido = cpu->pcb_ejecutando->pid;
 
-   
-
-    // La CPU pudo quedar libre antes de que terminara el quantum.
-    if (pcb == NULL)
-    {
-        log_debug(logger, "RR: venció quantum en CPU %d, pero la CPU ya no tiene PCB ejecutando", cpu->id_cpu);
-        return NULL;
-    }
-    //interrumpir_cpu(cpu);
-    enviar_cod_op(cpu->socket_interrupt,OP_KS_CPU_INTERRUPT_QUANTUM);
     pthread_mutex_unlock(&mutex_lista_cpu);
+
+    t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT_QUANTUM, crear_buffer());
+    agregar_a_paquete(paquete, &pid_interrumpido, sizeof(int));
+    enviar_paquete(paquete, cpu->socket_interrupt);
+    destruir_paquete(paquete);
+
     free(args);
     return NULL;
 }
+
 
 void avisar_creacion_proceso_a_memoria(t_pcb *pcb)
 {

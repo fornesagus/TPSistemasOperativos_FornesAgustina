@@ -19,7 +19,7 @@ typedef struct
 typedef enum
 {
     INTERRUPT_QUANTUM=1,
-    INTERRUPT_PREEMTION,
+    INTERRUPT_PREEMPTION,
     INTERRUPT_COMPACTATION,
     INTERRUPT_SYSCALL
 } t_motivo_interrupcion;
@@ -117,11 +117,11 @@ typedef enum
     //INTERRUPCIONES
     OP_CPU_KS_INTERRUPT_SYSCALL,//paquete = [pid] 
     OP_CPU_KS_INTERRUPT_QUANTUM, //paquete = [pid]
-    OP_CPU_KS_INTERRUPT_PREEMTION, //paquete=[pid,pid_best]
+    OP_KS_CPU_INTERRUPT_PREEMPTION, //paquete=[pid,pid_best]
     OP_CPU_KS_INTERRUPT_COMPACTATION,//paquete=[pid]
 
-    OP_KS_CPU_INTERRUPT_QUANTUM,//paquete = []
-    OP_KS_CPU_INTERRUPT_PREEMTION,//paquete=[pid_best]
+    OP_KS_CPU_INTERRUPT_QUANTUM,//paquete = [pid]
+    OP_CPU_KS_INTERRUPT_PREEMPTION,//paquete=[pid_best]
     OP_KS_CPU_INTERRUPT_COMPACTATION,//paquete=[]
 
 //=== KS <-> KM ===

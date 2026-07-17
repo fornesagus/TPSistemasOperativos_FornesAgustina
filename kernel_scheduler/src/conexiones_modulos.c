@@ -117,16 +117,38 @@ void *atender_cpu(void *arg)
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
-            case OP_CPU_KS_INTERRUPT_PREEMTION:{
-                t_list* paquete_data=recibir_paquete(socket_cpu);
+            //cuando la CPU confirma que atendió una interrupción por llegada de un proceso más prioritario.
+            case OP_CPU_KS_INTERRUPT_PREEMPTION: {
+                t_list* paquete_data = recibir_paquete(socket_cpu);
 
-                int pid_best=*(int*)list_get(paquete_data,1);
-                t_pcb* pcb=get_pcb_por_id(pid_best);
+                if (list_size(paquete_data) < 2) {
+                    log_error(logger, "Confirmación de desalojo recibida con datos incompletos");
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
+
+                int pid_desalojado = *(int*)list_get(paquete_data, 0);
+                int pid_best = *(int*)list_get(paquete_data, 1);
+
+                if (cpu->pcb_ejecutando == NULL || cpu->pcb_ejecutando->pid != pid_desalojado) {
+                    log_warning(logger, "Se ignoró confirmación de desalojo vencida para PID %d en CPU %d", pid_desalojado, cpu->id_cpu);
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
+
+                t_pcb* pcb = get_pcb_por_id(pid_best);
+
+                if (pcb == NULL || !remove_cola_ready(pcb)) {
+                    log_error(logger, "No se encontró al PID %d en READY después de confirmar el desalojo", pid_best);
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
 
                 desalojar_proceso(pcb, cpu);
+
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
-            }     
+            }    
 
             /*case OP_CPU_KS_INTERRUPT_COMPACTATION:{
                 t_list* paquete_data = recibir_paquete(socket_cpu);
