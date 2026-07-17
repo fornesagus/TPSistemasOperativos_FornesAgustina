@@ -248,12 +248,24 @@ void* conexion_kernel_scheduler (void* args) {
 
         switch (cod_op) {
             case OP_KS_CPU_DISPATCH: { //
-                pthread_mutex_lock(&mutex_aceptar_dispatch);
+                //pthread_mutex_lock(&mutex_aceptar_dispatch);
+
+                //Primero consumimos todo el paquete del socket y recién después esperamos a que la CPU pueda aceptar el proceso.                
                 t_list* valores = recibir_paquete(socket_conexion);
+                if (list_size(valores) < 1) {
+                        log_error(logger, "Dispatch recibido sin PID");
+                        list_destroy_and_destroy_elements(valores, free);
+                        break;
+                    }
 
-                pid_actual = *(int*)list_get(valores, 0);
-                g_pid_actual = (uint32_t) pid_actual;
+                int pid_recibido = *(int*)list_get(valores, 0);
+                list_destroy_and_destroy_elements(valores, free);
 
+                sem_wait(&sem_aceptar_dispatch);
+
+                pid_actual = pid_recibido;
+                g_pid_actual = (uint32_t)pid_actual;
+                
                 log_info(logger, "PID a ejecutar: %d", pid_actual);
 
                 sem_wait(&sem_kernel_memory_conectada);
@@ -264,7 +276,7 @@ void* conexion_kernel_scheduler (void* args) {
                 t_paquete* request = crear_paquete(OP_CPU_KM_CONTEXT_REQUEST, crear_buffer());
                 agregar_a_paquete(request, &g_pid_actual, sizeof(int));
                 enviar_paquete(request, socket_conexion_kernel_memory); //avisamos a kernel memory que el cpu necesita el contexto de ejecución del proceso.
-                list_destroy_and_destroy_elements(valores, free);
+                //list_destroy_and_destroy_elements(valores, free);
                 destruir_paquete(request);
                 break;
             }
@@ -279,11 +291,21 @@ void* conexion_kernel_scheduler (void* args) {
                 list_destroy_and_destroy_elements(valores, free);
                 break;
             }
-            case OP_KS_CPU_INTERRUPT_PREEMTION: {
-                t_list* lista = recibir_paquete(socket_conexion_kernel_scheduler);
+            case OP_KS_CPU_INTERRUPT_PREEMTION: { 
+                t_list* lista = recibir_paquete(socket_conexion); 
+
+                if (list_size(lista) < 1) {
+                    log_error(logger, "Interrupción por prioridad recibida sin PID");
+                    list_destroy_and_destroy_elements(lista, free);
+                    break;
+                }
+
                 best_pid = *(int*)list_get(lista, 0);
                 motivo_de_interrupcion = INTERRUPT_PREEMTION;
-                list_destroy(lista);
+
+                log_info(logger, "Interrupción por prioridad recibida: PID actual %u, próximo PID %u", g_pid_actual, best_pid);
+
+                list_destroy_and_destroy_elements(lista, free);
                 break;
             }
             case OP_KS_CPU_INTERRUPT_COMPACTATION: {

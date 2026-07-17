@@ -398,61 +398,55 @@ void* atender_kernel_scheduler(void* args) {
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
-            case OP_KS_KM_MEMORY_WRITE_REQUEST: {
+            case OP_KS_KM_MEMORY_WRITE_REQUEST: { 
                 t_list* paquete_escritura = recibir_paquete(socket_conexion);
 
-                int pid = *((int*) list_get(paquete_escritura, 0));
-                int dir_logica = *((int*) list_get(paquete_escritura, 1));
-                int size_a_escribir = *((int*) list_get(paquete_escritura, 2));
+                int pid = *(int*)list_get(paquete_escritura, 0);
+                int dir_fisica = *(int*)list_get(paquete_escritura, 1); //KM ya recibe la dir fisica
+                int size_a_escribir = *(int*)list_get(paquete_escritura, 2);
                 void* contenido = list_get(paquete_escritura, 3);
 
-                t_acceso_memory_resultado resultado = write_in_memory(pid, dir_logica, size_a_escribir, contenido, logger);
+                t_acceso_memory_resultado resultado = write_physical_memory(dir_fisica, size_a_escribir, contenido, logger);
 
-                op_code codigo_respuesta;
+                op_code codigo_respuesta = resultado == MEMORY_ACCESS_OK ? OP_KM_KS_MEMORY_WRITE_DONE : OP_KM_KS_MEMORY_ERROR;
 
                 if (resultado == MEMORY_ACCESS_OK) {
-                    codigo_respuesta = OP_KM_KS_MEMORY_WRITE_DONE;
-                }
-                else if (resultado == MEMORY_ACCESS_SEG_FAULT) {
-                    codigo_respuesta = OP_KM_KS_SEG_FAULT;
-                }
-                else {
-                    codigo_respuesta = OP_KM_KS_MEMORY_ERROR;
+                    log_info(logger, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", pid, dir_fisica, size_a_escribir);
                 }
 
                 t_paquete* respuesta = crear_paquete(codigo_respuesta, crear_buffer());
                 agregar_a_paquete(respuesta, &pid, sizeof(int));
                 enviar_paquete(respuesta, socket_conexion);
                 destruir_paquete(respuesta);
-                
+
                 list_destroy_and_destroy_elements(paquete_escritura, free);
                 break;
             }
             case OP_KS_KM_MEMORY_READ_REQUEST: {
                 t_list* paquete_lectura = recibir_paquete(socket_conexion);
 
-                int pid = *((int*) list_get(paquete_lectura, 0));
-                int dir_logica = *((int*) list_get(paquete_lectura, 1));
-                int size_a_leer = *((int*) list_get(paquete_lectura, 2));
+                int pid = *(int*)list_get(paquete_lectura, 0);
+                int dir_fisica = *(int*)list_get(paquete_lectura, 1);
+                int size_a_leer = *(int*)list_get(paquete_lectura, 2);
 
                 void* buffer = malloc(size_a_leer);
 
-                t_acceso_memory_resultado resultado = read_in_memory(pid, dir_logica, size_a_leer, buffer, logger);
+                t_acceso_memory_resultado resultado = read_physical_memory(dir_fisica, size_a_leer, buffer, logger);
 
                 if (resultado == MEMORY_ACCESS_OK) {
+                    log_info(logger, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, dir_fisica, size_a_leer);
+
                     t_paquete* respuesta = crear_paquete(OP_KM_KS_MEMORY_READ_RESP, crear_buffer());
                     agregar_a_paquete(respuesta, &pid, sizeof(int));
                     agregar_a_paquete(respuesta, &size_a_leer, sizeof(int));
-                    agregar_a_paquete(respuesta, buffer, size_a_leer);                    
-                    
+                    agregar_a_paquete(respuesta, buffer, size_a_leer);
                     enviar_paquete(respuesta, socket_conexion);
                     destruir_paquete(respuesta);
-                }
-                else if (resultado == MEMORY_ACCESS_SEG_FAULT) {
-                    enviar_cod_op(socket_conexion, OP_KM_KS_SEG_FAULT);
-                }
-                else {
-                    enviar_cod_op(socket_conexion, OP_KM_KS_MEMORY_ERROR);
+                } else {
+                    t_paquete* respuesta = crear_paquete(OP_KM_KS_MEMORY_ERROR, crear_buffer());
+                    agregar_a_paquete(respuesta, &pid, sizeof(int));
+                    enviar_paquete(respuesta, socket_conexion);
+                    destruir_paquete(respuesta);
                 }
 
                 free(buffer);

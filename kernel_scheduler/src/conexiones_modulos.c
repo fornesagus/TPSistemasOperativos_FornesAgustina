@@ -119,13 +119,15 @@ void *atender_cpu(void *arg)
             }
             case OP_CPU_KS_INTERRUPT_PREEMTION:{
                 t_list* paquete_data=recibir_paquete(socket_cpu);
-                //int pid=*(int*)list_get(paquete_data,0);
+
                 int pid_best=*(int*)list_get(paquete_data,1);
                 t_pcb* pcb=get_pcb_por_id(pid_best);
-                desalojar_proceso(pcb,cpu);
 
+                desalojar_proceso(pcb, cpu);
+                list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }     
+
             /*case OP_CPU_KS_INTERRUPT_COMPACTATION:{
                 t_list* paquete_data = recibir_paquete(socket_cpu);
                 int pid =*(int*)list_get(paquete_data, 0);
@@ -463,6 +465,18 @@ void* atender_kernel_memory (void* arg){
                 pthread_mutex_unlock(&mutex_st_scheduler);
                 solicitar_desuspension_a_km();
 
+                break;
+            }
+            case OP_KM_KS_FINISH_PROCESS_RESP: { //Kernel Memory envia una respuesta al finalizar el proceso, KS debe consumirla
+                t_list* paquete_data = recibir_paquete(conexion_memoria);
+                int resultado = *(int*)list_get(paquete_data, 0);
+
+                if (resultado != 0) {
+                    log_error(logger, "Kernel Memory informó un error al finalizar un proceso");
+                }
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+                solicitar_desuspension_a_km();
                 break;
             }
 

@@ -137,41 +137,53 @@ void interrumpir_proceso(t_pcb* pcb){//EXEC->READY. Usar en su lugar interrumpir
     }
     liberar_cpu(cpu);
 }
-void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu){
-    if(cpu->pcb_ejecutando !=NULL){//paraa interrupciones consecutivas
-        log_info(logger, "ST_SCHEDULER: Desalojando PID %d (prioridad %d) de CPU %d",
-                 best_pcb->pid,
-                 best_pcb->prioridad_actual,
-                 cpu->id_cpu);
-        interrumpir_cpu(cpu);//internamente hace push y tira evento replanificar.
-    }   
-    //no marcamos como libre y cambia de proceso.
-    // enviar_dispatch_a_cpu(cpu, best_pcb);//envia mensaje 
-    cpu->pcb_ejecutando=best_pcb;
-    cambiar_estado_pcb(best_pcb,EXEC);
+void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu) {
+    if (best_pcb == NULL || cpu == NULL) {
+        return;
+    }
+
+    pthread_mutex_lock(&mutex_lista_cpu);
+
+    t_pcb* pcb_desalojado = cpu->pcb_ejecutando;
+
+    if (pcb_desalojado == NULL) {
+        pthread_mutex_unlock(&mutex_lista_cpu);
+        return;
+    }
+
+    cpu->libre = false;
+    cpu->pcb_ejecutando = best_pcb;
+    cpu->bloqueada_por_compactacion = false;
+    cpu->dispatch_id++;
+
+    int dispatch_id_actual = cpu->dispatch_id;
+
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
+    log_info(logger, "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d", pcb_desalojado->pid, pcb_desalojado->prioridad_actual, best_pcb->pid, best_pcb->prioridad_actual);
+
+    cambiar_estado_pcb(pcb_desalojado, READY);
+    push_cola_ready(pcb_desalojado);
+
+    cambiar_estado_pcb(best_pcb, EXEC);
     enviar_dispatch_a_cpu(cpu, best_pcb);
 
-    
-    // Verificar si corresponde RR
     t_list_ready* cola;
-    if (algoritmo_planificacion != CMN)
-    {
-        cola = list_get(lista_colas_ready,0);
-    }
-    else{
+
+    if (algoritmo_planificacion == CMN) {
         cola = list_get(lista_colas_ready, best_pcb->prioridad_actual);
-    }
-        
-    if (cola != NULL && cola->algoritmo == RR)
-    {
-        t_quantum_args* args = t_quantum_args_create(cpu, cpu->dispatch_id);
-
-        pthread_t t;
-        pthread_create(&t, NULL, reloj_quantum, args);
-        pthread_detach(t);
+    } else {
+        cola = list_get(lista_colas_ready, 0);
     }
 
+    if (cola != NULL && cola->algoritmo == RR) {
+        t_quantum_args* args = t_quantum_args_create(cpu, dispatch_id_actual);
+        pthread_t hilo_quantum;
+        pthread_create(&hilo_quantum, NULL, reloj_quantum, args);
+        pthread_detach(hilo_quantum);
+    }
 }
+
 void desbloquear_proceso(t_pcb* pcb) {
     if (pcb == NULL) return;
 
@@ -254,6 +266,21 @@ void add_proceso_a_suspendidos(t_pcb* pcb){
 void terminar_proceso(t_pcb* pcb){
     cambiar_estado_pcb(pcb,EXIT);
     //add a lista de exits?
+    if (pcb == NULL || leer_estado_pcb(pcb) == EXIT) {
+        return;
+    }
+
+    cambiar_estado_pcb(pcb, EXIT);
+    
+    //Liberar memoria, de los segmentos, instrucciones, etc
+    pthread_mutex_lock(&mutex_exit);
+    queue_push(cola_exit, pcb);
+    pthread_mutex_unlock(&mutex_exit);
+
+    t_paquete* paquete = crear_paquete(OP_KS_KM_FINISH_PROCESS_REQUEST, crear_buffer());
+    agregar_a_paquete(paquete, &pcb->pid, sizeof(int));
+    enviar_paquete(paquete, conexion_memoria);
+    destruir_paquete(paquete);
 }
 
 uint64_t tiempo_bloqueado_proceso(t_pcb* pcb) {

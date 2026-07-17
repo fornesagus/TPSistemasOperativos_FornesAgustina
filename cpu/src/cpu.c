@@ -17,8 +17,9 @@ t_instruccion* g_instruccion_actual;
 int g_interrupcion_flag;
 t_motivo_interrupcion motivo_de_interrupcion = 0;
 bool hubo_syscall = false;
-pthread_mutex_t mutex_aceptar_dispatch;
+//pthread_mutex_t mutex_aceptar_dispatch;
 
+sem_t sem_aceptar_dispatch;
 sem_t sem_respuesta_segmento;
 sem_t sem_kernel_memory_conectada;
 
@@ -40,7 +41,8 @@ int main(int argc, char* argv[]) {
 
     sem_init(&sem_respuesta_segmento,0,0);
     sem_init(&sem_kernel_memory_conectada, 0, 0);
-    pthread_mutex_init(&mutex_aceptar_dispatch,NULL);
+    sem_init(&sem_aceptar_dispatch, 0, 1); //valor inicial 1 pq la CPU está disponible para aceptar el primer dispatch.
+    //pthread_mutex_init(&mutex_aceptar_dispatch,NULL);
 
     socket_conexion_kernel_memory = -1;
     socket_conexion_kernel_scheduler = -1;

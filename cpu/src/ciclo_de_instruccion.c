@@ -130,7 +130,7 @@ void check_interrupt() {
         log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
 
         list_destroy(g_instruccion_actual->tokens);
-        pthread_mutex_unlock(&mutex_aceptar_dispatch);
+        sem_post(&sem_aceptar_dispatch);        
         return;
     }
 
@@ -143,7 +143,7 @@ void check_interrupt() {
         log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
 
         list_destroy(g_instruccion_actual->tokens);
-        pthread_mutex_unlock(&mutex_aceptar_dispatch);
+        sem_post(&sem_aceptar_dispatch);  //Cuando la CPU termina por syscall o por interrupción, habilita el siguiente dispatch.
         return;
     }
 

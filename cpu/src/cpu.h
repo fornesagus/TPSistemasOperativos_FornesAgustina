@@ -31,11 +31,14 @@ extern int socket_conexion_kernel_memory;
 extern int socket_conexion_kernel_scheduler;
 extern t_motivo_interrupcion motivo_de_interrupcion;
 extern bool hubo_syscall;
-extern pthread_mutex_t mutex_aceptar_dispatch;
+//extern pthread_mutex_t mutex_aceptar_dispatch;
+
+extern sem_t sem_aceptar_dispatch;
 extern sem_t sem_respuesta_segmento;
 extern sem_t sem_kernel_memory_conectada;
 extern int base;
 extern int limite;
+
 extern t_list* lista_sticks;
 
 #endif

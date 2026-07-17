@@ -404,15 +404,15 @@ void syscall_init_proc(t_cpu* cpu, char* nombre_archivo, int prioridad){
     sem_post(&sem_procesos_new);
 }
 
-void syscall_exit(t_cpu* cpu){
+void syscall_exit(t_cpu* cpu) {
     t_pcb* pcb = cpu->pcb_ejecutando;
-    if (pcb != NULL) {
-        cambiar_estado_pcb(pcb, EXIT);
-        pthread_mutex_lock(&mutex_exit);
-        queue_push(cola_exit, pcb);
-        pthread_mutex_unlock(&mutex_exit);
-        log_info(logger, "## (%d) finalizó su ejecución con motivo de SUCCESS", pcb->pid);//revisar
+
+    if (pcb == NULL) {
+        return;
     }
+
+    terminar_proceso(pcb); //Todos pasan por acá, también le avisa al KM
+    log_info(logger, "## (%d) finalizó su ejecución con motivo de SUCCESS", pcb->pid);
 }
 
 // Helpers para crear syscalls con los argumentos ya en la lista
@@ -455,13 +455,20 @@ t_syscall* syscall_stdout_create(int pid, int id_origin_cpu, int size, int dir_f
     return syscall;
 }
 
-void t_syscall_destroy(t_syscall* syscall){
+void t_syscall_destroy(t_syscall* syscall){ //libera la memoria reservada para una syscall cuando ya terminó de utilizarse.
     if (syscall == NULL) {
         return;
     }
+
     if (syscall->syscall_args != NULL) {
-        free(syscall);
+        if (syscall->syscall_code == SYSCALL_STDOUT) { //Para STDOUT hay una reserva adicional: el texto leído desde memoria que después se manda a IO.
+            t_syscall_stdout_args* args = (t_syscall_stdout_args*)syscall->syscall_args;
+            free(args->texto_a_mostrar);
+        }
+
+        free(syscall->syscall_args);
     }
-    
+
+    free(syscall);
 }
 
