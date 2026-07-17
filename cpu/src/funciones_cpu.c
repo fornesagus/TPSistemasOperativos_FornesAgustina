@@ -152,36 +152,44 @@ void incrementarPC(){
 
 }
 
-int mmu(int direccion_logica, int tam_a_leer_o_escribir){
-    int segmento;
-    int desplazamiento;
-    int direccion_fisica;
+int mmu(int direccion_logica, int tam_a_leer_o_escribir) {
+    int segmento = direccion_logica / tam_max_segment;
+    int desplazamiento = direccion_logica % tam_max_segment;
 
-    segmento = floor(direccion_logica/tam_max_segment);
-    desplazamiento = direccion_logica % tam_max_segment;
+    t_paquete* paquete = crear_paquete(OP_CPU_KM_SEGMENT_REQUEST, crear_buffer());
+    agregar_a_paquete(paquete, &segmento, sizeof(int));
+    enviar_paquete(paquete, socket_conexion_kernel_memory);
+    destruir_paquete(paquete);
 
-    t_paquete* paquete = crear_paquete(OP_CPU_KM_SEGMENT_REQUEST,crear_buffer());
-    agregar_a_paquete(paquete,&segmento,sizeof(int));
-    enviar_paquete(paquete,socket_conexion_kernel_memory);
+    int cod_op = recibir_cod_op(socket_conexion_kernel_memory);
 
-    // esperamos a que nos llegue la base y segmento a variables globales "base" y "limite"
-    sem_wait(&sem_respuesta_segmento);
-
-    // verificacion de #SEGMENT FAULT
-    if (base >= 0 && desplazamiento + tam_a_leer_o_escribir <= limite) {
-        direccion_fisica = base + desplazamiento;
-        return direccion_fisica;
-    }else {
-        log_error(logger,"#SEGMENT FAULT");
-        t_paquete* paquete = crear_paquete(1, crear_buffer());//OP_SEGMENT_FAULT, TO DO: que hace? que indica? revisar si no existe otro enum que haga lo mismo.
-        agregar_a_paquete(paquete, &g_pid_actual, sizeof(uint32_t));
-        enviar_paquete(paquete,socket_conexion_kernel_scheduler);
-        destruir_paquete(paquete);
-
-        enviar_contexto_a_kernel_memory(); 
-
+    if (cod_op != OP_CPU_KM_SEGMENT_REQUEST_RESP) {
+        log_error(logger, "Respuesta inesperada al solicitar el segmento %d. Opcode recibido: %d", segmento, cod_op);
         return -1;
-    } 
+    }
+    // MMU envía la solicitud y recibe directamente la respuesta
+    // Ya no espera un semáforo que nunca podía desbloquearse.
+    t_list* respuesta = recibir_paquete(socket_conexion_kernel_memory);
+
+    if (list_size(respuesta) < 2) {
+        log_error(logger, "Respuesta incompleta al solicitar el segmento %d", segmento);
+        list_destroy_and_destroy_elements(respuesta, free);
+        return -1;
+    }
+
+    int base_segmento = *(int*)list_get(respuesta, 0);
+    int limite_segmento = *(int*)list_get(respuesta, 1);
+
+    list_destroy_and_destroy_elements(respuesta, free);
+
+    if (base_segmento >= 0 && desplazamiento + tam_a_leer_o_escribir <= limite_segmento) {
+        return base_segmento + desplazamiento;
+    }
+
+    log_error(logger, "#SEGMENT FAULT");
+    motivo_de_interrupcion = INTERRUPT_SEG_FAULT;
+
+    return -1;
 }
 
 t_memory_stick* get_memory_stick_por_direccion(int dir_fisica) {

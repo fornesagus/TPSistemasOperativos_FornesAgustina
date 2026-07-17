@@ -45,8 +45,8 @@ void t_syscall_destroy(t_syscall* syscall);
 void syscall_mutex_create(t_cpu* cpu, char* nombre);
 void syscall_mutex_lock(t_cpu* cpu, char* nombre);
 void syscall_mutex_unlock(t_cpu* cpu, char* nombre);
-void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento);
-void syscall_mem_free(t_cpu* cpu,int id_segmento);
+void syscall_mem_alloc(int pid, int id_segmento, int size_segmento);
+void syscall_mem_free(int pid, int id_segmento);
 void syscall_init_proc(t_cpu* cpu, char* path, int prioridad);
 void syscall_exit(t_cpu* cpu);
 

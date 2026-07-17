@@ -387,8 +387,7 @@ void* atender_kernel_scheduler(void* args) {
 
                 informar_resultado_desuspension(resultado, pid, logger);
 
-                op_code codigo = resultado == KM_SUSPENDER_PROCESO_OK ? OP_KM_KS_SUSPEND_PROCESS_DONE : OP_KM_KS_SUSPEND_PROCESS_FAIL;
-                
+                op_code codigo = resultado == KM_DESUSPENDER_PROCESO_OK ? OP_KM_KS_UNSUSPEND_PROCESS_DONE : OP_KM_KS_UNSUSPEND_PROCESS_FAIL;                
                 t_paquete* respuesta = crear_paquete(codigo, crear_buffer());
                 agregar_a_paquete(respuesta, &pid, sizeof(int));
 
@@ -587,7 +586,9 @@ void* atender_memory_stick(void* args) {
             // Paso 7 de la estrategia: avisar a todas las CPU ya conectadas
             notificar_nuevo_stick_a_cpus_conectadas(new_memory_stick, logger);
 
-            list_destroy_and_destroy_elements(paquete_data, free);
+           list_destroy_and_destroy_elements(paquete_data, free);
+            free(cliente_args);
+            return NULL;
             break;
         }
         default:
@@ -867,9 +868,21 @@ void* atender_cpu(void* args) {
                 exec_context->SI  = *(uint32_t*) list_get(paquete_data, 10);
                 exec_context->DI  = *(uint32_t*) list_get(paquete_data, 11);
 
-                actualizar_contexto_ejecucion(*pid, exec_context, logger);
+                /*actualizar_contexto_ejecucion(*pid, exec_context, logger);
 
                 log_info(logger, "## PID: %d - Contexto de ejecución actualizado", *pid);
+
+                free(exec_context);
+                list_destroy_and_destroy_elements(paquete_data, free);
+                break;*/
+                bool contexto_actualizado = actualizar_contexto_ejecucion(*pid, exec_context, logger);
+
+                if (contexto_actualizado) {
+                    log_info(logger, "## PID: %d - Contexto de ejecución actualizado", *pid);
+                    enviar_cod_op(socket_cliente, OP_KM_CPU_CONTEXT_UPDATE_OK);
+                } else {
+                    enviar_cod_op(socket_cliente, OP_KM_CPU_CONTEXT_UPDATE_FAIL);
+                }
 
                 free(exec_context);
                 list_destroy_and_destroy_elements(paquete_data, free);

@@ -25,7 +25,8 @@ int cargar_instrucciones_a_programa(t_programa* programa, char* path_instruccion
 char* obtener_instruccion(int pid, int pc, t_log* logger);
 
 t_exec_context* obtener_contexto_ejecucion(int pid, t_log* logger);
-void actualizar_contexto_ejecucion(int pid, t_exec_context* contexto_actualizado, t_log* logger);
+//void actualizar_contexto_ejecucion(int pid, t_exec_context* contexto_actualizado, t_log* logger);
+bool actualizar_contexto_ejecucion(int pid, t_exec_context* contexto_actualizado, t_log* logger);
 
 void agregar_memoria_a_lista(t_list* valores_paquete, t_log* logger, int socket_cliente);
 int add_memory_stick(t_memory_stick* new_memory_stick);

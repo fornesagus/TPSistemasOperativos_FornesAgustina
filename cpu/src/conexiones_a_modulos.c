@@ -105,7 +105,9 @@ void* conexion_kernel_memory (void* args) {
                 //VIENE OTRO PROCESO              
                break;
             } 
-            case OP_CPU_KM_SEGMENT_REQUEST_RESP: { //Kernel Memory enviaba la base y el límite, pero CPU no tenía ningún case para recibirlos. Por eso la CPU quedaba frenada para siempre en sem_wait(&sem_respuesta_segmento).
+            /* AHORA MMU CONSUME LA RTA PERO LO DEJO POR LAS DUDAS
+            case OP_CPU_KM_SEGMENT_REQUEST_RESP: { 
+                //Kernel Memory enviaba la base y el límite, pero CPU no tenía ningún case para recibirlos. Por eso la CPU quedaba frenada para siempre en sem_wait(&sem_respuesta_segmento).
                 t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
 
                 base = *(int*)list_get(recibido, 0);
@@ -115,7 +117,7 @@ void* conexion_kernel_memory (void* args) {
 
                 sem_post(&sem_respuesta_segmento);
                 break;
-            }
+            }*/
             case OP_KM_CPU_NEW_MEMORY_STICK: {
                 t_list* recibido = recibir_paquete(socket_conexion_kernel_memory);
                 t_memory_stick* stick_nuevo = malloc(sizeof(t_memory_stick));
@@ -301,7 +303,7 @@ void* conexion_kernel_scheduler (void* args) {
                 }
 
                 best_pid = *(int*)list_get(lista, 0);
-                motivo_de_interrupcion = INTERRUPT_PREEMTION;
+                motivo_de_interrupcion = INTERRUPT_PREEMPTION;
 
                 log_info(logger, "Interrupción por prioridad recibida: PID actual %u, próximo PID %u", g_pid_actual, best_pid);
 
@@ -342,6 +344,13 @@ int enviar_contexto_a_kernel_memory() {
 
     enviar_paquete(paquete, socket_conexion_kernel_memory);
     destruir_paquete(paquete);
+
+    int respuesta = recibir_cod_op(socket_conexion_kernel_memory);
+
+    if (respuesta != OP_KM_CPU_CONTEXT_UPDATE_OK) {
+        log_error(logger, "Kernel Memory no pudo actualizar el contexto del PID %u", g_pid_actual);
+        return 0;
+    }
     return 1;
 }
 
@@ -367,6 +376,13 @@ void devolver_motivo_interrupcion_a_ks(int motivo_de_interrupcion){
         t_paquete* paquete = crear_paquete(OP_CPU_KS_INTERRUPT_COMPACTATION,crear_buffer());
         agregar_a_paquete(paquete,&g_pid_actual,sizeof(uint32_t));
         enviar_paquete(paquete,socket_conexion_kernel_scheduler);
+        destruir_paquete(paquete);
+        break;
+    }
+    case INTERRUPT_SEG_FAULT: {
+        t_paquete* paquete = crear_paquete(OP_CPU_KS_SEG_FAULT, crear_buffer());
+        agregar_a_paquete(paquete, &g_pid_actual, sizeof(uint32_t));
+        enviar_paquete(paquete, socket_conexion_kernel_scheduler);
         destruir_paquete(paquete);
         break;
     }

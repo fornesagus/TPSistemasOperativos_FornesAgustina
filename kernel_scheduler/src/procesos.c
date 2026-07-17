@@ -264,13 +264,11 @@ void add_proceso_a_suspendidos(t_pcb* pcb){
 }
 
 void terminar_proceso(t_pcb* pcb){
-    cambiar_estado_pcb(pcb,EXIT);
-    //add a lista de exits?
     if (pcb == NULL || leer_estado_pcb(pcb) == EXIT) {
         return;
     }
-
-    cambiar_estado_pcb(pcb, EXIT);
+    cambiar_estado_pcb(pcb,EXIT);
+    //add a lista de exits?
     
     //Liberar memoria, de los segmentos, instrucciones, etc
     pthread_mutex_lock(&mutex_exit);

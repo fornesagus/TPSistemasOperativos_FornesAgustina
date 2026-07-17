@@ -94,12 +94,14 @@ void *atender_cpu(void *arg)
                 manejar_exit(cpu);
                 break;
             }
+
             case OP_CPU_KS_INIT_PROC_REQUEST:{
                 manejar_init_proc(cpu);
                 break;
             }
             
-        //CONFIRMACIONES DE INTERRUPCIONES
+            
+            //CONFIRMACIONES DE INTERRUPCIONES
     
             case OP_CPU_KS_INTERRUPT_QUANTUM: {
                 t_list* paquete_data = recibir_paquete(socket_cpu);
@@ -117,6 +119,25 @@ void *atender_cpu(void *arg)
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
+
+            case OP_CPU_KS_SEG_FAULT: {
+                t_list* paquete_data = recibir_paquete(socket_cpu);
+                int pid = *(int*)list_get(paquete_data, 0);
+
+                if (cpu->pcb_ejecutando == NULL || cpu->pcb_ejecutando->pid != pid) {
+                    log_warning(logger, "Se ignoró SEG_FAULT del PID %d porque no coincide con el proceso ejecutado en CPU %d", pid, cpu->id_cpu);
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
+
+                log_info(logger, "## (%d) finalizó su ejecución con motivo de SEG_FAULT", pid);
+                terminar_proceso(cpu->pcb_ejecutando);
+                liberar_cpu(cpu);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+                break;
+            }
+
             //cuando la CPU confirma que atendió una interrupción por llegada de un proceso más prioritario.
             case OP_CPU_KS_INTERRUPT_PREEMPTION: {
                 t_list* paquete_data = recibir_paquete(socket_cpu);
@@ -493,7 +514,10 @@ void* atender_kernel_memory (void* arg){
                 t_list* paquete_data = recibir_paquete(conexion_memoria);
                 int resultado = *(int*)list_get(paquete_data, 0);
 
-                if (resultado != 0) {
+                
+                if (resultado == 1) {
+                    log_info(logger, "Kernel Memory confirmó la finalización del proceso");
+                } else {
                     log_error(logger, "Kernel Memory informó un error al finalizar un proceso");
                 }
 

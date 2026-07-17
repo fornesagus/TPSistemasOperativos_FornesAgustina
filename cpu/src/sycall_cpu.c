@@ -158,8 +158,8 @@ void fn_SYCALL(t_instruccion *instruccion)
     }
     case INSTRUCCION_EXIT:
     {
-        log_info(logger, "#SYCALL POR EXIT#");
-        enviar_cod_op(socket_conexion_kernel_scheduler, OP_CPU_KS_EXIT_REQUEST);
+        log_info(logger, "# SYCALL POR EXIT #");
+        //enviar_cod_op(socket_conexion_kernel_scheduler, OP_CPU_KS_EXIT_REQUEST);
         break;
     }
     default:
