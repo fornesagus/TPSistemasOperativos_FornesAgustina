@@ -108,7 +108,20 @@ int main(int argc, char *argv[])
 
     // para planificacion
     algoritmo_planificacion = string_a_algoritmo(config_get_string_value(config, "PLANIFICATION_ALGORITHM"));
-    char** algoritmos_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
+    char** algoritmos_cmn = NULL;
+
+    //inicializar_colas_ready() solo recorre algoritmos_cmn dentro del caso CMN. Para RR, crea una única cola RR y no usa ese puntero.
+    if (algoritmo_planificacion == CMN) { 
+        if (!config_has_property(config, "QUEUES_ALGORITHMS")) {
+            log_error(logger, "Falta QUEUES_ALGORITHMS para planificación CMN");
+            config_destroy(config);
+            log_destroy(logger);
+            return EXIT_FAILURE;
+        }
+
+        algoritmos_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
+    }
+
     suspension_timeout= config_get_int_value(config,"SUSPENSION_TIMEOUT");
     rr_quantum = config_get_int_value(config, "RR_QUANTUM");
     queue_preemption = strcmp(config_get_string_value(config, "QUEUE_PREEMPTION"), "TRUE") == 0;

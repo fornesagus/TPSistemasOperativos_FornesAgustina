@@ -430,6 +430,7 @@ t_rta_desuspension_proceso desuspender_proceso(int pid, t_log* logger) {
         );
 
         add_segmento_a_physical_memory(segmento_restaurado);
+        list_add(reservas, segmento_restaurado);
     }
 
     for(int i = 0; i < list_size(segmentos_swap); i++) {
