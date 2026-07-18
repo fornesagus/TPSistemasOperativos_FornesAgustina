@@ -374,6 +374,7 @@ t_rta_suspension_proceso suspender_proceso(int pid, t_log* logger) {
         eliminar_segmento_de_proceso(segmento->id_segmento, pid);
     }
 
+    revisar_solicitudes_pendientes(logger); 
     return KM_SUSPENDER_PROCESO_OK;
 }
 
@@ -520,6 +521,7 @@ void informar_resultado_desuspension(t_rta_desuspension_proceso resultado, int p
         }
     }
 }
+
 
 // SWAP
 
@@ -911,6 +913,30 @@ int algoritmo_worst_fit(int size_segmento) {
     return peor_base;
 }
 
+
+
+void revisar_solicitudes_pendientes(t_log* logger) {
+    pthread_mutex_lock(&mutex_solicitudes_pendientes);
+
+    for (int i = 0; i < list_size(solicitudes_pendientes_memoria); i++) {
+        t_solicitud_pendiente* sp = list_get(solicitudes_pendientes_memoria, i);
+
+        t_rta_creacion_segmento resultado =
+            crear_segmento_a_proceso(sp->id_segmento, sp->size_segmento, sp->id_proceso);
+
+        if (resultado == KM_SEGMENTO_OK) {
+            log_resultado_creacion_segmento(resultado, sp->id_proceso, sp->id_segmento, sp->size_segmento, logger);
+            responder_creacion_segmento(sp->socket_scheduler, sp->id_proceso, resultado);
+
+            list_remove(solicitudes_pendientes_memoria, i);
+            free(sp);
+            i--; // se corrió la lista, ajustar índice
+        }
+        // si sigue sin entrar, se queda en la cola para el próximo evento de liberación
+    }
+
+    pthread_mutex_unlock(&mutex_solicitudes_pendientes);
+}
 //INSTRUCCIONES
 
 char* obtener_instruccion(int pid, int pc, t_log* logger) {

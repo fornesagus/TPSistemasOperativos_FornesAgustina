@@ -84,6 +84,17 @@ void t_physical_memory_destroy(t_physical_memory* physical_memory);
 t_swap* t_swap_create (int socket_conexion, int size_total, int size_block);
 t_segmento* t_segmento_create(int id_segmento, int id_proceso, int size, int base_fisica);
 
+t_list* solicitudes_pendientes_memoria; // cola de MEM_ALLOC bloqueados por falta de memoria
+pthread_mutex_t mutex_solicitudes_pendientes = PTHREAD_MUTEX_INITIALIZER;
+void revisar_solicitudes_pendientes(t_log* logger);
+
+typedef struct {
+    int id_proceso;
+    int id_segmento;
+    int size_segmento;
+    int socket_scheduler;
+} t_solicitud_pendiente;
+
 t_acceso_memory_resultado read_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger);
 t_acceso_memory_resultado write_in_memory(int pid, int dir_logica, int size, void* buffer_datos, t_log* logger);
 

@@ -299,24 +299,41 @@ void* atender_kernel_scheduler(void* args) {
             }
             case OP_KS_KM_CREATE_SEGMENT_REQUEST: {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
-
                 int id_proceso = *(int*)list_get(paquete_data, 0);
                 int id_segmento = *(int*)list_get(paquete_data, 1);
                 int size_segmento = *(int*)list_get(paquete_data, 2);
 
-                t_rta_creacion_segmento resultado = 
+                t_rta_creacion_segmento resultado =
                     crear_segmento_a_proceso(id_segmento, size_segmento, id_proceso);
 
                 if (resultado == KM_SEGMENTO_REQUIERE_COMPACTACION) {
                     resultado = manejar_compactacion(socket_conexion, id_proceso, id_segmento, size_segmento, logger);
                 }
 
-                log_resultado_creacion_segmento(resultado, id_proceso, id_segmento, size_segmento, logger);
+                if (resultado == KM_SEGMENTO_SIN_MEMORIA) {
+                    //en vez de fallar, queda pendiente
+                    log_info(logger, "## PID: %d - Sin memoria disponible para segmento %d. Solicitud pendiente", id_proceso, id_segmento);
 
+                    t_solicitud_pendiente* sp = malloc(sizeof(t_solicitud_pendiente));
+                    sp->id_proceso = id_proceso;
+                    sp->id_segmento = id_segmento;
+                    sp->size_segmento = size_segmento;
+                    sp->socket_scheduler = socket_conexion;
+
+                    pthread_mutex_lock(&mutex_solicitudes_pendientes);
+                    list_add(solicitudes_pendientes_memoria, sp);
+                    pthread_mutex_unlock(&mutex_solicitudes_pendientes);
+
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;  // no responde nada todavía; PID 4 se queda BLOCK esperando
+                }
+
+                log_resultado_creacion_segmento(resultado, id_proceso, id_segmento, size_segmento, logger);
                 responder_creacion_segmento(socket_conexion, id_proceso, resultado);
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
-            }
+
+                        }
             case OP_KS_KM_FREE_SEGMENT_REQUEST: {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
 
@@ -328,6 +345,7 @@ void* atender_kernel_scheduler(void* args) {
 
                 if(resultado == KM_DELETE_SEGMENTO_OK){
                     log_info(logger, "## PID: %d - Segmento Eliminado %d", id_proceso, id_segmento);
+                    revisar_solicitudes_pendientes(logger); 
                 }
                 else if(resultado == KM_DELETE_SEGMENTO_PROCESO_NO_EXISTE){
                     log_error(logger, "PID: %d - No existe el proceso para eliminar el segmento %d", id_proceso, id_segmento);
@@ -355,6 +373,7 @@ void* atender_kernel_scheduler(void* args) {
 
                 if(resultado == KM_FINALIZAR_PROCESO_OK) {
                     log_info(logger, "## PID: %d - Proceso Finalizado", pid);
+                    revisar_solicitudes_pendientes(logger);
                 }
                 else if(resultado == KM_FINALIZAR_PROCESO_NO_EXISTE){
                     log_error(logger, "PID: %d - No existe el proceso a finalizar", pid);

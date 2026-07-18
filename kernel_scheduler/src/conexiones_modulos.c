@@ -426,7 +426,7 @@ void* atender_kernel_memory (void* arg){
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
-                terminar_proceso(pcb);
+                //terminar_proceso(pcb);
                 list_destroy_and_destroy_elements(paquete_data,free);
                 break;
             }
