@@ -245,16 +245,12 @@ void suspender_proceso(t_pcb* pcb) {
     //Cambia de estado a SUSP_BLOCK pero no tenemos confirmacion del KM de que lo paso al SWAP
 
     //add_proceso_a_suspendidos(pcb);
-   /* t_paquete* paquete = crear_paquete(OP_KS_KM_SUSPEND_PROCESS_REQUEST, crear_buffer());
-    agregar_a_paquete(paquete, &pcb->pid, sizeof(int));
-    enviar_paquete(paquete, conexion_memoria);
-    destruir_paquete(paquete);*/
 
     t_paquete* paquete = crear_paquete(OP_KS_KM_SUSPEND_PROCESS_REQUEST, crear_buffer());
     agregar_a_paquete(paquete, &pcb->pid, sizeof(int));
-    log_info(logger, "## DEBUG: enviando SUSPEND_PROCESS_REQUEST para PID %d", pcb->pid);
+    //log_info(logger, "## DEBUG: enviando SUSPEND_PROCESS_REQUEST para PID %d", pcb->pid);
     enviar_paquete(paquete, conexion_memoria);
-    log_info(logger, "## DEBUG: SUSPEND_PROCESS_REQUEST enviado para PID %d", pcb->pid);
+    //log_info(logger, "## DEBUG: SUSPEND_PROCESS_REQUEST enviado para PID %d", pcb->pid);
     destruir_paquete(paquete);
 }
 void desuspender_proceso(t_pcb* pcb){
