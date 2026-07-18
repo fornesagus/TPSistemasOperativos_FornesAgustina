@@ -18,6 +18,7 @@ t_pcb *crear_pcb(char *nombre_archivo, int prioridad)
     pcb->suspended_since;//no se actualiza.
     pcb->syscall=NULL;
     pcb->cpu_preferida=NULL;
+    pcb->desuspension_en_curso = false;
     return pcb;
 }
 
@@ -67,6 +68,7 @@ void recalcular_prioridad(t_pcb* pcb) {
         remove_cola_ready(pcb);
         push_cola_ready(pcb);
     }
+    if (prioridad != prioridad_actual) log_info(logger, "## %d Cambio de prioridad: %d - %d", pcb->pid, prioridad_actual, prioridad);
 }
 
 
@@ -209,6 +211,7 @@ void desbloquear_proceso(t_pcb* pcb) {
         push_cola_ready(pcb);
     } else if (pasa_a_susp_ready) {
         log_info(logger, "## PID:%d - Finalizó Evento y pasa a SUSP. READY", pcb->pid);
+        solicitar_desuspension_a_km();
     }
 }
 /*void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y cambia el estado a SUSP_BLOCK
@@ -240,12 +243,15 @@ void suspender_proceso(t_pcb* pcb) {
     pthread_cond_broadcast(&cond_cola_block);
 
     pthread_mutex_unlock(&mutex_block);
+    //Cambia de estado a SUSP_BLOCK pero no tenemos confirmacion del KM de que lo paso al SWAP
 
-    add_proceso_a_suspendidos(pcb);
+    //add_proceso_a_suspendidos(pcb);
 
     t_paquete* paquete = crear_paquete(OP_KS_KM_SUSPEND_PROCESS_REQUEST, crear_buffer());
     agregar_a_paquete(paquete, &pcb->pid, sizeof(int));
+    //log_info(logger, "## DEBUG: enviando SUSPEND_PROCESS_REQUEST para PID %d", pcb->pid);
     enviar_paquete(paquete, conexion_memoria);
+    //log_info(logger, "## DEBUG: SUSPEND_PROCESS_REQUEST enviado para PID %d", pcb->pid);
     destruir_paquete(paquete);
 }
 void desuspender_proceso(t_pcb* pcb){
@@ -264,13 +270,20 @@ void add_proceso_a_suspendidos(t_pcb* pcb){
 }
 
 void terminar_proceso(t_pcb* pcb){
-    cambiar_estado_pcb(pcb,EXIT);
-    //add a lista de exits?
     if (pcb == NULL || leer_estado_pcb(pcb) == EXIT) {
         return;
     }
 
-    cambiar_estado_pcb(pcb, EXIT);
+    estadoProceso estado_anterior = leer_estado_pcb(pcb);
+
+    if (estado_anterior == BLOCK) {
+        pthread_mutex_lock(&mutex_block);
+        list_remove_element(cola_block->elements, pcb); //Sacarlo de cola block
+        pthread_cond_broadcast(&cond_cola_block);
+        pthread_mutex_unlock(&mutex_block);
+    }
+    cambiar_estado_pcb(pcb,EXIT);
+    //add a lista de exits?
     
     //Liberar memoria, de los segmentos, instrucciones, etc
     pthread_mutex_lock(&mutex_exit);

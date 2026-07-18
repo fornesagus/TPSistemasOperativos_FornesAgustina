@@ -102,31 +102,45 @@ void manejar_mem_alloc(t_cpu* cpu) {
 
     int id_segmento = *(int*)list_get(valores, 0);
     int size_segmento = *(int*)list_get(valores, 1);
+    int pid = pcb->pid;
 
-    log_info(logger, "## (%d) - Solicitó syscall: MEM_ALLOC: ID_SEG:%d, SIZE:%d ", pcb->pid,id_segmento,size_segmento);
-    
-    syscall_mem_alloc(cpu, id_segmento, size_segmento);
-    interrumpir_cpu(cpu);
+    log_info(logger, "## (%d) - Solicitó syscall: MEM_ALLOC: ID_SEG:%d, SIZE:%d", pid, id_segmento, size_segmento);
+
+    pcb->cpu_preferida = cpu;
+    bloquear_proceso(pcb);
+    liberar_cpu(cpu);
+    syscall_mem_alloc(pid, id_segmento, size_segmento);
+
     list_destroy_and_destroy_elements(valores, free);
 }
 
-void manejar_mem_free(t_cpu* cpu){
-    t_pcb *pcb_actual = cpu->pcb_ejecutando;
-    if (pcb_actual == NULL) {
-        log_error(logger, "CPU %d envió INIT_PROC pero no tiene PCB ejecutando", cpu->id_cpu);
-        return;
-    }
-    t_list *valores = recibir_paquete(cpu->socket_dispatch);
+void manejar_mem_free(t_cpu* cpu) {
+    t_list* valores = recibir_paquete(cpu->socket_dispatch);
 
     if (list_size(valores) < 1) {
-        log_error(logger, "INIT_PROC inválido: faltan parámetros");
+        log_error(logger, "MEM_FREE inválido: faltan parámetros");
         list_destroy_and_destroy_elements(valores, free);
         return;
     }
-    int id_segmento = *(int *)list_get(valores, 0);
-    log_info(logger, "## (%d) - Solicitó syscall: MEM_FREE: ID_SEG:%d", pcb_actual->pid,id_segmento);
-    syscall_mem_free(cpu,id_segmento);
-    interrumpir_cpu(cpu);
+
+    t_pcb* pcb = cpu->pcb_ejecutando;
+
+    if (pcb == NULL) {
+        log_error(logger, "CPU %d pidió MEM_FREE pero no tenía PCB ejecutando", cpu->id_cpu);
+        list_destroy_and_destroy_elements(valores, free);
+        return;
+    }
+
+    int id_segmento = *(int*)list_get(valores, 0);
+    int pid = pcb->pid;
+
+    log_info(logger, "## (%d) - Solicitó syscall: MEM_FREE: ID_SEG:%d", pid, id_segmento);
+
+    pcb->cpu_preferida = cpu;
+    bloquear_proceso(pcb);
+    liberar_cpu(cpu);
+    syscall_mem_free(pid, id_segmento);
+
     list_destroy_and_destroy_elements(valores, free);
 }
 
@@ -371,20 +385,18 @@ void syscall_mutex_unlock(t_cpu* cpu, char* nombre) {
     log_info(logger, "## (%d) Toma el Mutex %s", desbloqueado->pid, nombre);
 }
 
-void syscall_mem_alloc(t_cpu* cpu,int id_segmento, int size_segmento){
-    t_pcb* pcb = cpu->pcb_ejecutando;
-    t_paquete* paquete= crear_paquete(OP_KS_KM_CREATE_SEGMENT_REQUEST,crear_buffer());
-    agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
-    agregar_a_paquete(paquete, &id_segmento, sizeof(int));   
-    agregar_a_paquete(paquete, &size_segmento, sizeof(int));   
+void syscall_mem_alloc(int pid, int id_segmento, int size_segmento) {
+    t_paquete* paquete = crear_paquete(OP_KS_KM_CREATE_SEGMENT_REQUEST, crear_buffer());
+    agregar_a_paquete(paquete, &pid, sizeof(int));
+    agregar_a_paquete(paquete, &id_segmento, sizeof(int));
+    agregar_a_paquete(paquete, &size_segmento, sizeof(int));
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
 }
 
-void syscall_mem_free(t_cpu* cpu, int id_segmento) {
-    t_pcb* pcb = cpu->pcb_ejecutando;
+void syscall_mem_free(int pid, int id_segmento) {
     t_paquete* paquete = crear_paquete(OP_KS_KM_FREE_SEGMENT_REQUEST, crear_buffer());
-    agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
+    agregar_a_paquete(paquete, &pid, sizeof(int));
     agregar_a_paquete(paquete, &id_segmento, sizeof(int));
     enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
@@ -396,12 +408,12 @@ void syscall_init_proc(t_cpu* cpu, char* nombre_archivo, int prioridad){
     register_pcb(nuevo_pcb);
     //log_obligatorio_3
     log_info(logger, "## PID: %d - Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
-    avisar_creacion_proceso_a_memoria(nuevo_pcb);
 
     pthread_mutex_lock(&mutex_new);
     queue_push(cola_new, nuevo_pcb);
     pthread_mutex_unlock(&mutex_new);
-    sem_post(&sem_procesos_new);
+    
+    avisar_creacion_proceso_a_memoria(nuevo_pcb);
 }
 
 void syscall_exit(t_cpu* cpu) {

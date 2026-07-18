@@ -94,12 +94,14 @@ void *atender_cpu(void *arg)
                 manejar_exit(cpu);
                 break;
             }
+
             case OP_CPU_KS_INIT_PROC_REQUEST:{
                 manejar_init_proc(cpu);
                 break;
             }
             
-        //CONFIRMACIONES DE INTERRUPCIONES
+            
+            //CONFIRMACIONES DE INTERRUPCIONES
     
             case OP_CPU_KS_INTERRUPT_QUANTUM: {
                 t_list* paquete_data = recibir_paquete(socket_cpu);
@@ -117,6 +119,25 @@ void *atender_cpu(void *arg)
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
+
+            case OP_CPU_KS_SEG_FAULT: {
+                t_list* paquete_data = recibir_paquete(socket_cpu);
+                int pid = *(int*)list_get(paquete_data, 0);
+
+                if (cpu->pcb_ejecutando == NULL || cpu->pcb_ejecutando->pid != pid) {
+                    log_warning(logger, "Se ignoró SEG_FAULT del PID %d porque no coincide con el proceso ejecutado en CPU %d", pid, cpu->id_cpu);
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
+
+                log_info(logger, "## (%d) finalizó su ejecución con motivo de SEG_FAULT", pid);
+                terminar_proceso(cpu->pcb_ejecutando);
+                liberar_cpu(cpu);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+                break;
+            }
+
             //cuando la CPU confirma que atendió una interrupción por llegada de un proceso más prioritario.
             case OP_CPU_KS_INTERRUPT_PREEMPTION: {
                 t_list* paquete_data = recibir_paquete(socket_cpu);
@@ -179,7 +200,7 @@ void *atender_cpu(void *arg)
                 // Avisa a manejar_compactacion() que esta CPU ya fue desalojada.
                 // manejar_compactacion() hace un sem_wait por cada CPU que interrumpió y espera este post.
                 sem_post(&sem_cpus_desalojadas);
-
+                
                 break;
             }
             default:{
@@ -263,10 +284,10 @@ void *atender_io(void *arg)
             t_syscall_destroy(pcb->syscall);
             pcb->syscall = NULL;
 
-            desbloquear_proceso(pcb);
-
             char* destino_sleep = (leer_estado_pcb(pcb) == SUSP_BLOCK) ? "SUSP. READY" : "READY";
             log_info(logger, "## (%d) finalizó IO y pasa a %s", pcb->pid, destino_sleep);
+
+            desbloquear_proceso(pcb);
 
             set_io_libre(io);
 
@@ -343,6 +364,19 @@ void* atender_kernel_memory (void* arg){
 
         switch (cod_op) 
         {
+            case OP_KM_KS_NEW_PROCESS_DONE: {
+                t_list* paquete_data = recibir_paquete(conexion_memoria);
+
+                int pid = *(int*)list_get(paquete_data, 0);
+
+                log_info(logger, "Kernel Memory confirmo la creacion del PID: %d", pid);
+
+                sem_post(&sem_procesos_new);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+                
+                break;
+            }
             case OP_KM_KS_MEMORY_READ_RESP:{ //respuesta de pedido de lectura provocado por syscall stdout.
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
 
@@ -439,11 +473,35 @@ void* atender_kernel_memory (void* arg){
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
+            // SUSPENCIÓN
+            case OP_KM_KS_SUSPEND_PROCESS_DONE: {
+                t_list* paquete_data = recibir_paquete(conexion_memoria);
+                int pid = *(int*)list_get(paquete_data, 0);
+                t_pcb* pcb = get_pcb_por_id(pid);
+
+                if (pcb != NULL) {
+                    add_proceso_a_suspendidos(pcb);
+                    log_info(logger, "PID: %d - Kernel Memory confirmó la suspensión", pid);
+
+                    if (leer_estado_pcb(pcb) == SUSP_READY) {
+                        solicitar_desuspension_a_km();
+                    }
+                }
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+                break;
+            }
             case OP_KM_KS_UNSUSPEND_PROCESS_DONE:{
-                t_list* paquete_data= recibir_paquete(conexion_memoria);
-                int pid= *(int*)list_get(paquete_data,0);
-                desuspender_proceso(get_pcb_por_id(pid));
-                list_destroy_and_destroy_elements(paquete_data,free);
+                t_list* paquete_data = recibir_paquete(conexion_memoria);
+                int pid = *(int*)list_get(paquete_data, 0);
+                t_pcb* pcb = get_pcb_por_id(pid);
+
+                if (pcb != NULL) {
+                    pcb->desuspension_en_curso = false;
+                    desuspender_proceso(pcb);
+                }
+
+                list_destroy_and_destroy_elements(paquete_data, free);
                 break;
                 
             }
@@ -451,13 +509,18 @@ void* atender_kernel_memory (void* arg){
             case OP_KM_KS_UNSUSPEND_PROCESS_FAIL: {
                 t_list* paquete_data = recibir_paquete(conexion_memoria);
                 int pid = *(int*)list_get(paquete_data, 0);
+                t_pcb* pcb = get_pcb_por_id(pid);
+
+                if (pcb != NULL) {
+                    pcb->desuspension_en_curso = false;
+                }
 
                 log_warning(logger, "No se pudo des-suspender el proceso PID %d. Permanece suspendido", pid);
 
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
                 // Si falla la des-suspensión, el proceso permanece suspendido hasta que haya memoria disponible.
-            }
+            }   //Cuando falla, permanece en lista_procesos_susp y en SUSP_READY
             case OP_KM_KS_COMPACTATION_REQUEST:{
                 manejar_compactacion();
                 break;
@@ -484,6 +547,7 @@ void* atender_kernel_memory (void* arg){
 
                 list_destroy(cpus_bloqueadas);
 
+                log_info(logger, "## FIN de compactación");
                 pthread_mutex_unlock(&mutex_st_scheduler);
                 solicitar_desuspension_a_km();
 
@@ -493,7 +557,10 @@ void* atender_kernel_memory (void* arg){
                 t_list* paquete_data = recibir_paquete(conexion_memoria);
                 int resultado = *(int*)list_get(paquete_data, 0);
 
-                if (resultado != 0) {
+                
+                if (resultado == 1) {
+                    log_info(logger, "Kernel Memory confirmó la finalización del proceso");
+                } else {
                     log_error(logger, "Kernel Memory informó un error al finalizar un proceso");
                 }
 

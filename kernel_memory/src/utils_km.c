@@ -430,6 +430,7 @@ t_rta_desuspension_proceso desuspender_proceso(int pid, t_log* logger) {
         );
 
         add_segmento_a_physical_memory(segmento_restaurado);
+        list_add(reservas, segmento_restaurado);
     }
 
     for(int i = 0; i < list_size(segmentos_swap); i++) {
@@ -999,7 +1000,7 @@ t_exec_context* obtener_contexto_ejecucion(int pid, t_log* logger) {
 }
 
 
-void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizados, t_log* logger) {
+/*void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizados, t_log* logger) {
     char* pid_str = string_itoa(pid);
     t_pcb_memoria* pcb = (t_pcb_memoria*) dictionary_get(diccionario_procesos, pid_str);
 
@@ -1014,6 +1015,23 @@ void actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
     log_info(logger, "Contexto actualizado para PID: %d", pid);
 
     free(pid_str);
+}*/
+bool actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizados, t_log* logger) {
+    char* pid_str = string_itoa(pid);
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(diccionario_procesos, pid_str);
+
+    if (pcb == NULL) {
+        log_error(logger, "No se encontró el PCB para PID: %d", pid);
+        free(pid_str);
+        return false;
+    }
+
+    *(pcb->contexto_exec) = *(registros_actualizados);
+
+    log_info(logger, "Contexto actualizado para PID: %d", pid);
+
+    free(pid_str);
+    return true;
 }
 
 //LECTURA y ESCRITURA MEMORIA EN MEMORY STICKS

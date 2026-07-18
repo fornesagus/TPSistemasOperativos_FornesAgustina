@@ -15,7 +15,7 @@ void fetch () {
     destruir_paquete(paquete);
 
     // “## PID: <PID> - FETCH - Program Counter: <PROGRAM_COUNTER>”
-    log_info(logger,"## PID: <%d> - FETCH - Program Counter: <%u>", g_pid_actual, pc);
+    log_info(logger,"## PID: %d- FETCH - Program Counter: %u", g_pid_actual, pc);
     
 
 }
@@ -122,7 +122,19 @@ void execute() {
 void check_interrupt() {
     if (hubo_syscall) {
         log_info(logger, "## Interrupcion por Syscall");
-        enviar_contexto_a_kernel_memory();
+
+        if (!enviar_contexto_a_kernel_memory()) {
+            log_error(logger, "No se pudo guardar el contexto del PID %u", g_pid_actual);
+            hubo_syscall = false; //LIMPIAR syscall
+            motivo_de_interrupcion = 0;
+            list_destroy(g_instruccion_actual->tokens);
+            sem_post(&sem_aceptar_dispatch);
+            return;
+        }
+
+        if (g_instruccion_actual->opcode == INSTRUCCION_EXIT) {
+            enviar_cod_op(socket_conexion_kernel_scheduler, OP_CPU_KS_EXIT_REQUEST);
+        }
 
         hubo_syscall = false;
         motivo_de_interrupcion = 0;
@@ -130,20 +142,28 @@ void check_interrupt() {
         log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
 
         list_destroy(g_instruccion_actual->tokens);
-        sem_post(&sem_aceptar_dispatch);        
+        sem_post(&sem_aceptar_dispatch);
         return;
     }
 
-    if (motivo_de_interrupcion != 0) {
-        enviar_contexto_a_kernel_memory();
-        devolver_motivo_interrupcion_a_ks(motivo_de_interrupcion);
+    if (motivo_de_interrupcion != 0) { //Evaluar motivo
+        t_motivo_interrupcion motivo = motivo_de_interrupcion;
 
+        log_info(logger, "## Interrupción recibida");
+
+        if (!enviar_contexto_a_kernel_memory()) { //Actualiza el contexto del proceso en Kernel Memory.
+            log_error(logger, "No se pudo guardar el contexto del PID %u", g_pid_actual);
+            motivo_de_interrupcion = 0;
+            list_destroy(g_instruccion_actual->tokens);
+            sem_post(&sem_aceptar_dispatch);
+            return;
+        }
+
+        devolver_motivo_interrupcion_a_ks(motivo);
         motivo_de_interrupcion = 0;
 
-        log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
-
-        list_destroy(g_instruccion_actual->tokens);
-        sem_post(&sem_aceptar_dispatch);  //Cuando la CPU termina por syscall o por interrupción, habilita el siguiente dispatch.
+        list_destroy(g_instruccion_actual->tokens); //Detiene el ciclo de instrucciones y deja la CPU esperando otro dispatch.
+        sem_post(&sem_aceptar_dispatch);
         return;
     }
 

@@ -284,6 +284,15 @@ void* atender_kernel_scheduler(void* args) {
                 //LOG OBLIGATORIO !!
                 log_info(logger, "## PID: %d - Proceso Creado", pid);
 
+                t_paquete* respuesta = crear_paquete(
+                    OP_KM_KS_NEW_PROCESS_DONE,
+                    crear_buffer()
+                );
+
+                agregar_a_paquete(respuesta, &pid, sizeof(int));
+                enviar_paquete(respuesta, socket_conexion);
+                destruir_paquete(respuesta);
+
                 list_destroy_and_destroy_elements(paquete_data, free);
 
                 break;
@@ -387,8 +396,7 @@ void* atender_kernel_scheduler(void* args) {
 
                 informar_resultado_desuspension(resultado, pid, logger);
 
-                op_code codigo = resultado == KM_SUSPENDER_PROCESO_OK ? OP_KM_KS_SUSPEND_PROCESS_DONE : OP_KM_KS_SUSPEND_PROCESS_FAIL;
-                
+                op_code codigo = resultado == KM_DESUSPENDER_PROCESO_OK ? OP_KM_KS_UNSUSPEND_PROCESS_DONE : OP_KM_KS_UNSUSPEND_PROCESS_FAIL;                
                 t_paquete* respuesta = crear_paquete(codigo, crear_buffer());
                 agregar_a_paquete(respuesta, &pid, sizeof(int));
 
@@ -587,7 +595,9 @@ void* atender_memory_stick(void* args) {
             // Paso 7 de la estrategia: avisar a todas las CPU ya conectadas
             notificar_nuevo_stick_a_cpus_conectadas(new_memory_stick, logger);
 
-            list_destroy_and_destroy_elements(paquete_data, free);
+           list_destroy_and_destroy_elements(paquete_data, free);
+            free(cliente_args);
+            return NULL;
             break;
         }
         default:
@@ -623,23 +633,21 @@ void* atender_swap(void* args) {
 
         switch (cod_op)
         {
-        case OP_SW_KM_INIT:{ //recibe tamaño bloque y tamaño total.
+        case OP_SW_KM_INIT: {
             t_list* paquete_data = recibir_paquete(socket_conexion);
 
-            int* size_block_swap = list_get(paquete_data,0);
-            int* size_total_swap = list_get(paquete_data,1);
+            int* size_block_swap = list_get(paquete_data, 0);
+            int* size_total_swap = list_get(paquete_data, 1);
 
             swap = t_swap_create(socket_conexion, *size_total_swap, *size_block_swap);
-
             cantidad_bloques_swap = *size_total_swap / *size_block_swap;
-
             bloques_swap_ocupados = calloc(cantidad_bloques_swap, sizeof(bool));
 
-            //avisamos al kernel_scheduler que se conectó el swap, para que pueda actualizar su información.
             log_info(logger, "## Swap de %d bytes Conectado - Bloques: %d - Tamaño bloque: %d", *size_total_swap, cantidad_bloques_swap, *size_block_swap);
-            
+
             list_destroy_and_destroy_elements(paquete_data, free);
-            break;   
+            free(cliente_args);
+            return NULL;
         }
         default:
             break;
@@ -867,9 +875,21 @@ void* atender_cpu(void* args) {
                 exec_context->SI  = *(uint32_t*) list_get(paquete_data, 10);
                 exec_context->DI  = *(uint32_t*) list_get(paquete_data, 11);
 
-                actualizar_contexto_ejecucion(*pid, exec_context, logger);
+                /*actualizar_contexto_ejecucion(*pid, exec_context, logger);
 
                 log_info(logger, "## PID: %d - Contexto de ejecución actualizado", *pid);
+
+                free(exec_context);
+                list_destroy_and_destroy_elements(paquete_data, free);
+                break;*/
+                bool contexto_actualizado = actualizar_contexto_ejecucion(*pid, exec_context, logger);
+
+                if (contexto_actualizado) {
+                    log_info(logger, "## PID: %d - Contexto de ejecución actualizado", *pid);
+                    enviar_cod_op(socket_cliente, OP_KM_CPU_CONTEXT_UPDATE_OK);
+                } else {
+                    enviar_cod_op(socket_cliente, OP_KM_CPU_CONTEXT_UPDATE_FAIL);
+                }
 
                 free(exec_context);
                 list_destroy_and_destroy_elements(paquete_data, free);

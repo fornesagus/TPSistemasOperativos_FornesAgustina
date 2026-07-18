@@ -124,8 +124,9 @@ void *planificador_corto_plazo(void *arg){
             pthread_mutex_unlock(&mutex_st_scheduler);
             continue;
         }
-        pcb=pop_cola_ready();
-        
+        pcb = pop_cola_ready();
+        pcb->cpu_preferida = NULL;
+
         cambiar_estado_pcb(pcb, EXEC);
 
         pthread_mutex_lock(&mutex_lista_cpu);
@@ -258,11 +259,19 @@ void liberar_cpu(t_cpu* cpu) {
 void bloquear_cpu(t_cpu* cpu) {
     pthread_mutex_lock(&mutex_lista_cpu);
 
+    t_pcb* pcb_desalojado = cpu->pcb_ejecutando;
+
     cpu->libre = false;
     cpu->pcb_ejecutando = NULL;
     cpu->bloqueada_por_compactacion = true;
-    
+    cpu->dispatch_id++;
+
     pthread_mutex_unlock(&mutex_lista_cpu);
+
+    if (pcb_desalojado != NULL) {
+        cambiar_estado_pcb(pcb_desalojado, READY);
+        push_cola_ready_al_inicio(pcb_desalojado);
+    }
 }
 
 /*void interrumpir_cpu(t_cpu* cpu){ //similiar a interrumpir_proceso().
@@ -332,6 +341,28 @@ t_cpu *obtener_cpu_libre(t_cpu *cpu_buscada) //si se envia NULL entonces busca l
 }
 
 //COLAS READY
+
+void push_cola_ready_al_inicio(t_pcb* pcb) {
+    t_list_ready* lista_ready = NULL;
+
+    if (algoritmo_planificacion == CMN) {
+        t_list_ready* peor_cola = list_get(lista_colas_ready, list_size(lista_colas_ready) - 1);
+
+        if (pcb->prioridad_actual < 0 || pcb->prioridad_actual > peor_cola->prioridad) {
+            lista_ready = peor_cola;
+        } else {
+            lista_ready = list_get(lista_colas_ready, pcb->prioridad_actual);
+        }
+    } else {
+        lista_ready = list_get(lista_colas_ready, 0);
+    }
+
+    pthread_mutex_lock(&lista_ready->mutex);
+    list_add_in_index(lista_ready->lista, 0, pcb);
+    pthread_mutex_unlock(&lista_ready->mutex);
+
+    log_info(logger, "## PID: %d agregado al INICIO de COLA_READY: %d - %s", pcb->pid, lista_ready->prioridad, algoritmo_a_string(lista_ready->algoritmo));
+}
 
 void push_cola_ready(t_pcb* pcb){
     switch (algoritmo_planificacion)
@@ -830,16 +861,33 @@ t_cpu* get_cpu_with_worst_exec(void)
     return worst_cpu;
 }
 
-void solicitar_desuspension_a_km(void){
-    if(list_is_empty(lista_procesos_susp)) return;
-    log_info(logger, "ST_SCHEDULER: Solicitando desuspensión a Kernel Memory");
-    t_pcb* pcb =list_get(lista_procesos_susp,0);
-    t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPEND_PROCESS_REQUEST,crear_buffer());
-    agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
-    enviar_paquete(paquete,conexion_memoria) ;
+void solicitar_desuspension_a_km(void) {
+    //Busca desuspender SOLO los que estan en SUSP_READY
+    t_pcb* pcb = NULL;
+
+    pthread_mutex_lock(&mutex_procesos_susp);
+
+    for (int i = 0; i < list_size(lista_procesos_susp); i++) {
+        t_pcb* candidato = list_get(lista_procesos_susp, i);
+
+        if (leer_estado_pcb(candidato) == SUSP_READY && !candidato->desuspension_en_curso) {
+            pcb = candidato;
+            pcb->desuspension_en_curso = true;
+            break;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_procesos_susp);
+
+    if (pcb == NULL) return;
+
+    log_info(logger, "ST_SCHEDULER: Solicitando desuspensión a Kernel Memory para PID %d", pcb->pid);
+
+    t_paquete* paquete = crear_paquete(OP_KS_KM_UNSUSPEND_PROCESS_REQUEST, crear_buffer());
+    agregar_a_paquete(paquete, &pcb->pid, sizeof(int));
+    enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
 }
-
 void manejar_compactacion() {
     pthread_mutex_lock(&mutex_st_scheduler);
 
@@ -864,6 +912,6 @@ void manejar_compactacion() {
     for (int i = 0; i < cantidad_cpus_a_desalojar; i++) {
         sem_wait(&sem_cpus_desalojadas);
     }
-
+    log_info(logger, "## Inicio de compactación");
     enviar_cod_op(conexion_memoria, OP_KS_KM_COMPACTATION_READY);
 }

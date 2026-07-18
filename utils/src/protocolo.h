@@ -21,7 +21,8 @@ typedef enum
     INTERRUPT_QUANTUM=1,
     INTERRUPT_PREEMPTION,
     INTERRUPT_COMPACTATION,
-    INTERRUPT_SYSCALL
+    INTERRUPT_SYSCALL,
+    INTERRUPT_SEG_FAULT
 } t_motivo_interrupcion;
 
 typedef struct
@@ -113,6 +114,7 @@ typedef enum
     OP_CPU_KS_STDIN_REQUEST,
     OP_CPU_KS_INIT_PROC_REQUEST, // paquete = [programa/nombre_archivo,prioridad, pid_actual]
     OP_CPU_KS_EXIT_REQUEST,
+    OP_CPU_KS_SEG_FAULT,
 
     //INTERRUPCIONES
     OP_CPU_KS_INTERRUPT_SYSCALL,//paquete = [pid] 
@@ -144,6 +146,9 @@ typedef enum
    
     //KS solicita creacion de proceso a KM
     OP_KS_KM_NEW_PROCESS,      // paquete = [pid, path_proceso]
+
+    //KM confirma creacion de proceso
+    OP_KM_KS_NEW_PROCESS_DONE,  // paquete = [pid]
 
     //KS solicita creacion de Segmento
     OP_KS_KM_CREATE_SEGMENT_REQUEST, // paquete = [id_segmento, size_segmento, id_proceso]
@@ -213,6 +218,10 @@ typedef enum
     OP_KM_SW_ESCRITURA_BLOQUE,     // paquete = [nro_bloque, datos_bloque]
     OP_SW_KM_ESCRITURA_BLOQUE_ACK, // paquete = [nro_bloque]
     OP_SW_KM_SIZE,
+
+
+    OP_KM_CPU_CONTEXT_UPDATE_OK,
+    OP_KM_CPU_CONTEXT_UPDATE_FAIL
 
 
 } op_code;

@@ -236,14 +236,12 @@ void* escribir_bloque(void* args) {
     }
 
     fclose(swap_file);
-
-    pthread_mutex_unlock(&locks[bloque]);  
-
+    pthread_mutex_unlock(&locks[bloque]);
+    //log_info(logger, "DEBUG SWAP: bloque %d escrito, enviando ACK", bloque);
     pthread_mutex_lock(&mutex_socket);
     enviar_cod_op(SOCKET_CONEXION_MEMORIA, OP_SW_KM_ESCRITURA_BLOQUE_ACK);
     pthread_mutex_unlock(&mutex_socket);
- 
-    list_destroy_and_destroy_elements(valores, free);// liberar la lista y sus elementos
+   // log_info(logger, "DEBUG SWAP: ACK enviado para bloque %d", bloque);
+    list_destroy_and_destroy_elements(valores, free);
     return NULL;
-
 }

@@ -39,6 +39,7 @@ typedef struct t_cpu t_cpu;
     struct timespec suspended_since;
     void* syscall; //posible elimincaion de este atributo/campo.
     t_cpu* cpu_preferida;
+    bool desuspension_en_curso;
 } ;
 
  struct t_cpu {
