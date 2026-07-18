@@ -861,16 +861,33 @@ t_cpu* get_cpu_with_worst_exec(void)
     return worst_cpu;
 }
 
-void solicitar_desuspension_a_km(void){
-    if(list_is_empty(lista_procesos_susp)) return;
-    log_info(logger, "ST_SCHEDULER: Solicitando desuspensión a Kernel Memory");
-    t_pcb* pcb =list_get(lista_procesos_susp,0);
-    t_paquete* paquete= crear_paquete(OP_KS_KM_UNSUSPEND_PROCESS_REQUEST,crear_buffer());
-    agregar_a_paquete(paquete,&pcb->pid,sizeof(int));
-    enviar_paquete(paquete,conexion_memoria) ;
+void solicitar_desuspension_a_km(void) {
+    //Busca desuspender SOLO los que estan en SUSP_READY
+    t_pcb* pcb = NULL;
+
+    pthread_mutex_lock(&mutex_procesos_susp);
+
+    for (int i = 0; i < list_size(lista_procesos_susp); i++) {
+        t_pcb* candidato = list_get(lista_procesos_susp, i);
+
+        if (leer_estado_pcb(candidato) == SUSP_READY && !candidato->desuspension_en_curso) {
+            pcb = candidato;
+            pcb->desuspension_en_curso = true;
+            break;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_procesos_susp);
+
+    if (pcb == NULL) return;
+
+    log_info(logger, "ST_SCHEDULER: Solicitando desuspensión a Kernel Memory para PID %d", pcb->pid);
+
+    t_paquete* paquete = crear_paquete(OP_KS_KM_UNSUSPEND_PROCESS_REQUEST, crear_buffer());
+    agregar_a_paquete(paquete, &pcb->pid, sizeof(int));
+    enviar_paquete(paquete, conexion_memoria);
     destruir_paquete(paquete);
 }
-
 void manejar_compactacion() {
     pthread_mutex_lock(&mutex_st_scheduler);
 
@@ -895,6 +912,6 @@ void manejar_compactacion() {
     for (int i = 0; i < cantidad_cpus_a_desalojar; i++) {
         sem_wait(&sem_cpus_desalojadas);
     }
-
+    log_info(logger, "## Inicio de compactación");
     enviar_cod_op(conexion_memoria, OP_KS_KM_COMPACTATION_READY);
 }
