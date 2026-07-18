@@ -364,6 +364,19 @@ void* atender_kernel_memory (void* arg){
 
         switch (cod_op) 
         {
+            case OP_KM_KS_NEW_PROCESS_DONE: {
+                t_list* paquete_data = recibir_paquete(conexion_memoria);
+
+                int pid = *(int*)list_get(paquete_data, 0);
+
+                log_info(logger, "Kernel Memory confirmo la creacion del PID: %d", pid);
+
+                sem_post(&sem_procesos_new);
+
+                list_destroy_and_destroy_elements(paquete_data, free);
+                
+                break;
+            }
             case OP_KM_KS_MEMORY_READ_RESP:{ //respuesta de pedido de lectura provocado por syscall stdout.
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
 

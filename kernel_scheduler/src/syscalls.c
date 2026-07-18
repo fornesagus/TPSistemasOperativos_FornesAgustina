@@ -408,12 +408,12 @@ void syscall_init_proc(t_cpu* cpu, char* nombre_archivo, int prioridad){
     register_pcb(nuevo_pcb);
     //log_obligatorio_3
     log_info(logger, "## PID: %d - Se crea el proceso - Estado: NEW", nuevo_pcb->pid);
-    avisar_creacion_proceso_a_memoria(nuevo_pcb);
 
     pthread_mutex_lock(&mutex_new);
     queue_push(cola_new, nuevo_pcb);
     pthread_mutex_unlock(&mutex_new);
-    sem_post(&sem_procesos_new);
+    
+    avisar_creacion_proceso_a_memoria(nuevo_pcb);
 }
 
 void syscall_exit(t_cpu* cpu) {

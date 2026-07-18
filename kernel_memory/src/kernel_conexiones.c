@@ -284,6 +284,15 @@ void* atender_kernel_scheduler(void* args) {
                 //LOG OBLIGATORIO !!
                 log_info(logger, "## PID: %d - Proceso Creado", pid);
 
+                t_paquete* respuesta = crear_paquete(
+                    OP_KM_KS_NEW_PROCESS_DONE,
+                    crear_buffer()
+                );
+
+                agregar_a_paquete(respuesta, &pid, sizeof(int));
+                enviar_paquete(respuesta, socket_conexion);
+                destruir_paquete(respuesta);
+
                 list_destroy_and_destroy_elements(paquete_data, free);
 
                 break;

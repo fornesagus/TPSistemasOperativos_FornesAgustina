@@ -232,15 +232,12 @@ int main(int argc, char *argv[])
 
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb_inicial->pid);
 
-    avisar_creacion_proceso_a_memoria(pcb_inicial);
-
     // Agrego a new
     pthread_mutex_lock(&mutex_new);
     queue_push(cola_new, pcb_inicial);
     pthread_mutex_unlock(&mutex_new);
 
-    // Aviso que hay un proceso en NEW, para el planificador a largo plazo
-    sem_post(&sem_procesos_new);
+    avisar_creacion_proceso_a_memoria(pcb_inicial);
 
     // # Hilos de planificación #
     pthread_t hilo_largo_plazo;

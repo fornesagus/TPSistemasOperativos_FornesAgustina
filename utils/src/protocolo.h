@@ -147,6 +147,9 @@ typedef enum
     //KS solicita creacion de proceso a KM
     OP_KS_KM_NEW_PROCESS,      // paquete = [pid, path_proceso]
 
+    //KM confirma creacion de proceso
+    OP_KM_KS_NEW_PROCESS_DONE,  // paquete = [pid]
+
     //KS solicita creacion de Segmento
     OP_KS_KM_CREATE_SEGMENT_REQUEST, // paquete = [id_segmento, size_segmento, id_proceso]
     OP_KM_KS_CREATE_SEGMENT_DONE,
