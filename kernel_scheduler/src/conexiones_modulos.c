@@ -284,10 +284,10 @@ void *atender_io(void *arg)
             t_syscall_destroy(pcb->syscall);
             pcb->syscall = NULL;
 
-            desbloquear_proceso(pcb);
-
             char* destino_sleep = (leer_estado_pcb(pcb) == SUSP_BLOCK) ? "SUSP. READY" : "READY";
             log_info(logger, "## (%d) finalizó IO y pasa a %s", pcb->pid, destino_sleep);
+
+            desbloquear_proceso(pcb);
 
             set_io_libre(io);
 
