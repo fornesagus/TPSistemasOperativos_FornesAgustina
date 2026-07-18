@@ -125,6 +125,8 @@ void check_interrupt() {
 
         if (!enviar_contexto_a_kernel_memory()) {
             log_error(logger, "No se pudo guardar el contexto del PID %u", g_pid_actual);
+            hubo_syscall = false; //LIMPIAR syscall
+            motivo_de_interrupcion = 0;
             list_destroy(g_instruccion_actual->tokens);
             sem_post(&sem_aceptar_dispatch);
             return;

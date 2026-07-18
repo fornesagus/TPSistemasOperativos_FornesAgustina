@@ -68,6 +68,7 @@ void recalcular_prioridad(t_pcb* pcb) {
         remove_cola_ready(pcb);
         push_cola_ready(pcb);
     }
+    if (prioridad != prioridad_actual) log_info(logger, "## %d Cambio de prioridad: %d - %d", pcb->pid, prioridad_actual, prioridad);
 }
 
 
@@ -271,6 +272,15 @@ void add_proceso_a_suspendidos(t_pcb* pcb){
 void terminar_proceso(t_pcb* pcb){
     if (pcb == NULL || leer_estado_pcb(pcb) == EXIT) {
         return;
+    }
+
+    estadoProceso estado_anterior = leer_estado_pcb(pcb);
+
+    if (estado_anterior == BLOCK) {
+        pthread_mutex_lock(&mutex_block);
+        list_remove_element(cola_block->elements, pcb); //Sacarlo de cola block
+        pthread_cond_broadcast(&cond_cola_block);
+        pthread_mutex_unlock(&mutex_block);
     }
     cambiar_estado_pcb(pcb,EXIT);
     //add a lista de exits?
