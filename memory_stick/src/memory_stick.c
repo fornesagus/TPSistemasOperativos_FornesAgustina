@@ -1,6 +1,6 @@
 #include "memory_stick.h"
 // Memory Stick, después de conectarse a Kernel Memory, debe quedar esperando conexiones de CPUs para que estas le hagan pedidos de lectura/escritura
-
+t_log *logger;
 void recibir_datos_registro(int socket_km, t_memory_stick_datos *datos_stick)
 {
     int cod_op = recibir_cod_op(socket_km);
@@ -28,17 +28,17 @@ void recibir_datos_registro(int socket_km, t_memory_stick_datos *datos_stick)
 }
 
 bool rango_valido(t_memory_stick_datos* datos_stick, int dir_fisica, int size){
-    //ahora dir_fisica es global
-    if (datos_stick == NULL) return false;
-    if (size < 0) return false;
+    if (datos_stick == NULL)
+        return false;
 
-    int inicio_stick = datos_stick->base_fisica;
-    int fin_stick = datos_stick->base_fisica + datos_stick->tamanio;
+    if (size <= 0)
+        return false;
 
-    if (dir_fisica < inicio_stick) return false;
-    if (dir_fisica + size > fin_stick) return false;
+    int inicio = datos_stick->base_fisica;
+    int fin = inicio + datos_stick->tamanio;
 
-    return true;
+    return dir_fisica >= inicio &&
+           dir_fisica <= fin - size;
 }
 
 int calcular_offset_local(t_memory_stick_datos* datos_stick, int dir_fisica)
@@ -50,11 +50,14 @@ int calcular_offset_local(t_memory_stick_datos* datos_stick, int dir_fisica)
 //=== WRITE ===
 int atender_write_memory_stick(int socket, t_memory_stick_datos* datos_stick)
 {
+    
     t_list* paquete_data = recibir_paquete(socket);
 
     int dir_fisica = *((int*) list_get(paquete_data, 0));
     int size = *((int*) list_get(paquete_data, 1));
     void* datos = list_get(paquete_data, 2);
+
+    log_info(logger,"Operacion Escritura - DIR_FISICA:%d - SIZE:%d",dir_fisica,size);
 
     if (!rango_valido(datos_stick, dir_fisica, size)){
         log_error(datos_stick->logger, "Escritura inválida - Dir: %d - Tamaño: %d - Tamaño Stick: %d",
@@ -91,6 +94,8 @@ int atender_read_memory_stick(int socket, t_memory_stick_datos* datos_stick)
 
     int dir_fisica = *((int*) list_get(paquete_data, 0));
     int size = *((int*) list_get(paquete_data, 1));
+
+    log_info(logger,"Operacion Lectura - DIR_FISICA:%d - SIZE:%d",dir_fisica,size);
 
     if (!rango_valido(datos_stick, dir_fisica, size)){
         log_error(
@@ -172,8 +177,13 @@ void* atender_cliente(void* args)
 
     int socket_cliente = cliente_args->socket_cliente;
     int modulo_cliente = cliente_args->modulo_cliente;
+    int cpu_id;//liberar.
     t_memory_stick_datos* datos_stick = cliente_args->datos_stick;
 
+    if (modulo_cliente =! MODULE_CPU) {
+        log_info(logger,"Modulo no reconocido");
+    }
+    
     while (1)
     {
         int cod_op = recibir_cod_op(socket_cliente);
@@ -183,11 +193,18 @@ void* atender_cliente(void* args)
             log_error(datos_stick->logger, "Cliente desconectado de Memory Stick");
             close(socket_cliente);
             free(cliente_args);
+            free(cpu_id_str)
             return NULL;
         }
 
         switch (cod_op)
         {
+            case OP_MS_REGISTER:{
+                t_list* paquete_data= recibir_paquete(socket_cliente);
+                cpu_id=*(int*)lis_get(paquete_data,0);
+                log_info(logger,"## CPU <ID:%d> Conectada",cpu_id);
+                break;
+            }
             case OP_MS_WRITE_REQUEST:
                 atender_write_memory_stick(socket_cliente, datos_stick);
                 break;
@@ -212,7 +229,7 @@ void* atender_cliente(void* args)
 int main(int argc, char *argv[])
 {
 
-    t_log *logger = log_create("memory_stick.log", "MEMORY_STICK", true, LOG_LEVEL_INFO);
+    logger = log_create("memory_stick.log", "MEMORY_STICK", true, LOG_LEVEL_INFO);
 
     if (argc < 3)
     {
@@ -328,75 +345,6 @@ int main(int argc, char *argv[])
         int modulos_permitidos[] = {MODULE_CPU, MODULE_KERNEL_MEMORY};
 
         int modulo = handshake_servidor(cliente, logger, modulos_permitidos, 2);
-//=========================================================================================================================
-        if (modulo == MODULE_CPU)
-        {   
-            int cod_registro = recibir_cod_op(cliente);
-
-            switch (cod_registro)
-            {
-            case OP_MS_REGISTER: {
-                t_list* datos_cpu = recibir_paquete(cliente);
-                int id_cpu = *((int*) list_get(datos_cpu, 0));
-
-                log_info(logger, "## CPU %d Conectada", id_cpu);
-
-                list_destroy_and_destroy_elements(datos_cpu, free);
-                break;
-            }
-            case OP_MS_READ_REQUEST :{ //offset y cantidad a leer
-                t_list* valores = recibir_paquete(cliente);
-                int* offset = (int* )list_get(valores,0);
-                int* tam_bytes = (int* )list_get(valores,1);
-                void* datos_copiados = malloc(*tam_bytes);
-                //offset -> comenzamos a copiar
-                log_info(logger, "==## STICK_TAM: %d, offset: %d, cant bytes a copiar: %d##==",tamanio,*offset,*tam_bytes);
-                memcpy(datos_copiados,memoria + *offset, *tam_bytes);
-
-                t_paquete* paquete = crear_paquete(OP_MS_READ_RESP,crear_buffer());
-                
-                agregar_a_paquete(paquete,datos_copiados,*tam_bytes);
-                enviar_paquete(paquete,cliente);
-                log_info(logger,"==Se envio los datos de LECTURA a CPU==");
-                destruir_paquete(paquete);
-                free(datos_copiados);
-
-
-                break;
-            }
-            case OP_MS_WRITE_REQUEST : {
-                t_list* valores = recibir_paquete(cliente);
-                int* offset = (int* )list_get(valores,0);
-                int* tam_bytes = (int* )list_get(valores,1);
-                void* contenido = list_get(valores,2);
-
-                memcpy(memoria + *offset, contenido, *tam_bytes);
-                t_paquete* paquete = crear_paquete(OP_MS_WRITE_DONE,crear_buffer());
-                int confirmacion = 1;
-                agregar_a_paquete(paquete,&confirmacion,sizeof(int));
-                enviar_paquete(paquete,cliente);
-                destruir_paquete(paquete);
-
-                break;
-            }
-            default:{
-                log_error(logger, "=CODIGO DE OPERACION DESCONOCIDO=");
-                break;
-            }
-            }
-
-        }
-//=========================================================================================================================
-        else if (modulo == MODULE_KERNEL_MEMORY)
-        {
-            log_info(logger, "Kernel Memory conectado a Memory Stick");
-        }
-        else
-        {
-            log_error(logger, "Módulo no permitido");
-            close(cliente);
-            continue;
-        }
 
         //READ / WRITE
         t_ms_cliente_args* args_cliente = malloc(sizeof(t_ms_cliente_args));
