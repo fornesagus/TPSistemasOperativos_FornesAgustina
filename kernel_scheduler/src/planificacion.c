@@ -569,22 +569,18 @@ void* atender_pedidos_io_sleep (void* args){
     {
         sem_wait(&sem_io_libres_sleep);
         sem_wait(&sem_pedidos_io_sleep);
-        
-        t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_SLEEP);
-        t_syscall_sleep_args* args= (t_syscall_sleep_args*)syscall->syscall_args;
         t_io_kernel* io_libre = get_io_libre(IO_SLEEP);
-        t_pcb* pcb=get_pcb_por_id(args->pid);
-        io_libre->pcb_bloqueado = pcb;
         if(io_libre==NULL){
-            log_error(logger,"No hay IO_SLEEP libre para atender pedido de PID: %d",args->pid);
+            log_error(logger,"No hay IO_SLEEP libre para atender pedidos");
             continue;
         }
+        t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_SLEEP);
         t_paquete *paquete = crear_paquete(OP_KS_IO_SLEEP, crear_buffer());
-        agregar_a_paquete(paquete, &(args->pid), sizeof(int));
-        agregar_a_paquete(paquete, &(args->sleep_ms), sizeof(int));
+        agregar_a_paquete(paquete, &(syscall->pid), sizeof(int));
+        agregar_a_paquete(paquete, &(syscall->args_io_sleep.sleep_ms), sizeof(int));
         enviar_paquete(paquete, io_libre->socket);
         destruir_paquete(paquete);
-        log_info(logger,"Se envió pedido de sleep a IO_SLEEP para PID: %d",args->pid);
+        log_info(logger,"Se envió pedido de sleep a IO_SLEEP para PID: %d",syscall->pid);
         
     }
     
@@ -595,23 +591,19 @@ void* atender_pedidos_io_stdin (void* args){
     {
         sem_wait(&sem_io_libres_stdin);
         sem_wait(&sem_pedidos_io_stdin);
-        
-        t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_STDIN);
-        t_syscall_stdin_args* args= (t_syscall_stdin_args*)syscall->syscall_args;
         t_io_kernel* io_libre = get_io_libre(IO_STDIN);
         if(io_libre==NULL){
-            log_error(logger,"No hay IO_STDIN libre para atender pedido de PID: %d",args->pid);
+            log_error(logger,"No hay IO_STDIN libre para atender pedidos");
             continue;
         }
-        t_pcb* pcb=get_pcb_por_id(args->pid);
-        io_libre->pcb_bloqueado = pcb;
+        t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_STDIN);
 
         t_paquete *paquete = crear_paquete(OP_KS_IO_STDIN, crear_buffer());
-        agregar_a_paquete(paquete, &(args->pid), sizeof(int));
-        agregar_a_paquete(paquete, &(args->size), sizeof(int));
+        agregar_a_paquete(paquete, &(syscall->pid), sizeof(int));
+        agregar_a_paquete(paquete, &(syscall->args_io_stdin.size_a_leer), sizeof(int));
         enviar_paquete(paquete, io_libre->socket);
         destruir_paquete(paquete);
-        log_info(logger,"Se envió pedido de lectura STDIN a IO_STDIN para PID: %d",args->pid);
+        log_info(logger,"Se envió pedido de lectura STDIN a IO_STDIN para PID: %d",syscall->pid);
     }
     
 }
@@ -620,27 +612,22 @@ void* atender_pedidos_io_stdout(void* args) {
     while (1) {
         sem_wait(&sem_io_libres_stdout);
         sem_wait(&sem_pedidos_io_stdout);
-
-        t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_STDOUT);
-        t_syscall_stdout_args* argumentos = (t_syscall_stdout_args*)syscall->syscall_args;
         t_io_kernel* io_libre = get_io_libre(IO_STDOUT);
 
         if (io_libre == NULL) {
-            log_error(logger, "No hay IO_STDOUT libre para atender pedido de PID: %d", argumentos->pid);
+            log_error(logger, "No hay IO_STDOUT libre para atender pedidos");
             continue;
         }
-
-        t_pcb* pcb = get_pcb_por_id(argumentos->pid);
-        io_libre->pcb_bloqueado = pcb;
+        t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_STDOUT);
 
         t_paquete* paquete = crear_paquete(OP_KS_IO_STDOUT, crear_buffer());
-        agregar_a_paquete(paquete, argumentos->texto_a_mostrar, argumentos->size);
-        agregar_a_paquete(paquete, &argumentos->size, sizeof(int));
-        agregar_a_paquete(paquete, &argumentos->pid, sizeof(int));
+        agregar_a_paquete(paquete, &syscall->pid,sizeof(int));
+        agregar_a_paquete(paquete, syscall->args_io_stdout.datos_a_mostrar, string_length(syscall->args_io_stdout.datos_a_mostrar));// no se envia el +1, el io se encarga de agregar el /0 al final
+        agregar_a_paquete(paquete,&syscall->args_io_stdout.size_a_leer,sizeof(int));
         enviar_paquete(paquete, io_libre->socket);
         destruir_paquete(paquete);
 
-        log_info(logger, "Se envió pedido STDOUT a IO para PID: %d", argumentos->pid);
+        log_info(logger, "Se envió pedido STDOUT a IO para PID: %d",syscall->pid);
     }
 
     return NULL;
@@ -695,24 +682,24 @@ void set_io_libre (t_io_kernel* io){ //marca io como libre. Hace sem_post del se
 void push_pedido_cola_io (void* pedido_io, tipo_io_KS tipo_io){// hace push y sem_post correspondiente.
     switch (tipo_io) {
         case IO_SLEEP:{
-            pthread_mutex_lock(&cola_pedidos_io_sleep->mutex);
-            queue_push(cola_pedidos_io_sleep->queue,pedido_io);
-            pthread_mutex_unlock(&cola_pedidos_io_sleep->mutex);
+            pthread_mutex_lock(&m_cola_pedidos_io_sleep);
+            queue_push(cola_pedidos_io_sleep,pedido_io);
+            pthread_mutex_unlock(&m_cola_pedidos_io_sleep);
             sem_post(&sem_pedidos_io_sleep);
             
             break; 
         }
         case IO_STDIN:{
-            pthread_mutex_lock(&cola_pedidos_io_stdin->mutex);
-            queue_push(cola_pedidos_io_stdin->queue, pedido_io);
-            pthread_mutex_unlock(&cola_pedidos_io_stdin->mutex);
+            pthread_mutex_lock(&m_cola_pedidos_io_stdin);
+            queue_push(cola_pedidos_io_stdin, pedido_io);
+            pthread_mutex_unlock(&m_cola_pedidos_io_stdin);
             sem_post(&sem_pedidos_io_stdin);
             break;
         }
         case IO_STDOUT:{
-            pthread_mutex_lock(&cola_pedidos_io_stdout->mutex);
-            queue_push(cola_pedidos_io_stdout->queue, pedido_io);
-            pthread_mutex_unlock(&cola_pedidos_io_stdout->mutex);
+            pthread_mutex_lock(&m_cola_pedidos_io_stdout);
+            queue_push(cola_pedidos_io_stdout, pedido_io);
+            pthread_mutex_unlock(&m_cola_pedidos_io_stdout);
             sem_post(&sem_pedidos_io_stdout);
             break;
         }
@@ -727,34 +714,34 @@ void* pop_pedido_cola_io (tipo_io_KS tipo_io){ //va void ya que puede devolver c
     void* pedido_io=NULL;
     switch (tipo_io) {
         case IO_SLEEP:{
-            pthread_mutex_lock(&cola_pedidos_io_sleep->mutex);
-            if (!queue_is_empty(cola_pedidos_io_sleep->queue))
+            pthread_mutex_lock(&m_cola_pedidos_io_sleep);
+            if (!queue_is_empty(cola_pedidos_io_sleep))
             {   
-                pedido_io= queue_pop(cola_pedidos_io_sleep->queue);
+                pedido_io= queue_pop(cola_pedidos_io_sleep);
             }
-            pthread_mutex_unlock(&cola_pedidos_io_sleep->mutex);
+            pthread_mutex_unlock(&m_cola_pedidos_io_sleep);
             
             break; 
         }
         case IO_STDIN:{
-            pthread_mutex_lock(&cola_pedidos_io_stdin->mutex);
-            if (!queue_is_empty(cola_pedidos_io_stdin->queue))
+            pthread_mutex_lock(&m_cola_pedidos_io_stdin);
+            if (!queue_is_empty(cola_pedidos_io_stdin))
             {   
-                pedido_io= queue_pop(cola_pedidos_io_stdin->queue);
+                pedido_io= queue_pop(cola_pedidos_io_stdin);
             }
             
-            pthread_mutex_unlock(&cola_pedidos_io_stdin->mutex);
+            pthread_mutex_unlock(&m_cola_pedidos_io_stdin);
             break;
         }
         case IO_STDOUT:{
-            pthread_mutex_lock(&cola_pedidos_io_stdout->mutex);
-            if (!queue_is_empty(cola_pedidos_io_stdout->queue))
+            pthread_mutex_lock(&m_cola_pedidos_io_stdout);
+            if (!queue_is_empty(cola_pedidos_io_stdout))
             {   
-                pedido_io= queue_pop(cola_pedidos_io_stdout->queue);
+                pedido_io= queue_pop(cola_pedidos_io_stdout);
         
             }
             
-            pthread_mutex_unlock(&cola_pedidos_io_stdout->mutex);
+            pthread_mutex_unlock(&m_cola_pedidos_io_stdout);
             break;
         }
     

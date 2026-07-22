@@ -16,12 +16,27 @@ typedef enum {
     SYSCALL_INIT_PROC,
     SYSCALL_EXIT,
 } t_syscall_code;
-
 typedef struct {
-    t_syscall_code syscall_code;
-    void* syscall_args;
-} t_syscall;
+    t_syscall_code tipo;
+    int pid;
+    int cpu_id;
+    union {
+        struct {
+            int sleep_ms;
+        }args_io_sleep;
 
+        struct {
+            int size_a_leer;
+            int dir_fisica;
+        }args_io_stdin;
+
+        struct {
+            int size_a_leer;
+            int dir_fisica;
+            char* datos_a_mostrar;
+        }args_io_stdout;
+    };
+} t_syscall;
 //Funciones de manejo de syscalls. No las atienden, solo generan el pedido de syscall.
 void manejar_mutex_create(t_cpu* cpu);
 void manejar_mutex_lock(t_cpu* cpu);
@@ -55,31 +70,8 @@ void syscall_exit(t_cpu* cpu);
 t_syscall* syscall_sleep_create(int pid, int id_origin_cpu, int sleep_ms);
 t_syscall* syscall_stdin_create(int pid, int id_origin_cpu, int size, int dir_fisica);
 t_syscall* syscall_stdout_create(int pid, int id_origin_cpu, int size, int dir_fisica);
-typedef struct 
-{
-    int pid;
-    int id_origin_cpu;
 
-    int sleep_ms;
-} t_syscall_sleep_args;
-typedef struct 
-{
-    int pid;
-    int id_origin_cpu;
 
-    int size;
-    int dir_fisica;
-
-    char* texto_a_mostrar;
-} t_syscall_stdout_args;
-typedef struct 
-{
-    int pid;
-    int id_origin_cpu;
-
-    int size;
-    int dir_fisica;
-} t_syscall_stdin_args;
 
 
 

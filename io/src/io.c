@@ -169,11 +169,10 @@ void funcion_io_stdout() {
         if (cod_op == OP_KS_IO_STDOUT) {
 
             t_list* list_paquete = recibir_paquete(SOCKET_CONEXION_KERNEL_SCHEDULER);
-
-            void* buffer = list_get(list_paquete, 0);
-            int size = *(int*) list_get(list_paquete, 1);
-            int pid = *(int*) list_get(list_paquete, 2);
-
+            int pid = *(int*) list_get(list_paquete, 0);
+            void* buffer = list_get(list_paquete, 1);
+            int size=*(int*)list_get(list_paquete,2);
+            
             log_info(logger, "## PID: %d - Inicio de IO", pid);
 
             // imprimir por pantalla (binario seguro)
@@ -185,7 +184,7 @@ void funcion_io_stdout() {
             memcpy(str, buffer, size);
             str[size] = '\0';
 
-            log_info(logger, "## PID: %d - %s", pid, str); //## PID: <PID> - <CONTENIDO A IMPRIMIR>
+            log_info(logger, "## PID: <%d> - Contenido <%s>", pid, str); //## PID: <PID> - <CONTENIDO A IMPRIMIR>
 
             free(str);
 

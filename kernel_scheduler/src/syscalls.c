@@ -429,58 +429,55 @@ void syscall_exit(t_cpu* cpu) {
 
 // Helpers para crear syscalls con los argumentos ya en la lista
 t_syscall* syscall_sleep_create(int pid, int id_origin_cpu, int sleep_ms){
-    t_syscall_sleep_args* args= malloc(sizeof(t_syscall_sleep_args));
-    args->pid=pid;
-    args->id_origin_cpu=id_origin_cpu;
-    args->sleep_ms=sleep_ms;
-
-    t_syscall* syscall=malloc(sizeof(t_syscall));
-    syscall->syscall_code=SYSCALL_SLEEP;
-    syscall->syscall_args=args;
+    t_syscall* syscall= malloc(sizeof(t_syscall));
+    syscall->pid=pid;
+    syscall->cpu_id=id_origin_cpu;
+    syscall->tipo=SYSCALL_SLEEP;
+    syscall->args_io_sleep.sleep_ms=sleep_ms;
     return syscall;
 }
 
 t_syscall* syscall_stdin_create(int pid, int id_origin_cpu, int size, int dir_fisica){
-    t_syscall_stdin_args* args= malloc(sizeof(t_syscall_stdin_args));
-    args->pid=pid;
-    args->id_origin_cpu=id_origin_cpu;
-    args->size=size;
-    args->dir_fisica=dir_fisica;
-
-    t_syscall* syscall=malloc(sizeof(t_syscall));
-    syscall->syscall_code=SYSCALL_STDIN;
-    syscall->syscall_args=args;
+    t_syscall* syscall= malloc(sizeof(t_syscall));
+    syscall->pid=pid;
+    syscall->cpu_id=id_origin_cpu;
+    syscall->tipo=SYSCALL_STDIN;
+    syscall->args_io_stdin.dir_fisica=dir_fisica;
+    syscall->args_io_stdin.size_a_leer=size;
     return syscall;
 }
 
 t_syscall* syscall_stdout_create(int pid, int id_origin_cpu, int size, int dir_fisica){
-    t_syscall_stdout_args* args= malloc(sizeof(t_syscall_stdout_args));
-    args->pid=pid;
-    args->id_origin_cpu=id_origin_cpu;
-    args->size=size;
-    args->dir_fisica=dir_fisica;
-    args->texto_a_mostrar=NULL;
-
-    t_syscall* syscall=malloc(sizeof(t_syscall));
-    syscall->syscall_code=SYSCALL_STDOUT;
-    syscall->syscall_args=args;
+    t_syscall* syscall= malloc(sizeof(t_syscall));
+    syscall->pid=pid;
+    syscall->cpu_id=id_origin_cpu;
+    syscall->tipo=SYSCALL_STDOUT;
+    syscall->args_io_stdout.dir_fisica=dir_fisica;
+    syscall->args_io_stdout.size_a_leer=size;
+    syscall->args_io_stdout.datos_a_mostrar=NULL;
     return syscall;
 }
 
-void t_syscall_destroy(t_syscall* syscall){ //libera la memoria reservada para una syscall cuando ya terminó de utilizarse.
-    if (syscall == NULL) {
+void t_syscall_destroy(t_syscall* syscall) {
+    if (syscall == NULL)
         return;
-    }
 
-    if (syscall->syscall_args != NULL) {
-        if (syscall->syscall_code == SYSCALL_STDOUT) { //Para STDOUT hay una reserva adicional: el texto leído desde memoria que después se manda a IO.
-            t_syscall_stdout_args* args = (t_syscall_stdout_args*)syscall->syscall_args;
-            free(args->texto_a_mostrar);
-        }
+    switch (syscall->tipo) {
 
-        free(syscall->syscall_args);
+    case SYSCALL_SLEEP:
+        break;
+
+    case SYSCALL_STDIN:
+        /* liberar futuros punteros */
+        break;
+
+    case SYSCALL_STDOUT:
+        free(syscall->args_io_stdout.datos_a_mostrar);
+        break;
+
+    default:
+        break;
     }
 
     free(syscall);
 }
-

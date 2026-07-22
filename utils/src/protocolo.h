@@ -132,7 +132,7 @@ typedef enum
     OP_KM_KS_MEMORY_READ_RESP, //paquete = [pid, valor_leido].
 
     ///KS Solicita Escritura a KM
-    OP_KS_KM_MEMORY_WRITE_REQUEST,//paquete = [pid, texto_a_escribir, dir_fisica]
+    OP_KS_KM_MEMORY_WRITE_REQUEST,//paquete = [pid, dir_fisica,size,texto_a_escribir]
     OP_KM_KS_MEMORY_WRITE_DONE, //paquete = [pid]
 
     //KM notifica nuevo MS
@@ -203,7 +203,7 @@ typedef enum
     OP_KS_IO_STDIN, //paquete = [pid,tamanio_texto_a_obtener]
     OP_IO_KS_STDIN_RESP,//paquete = [pid,texto_obtenido]
 
-    OP_KS_IO_STDOUT, //paquete = [pid,texto_a_mostrar]
+    OP_KS_IO_STDOUT, //paquete = [pid,texto_a_mostrar,size]
     OP_IO_KS_STDOUT_DONE,//paquete = [pid]
 
     OP_KS_IO_SLEEP, //paquete = [pid, sleep_ms]

@@ -26,9 +26,14 @@ t_list* lista_procesos_susp; //simularemos cola ordenada segun pid y timepo de s
 
 // COLAS
 
-t_queue_io* cola_pedidos_io_sleep;
-t_queue_io* cola_pedidos_io_stdin;
-t_queue_io* cola_pedidos_io_stdout;
+t_queue* cola_pedidos_io_sleep;
+pthread_mutex_t m_cola_pedidos_io_sleep;
+
+t_queue* cola_pedidos_io_stdin;
+pthread_mutex_t m_cola_pedidos_io_stdin;
+
+t_queue* cola_pedidos_io_stdout;
+pthread_mutex_t m_cola_pedidos_io_stdout;
 
 t_queue *cola_new;
 t_queue* cola_ready;
@@ -152,20 +157,14 @@ int main(int argc, char *argv[])
     cola_block = queue_create();
     cola_exit = queue_create();
 
-    cola_pedidos_io_sleep = malloc(sizeof(t_queue_io));
-    cola_pedidos_io_sleep->queue = queue_create();
-    cola_pedidos_io_sleep->tipo_io = IO_SLEEP;
-    pthread_mutex_init(& cola_pedidos_io_sleep->mutex, NULL);
+    cola_pedidos_io_sleep= queue_create();
+    pthread_mutex_init(&m_cola_pedidos_io_sleep, NULL);
     
-     cola_pedidos_io_stdin = malloc(sizeof(t_queue_io));
-    cola_pedidos_io_stdin->queue = queue_create();
-    cola_pedidos_io_stdin->tipo_io = IO_STDIN;
-    pthread_mutex_init(& cola_pedidos_io_stdin->mutex, NULL);
+    cola_pedidos_io_stdin= queue_create();
+    pthread_mutex_init(&m_cola_pedidos_io_stdin, NULL);
     
-    cola_pedidos_io_stdout = malloc(sizeof(t_queue_io));
-    cola_pedidos_io_stdout->queue = queue_create();
-    cola_pedidos_io_stdout->tipo_io = IO_STDOUT;
-    pthread_mutex_init(& cola_pedidos_io_stdout->mutex, NULL);
+    cola_pedidos_io_stdout= queue_create();
+    pthread_mutex_init(&m_cola_pedidos_io_stdout, NULL);
     log_info(logger, "Colas inicializadas");
 
     //Listas

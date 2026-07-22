@@ -285,7 +285,7 @@ void *atender_io(void *arg)
             pcb->syscall = NULL;
 
             char* destino_sleep = (leer_estado_pcb(pcb) == SUSP_BLOCK) ? "SUSP. READY" : "READY";
-            log_info(logger, "## (%d) finalizó IO y pasa a %s", pcb->pid, destino_sleep);
+            log_info(logger, "## PID:%d - Finalizó IO_SLEEP y pasa a %s", pcb->pid, destino_sleep);
 
             desbloquear_proceso(pcb);
 
@@ -299,13 +299,12 @@ void *atender_io(void *arg)
             t_pcb* pcb = io->pcb_bloqueado;
             void* texto = list_get(paquete_data, 0);
             t_syscall* syscall = pcb->syscall;
-            t_syscall_stdin_args* args = syscall->syscall_args;
 
             t_paquete* paquete = crear_paquete(OP_KS_KM_MEMORY_WRITE_REQUEST, crear_buffer());
-            agregar_a_paquete(paquete, &args->pid, sizeof(int));
-            agregar_a_paquete(paquete, &args->dir_fisica, sizeof(int));
-            agregar_a_paquete(paquete, &args->size, sizeof(int));
-            agregar_a_paquete(paquete, texto, args->size);
+            agregar_a_paquete(paquete, &syscall->pid, sizeof(int));
+            agregar_a_paquete(paquete, &syscall->args_io_stdin.dir_fisica, sizeof(int));
+            agregar_a_paquete(paquete, &syscall->args_io_stdin.size_a_leer, sizeof(int));
+            agregar_a_paquete(paquete, texto, syscall->args_io_stdin.size_a_leer);
             enviar_paquete(paquete, conexion_memoria);
             destruir_paquete(paquete);
 
@@ -315,14 +314,13 @@ void *atender_io(void *arg)
         }
         case OP_IO_KS_STDOUT_DONE:{
             t_list* paquete_data=recibir_paquete(socket_io);
-            //int pid=*(int*)list_get(paquete_data,0);
-            t_pcb* pcb= io->pcb_bloqueado;
+            int pid=*(int*)list_get(paquete_data,0);
+            t_pcb* pcb=get_pcb_por_id(pid);
             //log_obligatorio_6
-            log_info(logger, "## PID: %d - Finalizo IO_STDOUT y Pasa a READY/ READY_SUSPENDED", pcb->pid);
+            char* destino_sleep = (leer_estado_pcb(pcb) == SUSP_BLOCK) ? "SUSP. READY" : "READY";
+            log_info(logger, "## PID:%d - Finalizó IO_STDOUT y pasa a %s",pid, destino_sleep);
             t_syscall_destroy(pcb->syscall);
             pcb->syscall=NULL;
-
-
             desbloquear_proceso(pcb);
             set_io_libre(io);
             list_destroy_and_destroy_elements(paquete_data, free);
@@ -388,9 +386,9 @@ void* atender_kernel_memory (void* arg){
                 t_pcb* pcb=get_pcb_por_id(pid);
                 // Los argumentos particulares de STDOUT están dentro de syscall_args.
                 t_syscall* syscall = pcb->syscall;
-                t_syscall_stdout_args* args = syscall->syscall_args;
-                args->texto_a_mostrar = malloc(size);
-                memcpy(args->texto_a_mostrar, valor_leido, size);
+                
+                syscall->args_io_stdout.datos_a_mostrar = malloc(size);
+                memcpy(syscall->args_io_stdout.datos_a_mostrar, valor_leido, size);
                 push_pedido_cola_io(syscall, IO_STDOUT);
 
                 list_destroy_and_destroy_elements(paquete_data,free);
