@@ -64,12 +64,6 @@ typedef enum {
     CMN
 } t_algoritmo_planificacion;
 
-typedef struct t_queue_io {
-    t_queue* queue;
-    tipo_io_KS tipo_io;
-    pthread_mutex_t mutex;
-} t_queue_io;
-
 
 typedef struct t_list_ready {
     t_list* lista;
@@ -110,9 +104,15 @@ extern t_dictionary* pcb_table;
 extern pthread_mutex_t mutex_pcb_table;
 
 
-extern t_queue_io* cola_pedidos_io_sleep;
-extern t_queue_io* cola_pedidos_io_stdin;
-extern t_queue_io* cola_pedidos_io_stdout;
+extern t_queue* cola_pedidos_io_sleep;
+extern pthread_mutex_t m_cola_pedidos_io_sleep;
+
+extern t_queue* cola_pedidos_io_stdin;
+extern pthread_mutex_t m_cola_pedidos_io_stdin;
+
+extern t_queue* cola_pedidos_io_stdout;
+extern pthread_mutex_t m_cola_pedidos_io_stdout;
+
 extern t_list* lista_colas_ready;
 extern t_list* cpus_conectadas;
 extern t_list* ios_conectadas;

@@ -98,7 +98,24 @@ t_rta_creacion_segmento manejar_compactacion(int socket_scheduler, int id_proces
     if (!compactacion_ok) {
         return KM_SEGMENTO_SIN_MEMORIA;
     }
+    //eliminar
+ log_info(logger, "=== SEGMENTOS EN MEMORIA FISICA ===");
 
+for (int i = 0; i < list_size(physical_memory->segmentos); i++) {
+    t_segmento *s = list_get(physical_memory->segmentos, i);
+
+    log_info(
+        logger,
+        "PTR=%p SEG=%d PID=%d BASE=%d SIZE=%d",
+        (void *)s,
+        s->id_segmento,
+        s->id_proceso,
+        s->base_fisica,
+        s->size
+    );
+}
+
+//
     notificar_fin_compactacion(socket_scheduler, logger);
 
     return crear_segmento_a_proceso(
@@ -331,6 +348,25 @@ void* atender_kernel_scheduler(void* args) {
                 log_resultado_creacion_segmento(resultado, id_proceso, id_segmento, size_segmento, logger);
                 responder_creacion_segmento(socket_conexion, id_proceso, resultado);
                 list_destroy_and_destroy_elements(paquete_data, free);
+                char *pid_str = string_itoa(id_proceso);
+t_pcb_memoria *pcb = dictionary_get(diccionario_procesos, pid_str);
+free(pid_str);
+
+log_info(logger, "=== SEGMENTOS DEL PCB %d ===", id_proceso);
+
+for (int i = 0; i < list_size(pcb->segmentos); i++) {
+    t_segmento *s = list_get(pcb->segmentos, i);
+
+    log_info(
+        logger,
+        "PTR=%p SEG=%d PID=%d BASE=%d SIZE=%d",
+        (void *)s,
+        s->id_segmento,
+        s->id_proceso,
+        s->base_fisica,
+        s->size
+    );
+}
                 break;
 
                         }
@@ -953,7 +989,25 @@ void* atender_cpu(void* args) {
                         );
                     }
                 }
+                
+                log_info(logger, "=== SEGMENTOS DEL PCB %d ===", pid_actual_cpu);
+                 char* pid_str = string_itoa(pid_actual_cpu);
 
+    t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(diccionario_procesos, pid_str);
+
+for (int i = 0; i < list_size(pcb->segmentos); i++) {
+    t_segmento *s = list_get(pcb->segmentos, i);
+
+    log_info(
+        logger,
+        "PTR=%p SEG=%d PID=%d BASE=%d SIZE=%d",
+        (void *)s,
+        s->id_segmento,
+        s->id_proceso,
+        s->base_fisica,
+        s->size
+    );
+}
                 t_paquete* resp = crear_paquete(OP_CPU_KM_SEGMENT_REQUEST_RESP, crear_buffer());
 
                 agregar_a_paquete(resp, &base_segmento, sizeof(int));
