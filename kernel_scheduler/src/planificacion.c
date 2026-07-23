@@ -572,9 +572,14 @@ void* atender_pedidos_io_sleep (void* args){
         t_io_kernel* io_libre = get_io_libre(IO_SLEEP);
         if(io_libre==NULL){
             log_error(logger,"No hay IO_SLEEP libre para atender pedidos");
+            sem_post(&sem_pedidos_io_sleep);
             continue;
         }
         t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_SLEEP);
+        if (syscall == NULL) {
+            log_error(logger, "pop_pedido_cola_io devolvió NULL para IO_SLEEP");
+            continue;
+        }
         t_paquete *paquete = crear_paquete(OP_KS_IO_SLEEP, crear_buffer());
         agregar_a_paquete(paquete, &(syscall->pid), sizeof(int));
         agregar_a_paquete(paquete, &(syscall->args_io_sleep.sleep_ms), sizeof(int));
@@ -594,9 +599,14 @@ void* atender_pedidos_io_stdin (void* args){
         t_io_kernel* io_libre = get_io_libre(IO_STDIN);
         if(io_libre==NULL){
             log_error(logger,"No hay IO_STDIN libre para atender pedidos");
+            sem_post(&sem_pedidos_io_stdin);
             continue;
         }
         t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_STDIN);
+        if (syscall == NULL) {
+            log_error(logger, "pop_pedido_cola_io devolvió NULL para IO_STDIN");
+            continue;
+        }
 
         t_paquete *paquete = crear_paquete(OP_KS_IO_STDIN, crear_buffer());
         agregar_a_paquete(paquete, &(syscall->pid), sizeof(int));
@@ -616,13 +626,18 @@ void* atender_pedidos_io_stdout(void* args) {
 
         if (io_libre == NULL) {
             log_error(logger, "No hay IO_STDOUT libre para atender pedidos");
+            sem_post(&sem_pedidos_io_stdout);
             continue;
         }
         t_syscall* syscall = (t_syscall*)pop_pedido_cola_io(IO_STDOUT);
+        if (syscall == NULL) {
+            log_error(logger, "pop_pedido_cola_io devolvió NULL para IO_STDOUT");
+            continue;
+        }
 
         t_paquete* paquete = crear_paquete(OP_KS_IO_STDOUT, crear_buffer());
         agregar_a_paquete(paquete, &syscall->pid,sizeof(int));
-        agregar_a_paquete(paquete, syscall->args_io_stdout.datos_a_mostrar, string_length(syscall->args_io_stdout.datos_a_mostrar));// no se envia el +1, el io se encarga de agregar el /0 al final
+        agregar_a_paquete(paquete, syscall->args_io_stdout.datos_a_mostrar, string_length(syscall->args_io_stdout.datos_a_mostrar));
         agregar_a_paquete(paquete,&syscall->args_io_stdout.size_a_leer,sizeof(int));
         enviar_paquete(paquete, io_libre->socket);
         destruir_paquete(paquete);

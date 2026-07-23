@@ -177,10 +177,10 @@ void* atender_cliente(void* args)
 
     int socket_cliente = cliente_args->socket_cliente;
     int modulo_cliente = cliente_args->modulo_cliente;
-    int cpu_id;//liberar.
+    int cpu_id;
     t_memory_stick_datos* datos_stick = cliente_args->datos_stick;
 
-    if (modulo_cliente =! MODULE_CPU) {
+    if (modulo_cliente != MODULE_CPU) {
         log_info(logger,"Modulo no reconocido");
     }
     
@@ -193,7 +193,7 @@ void* atender_cliente(void* args)
             log_error(datos_stick->logger, "Cliente desconectado de Memory Stick");
             close(socket_cliente);
             free(cliente_args);
-            free(cpu_id_str)
+            //free(cpu_id);
             return NULL;
         }
 
@@ -201,7 +201,7 @@ void* atender_cliente(void* args)
         {
             case OP_MS_REGISTER:{
                 t_list* paquete_data= recibir_paquete(socket_cliente);
-                cpu_id=*(int*)lis_get(paquete_data,0);
+                cpu_id = *(int*) list_get(paquete_data, 0);
                 log_info(logger,"## CPU <ID:%d> Conectada",cpu_id);
                 break;
             }

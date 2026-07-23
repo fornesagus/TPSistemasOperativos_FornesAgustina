@@ -2,7 +2,10 @@
 
 // INICIALIZADORES, CONSTRUCTORES y DESTROY
 // *_create: crea e inicializa la estructura a partir de parámetros.
-// *_new: crea e inicializa la estructura con valores por defecto.
+// *_new: crea e inicializa la estructura con valores por defecto.{}
+
+t_list* solicitudes_pendientes_memoria;
+pthread_mutex_t mutex_solicitudes_pendientes;
 
 t_pcb_memoria* t_pcb_memoria_new() {
     t_pcb_memoria* pcb = malloc(sizeof(t_pcb_memoria));
@@ -181,6 +184,51 @@ t_rta_creacion_segmento crear_segmento_a_proceso(int id_segmento, int size_segme
     return KM_SEGMENTO_OK;
 }
 
+void revisar_solicitudes_pendientes(t_log* logger) {
+    pthread_mutex_lock(&mutex_solicitudes_pendientes);
+
+    int i = 0;
+    while (i < list_size(solicitudes_pendientes_memoria)) {
+        t_solicitud_pendiente* sp = list_get(solicitudes_pendientes_memoria, i);
+
+        if (proceso_esta_suspendido(sp->id_proceso)) {
+            i++;
+            continue;
+        }
+
+        t_rta_creacion_segmento resultado = crear_segmento_a_proceso(
+            sp->id_segmento,
+            sp->size_segmento,
+            sp->id_proceso
+        );
+
+        if (resultado == KM_SEGMENTO_REQUIERE_COMPACTACION) {
+            resultado = manejar_compactacion(
+                sp->socket_scheduler,
+                sp->id_proceso,
+                sp->id_segmento,
+                sp->size_segmento,
+                logger
+            );
+        }
+
+        if (resultado == KM_SEGMENTO_SIN_MEMORIA) {
+            i++;
+            continue;
+        }
+
+        // OK o error definitivo: en ambos casos la solicitud deja de estar pendiente
+        log_resultado_creacion_segmento(resultado, sp->id_proceso, sp->id_segmento, sp->size_segmento, logger);
+        responder_creacion_segmento(sp->socket_scheduler, sp->id_proceso, resultado);
+
+        list_remove(solicitudes_pendientes_memoria, i);
+        free(sp);
+        // no incremento i: el próximo elemento ocupa esta posición
+    }
+
+    pthread_mutex_unlock(&mutex_solicitudes_pendientes);
+}
+
 int add_segmento_a_proceso (t_segmento* segmento, int id_proceso) {
     char* id_proceso_str = string_itoa(id_proceso);//liberar
     t_pcb_memoria* pcb = (t_pcb_memoria*)dictionary_get(diccionario_procesos, id_proceso_str);
@@ -243,6 +291,13 @@ t_segmento* find_segmento_de_proceso(int pid, int id_segmento) {
     }
 
     return NULL;
+}
+
+bool proceso_esta_suspendido(int pid) {
+    char* pid_str = string_itoa(pid);
+    t_pcb_memoria* pcb = dictionary_get(diccionario_procesos, pid_str);
+    free(pid_str);
+    return pcb != NULL && pcb->suspendido;
 }
 
 t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_proceso){
@@ -342,6 +397,8 @@ t_rta_suspension_proceso suspender_proceso(int pid, t_log* logger) {
         return KM_SUSPENDER_PROCESO_NO_EXISTE;
     }
 
+    pcb->suspendido = true;
+
     while(list_size(pcb->segmentos) > 0){
         t_segmento* segmento = list_get(pcb->segmentos, 0);
         
@@ -390,6 +447,8 @@ t_rta_desuspension_proceso desuspender_proceso(int pid, t_log* logger) {
     if(pcb == NULL) { 
         return KM_DESUSPENDER_PROCESO_NO_EXISTE;
     }
+
+
 
     t_list* segmentos_swap = obtener_segmentos_swap_de_proceso(pid); 
 
@@ -455,6 +514,7 @@ t_rta_desuspension_proceso desuspender_proceso(int pid, t_log* logger) {
         t_segmento* segmento_restaurado = list_get(reservas, i);
         add_segmento_a_proceso(segmento_restaurado, pid);
     }
+    pcb->suspendido = false;
 
     liberar_segmentos_swap_de_proceso(pid);
 
@@ -463,6 +523,8 @@ t_rta_desuspension_proceso desuspender_proceso(int pid, t_log* logger) {
 
     return KM_DESUSPENDER_PROCESO_OK;
 }
+
+
 
 void informar_resultado_suspension(t_rta_suspension_proceso resultado, int pid, t_log* logger) {
     switch(resultado){
@@ -915,7 +977,7 @@ int algoritmo_worst_fit(int size_segmento) {
 
 
 
-void revisar_solicitudes_pendientes(t_log* logger) {
+/*void revisar_solicitudes_pendientes(t_log* logger) {
     pthread_mutex_lock(&mutex_solicitudes_pendientes);
 
     for (int i = 0; i < list_size(solicitudes_pendientes_memoria); i++) {
@@ -936,7 +998,7 @@ void revisar_solicitudes_pendientes(t_log* logger) {
     }
 
     pthread_mutex_unlock(&mutex_solicitudes_pendientes);
-}
+}*/
 //INSTRUCCIONES
 
 char* obtener_instruccion(int pid, int pc, t_log* logger) {

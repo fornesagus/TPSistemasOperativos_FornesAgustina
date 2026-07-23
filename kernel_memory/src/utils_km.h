@@ -41,6 +41,9 @@ t_rta_eliminacion_segmento eliminar_segmento_de_proceso(int id_segmento, int id_
 t_rta_finalizacion_proceso finalizar_proceso(int pid);
 t_rta_suspension_proceso suspender_proceso(int pid, t_log* logger);
 t_rta_desuspension_proceso desuspender_proceso(int pid, t_log* logger);
+bool proceso_esta_suspendido(int pid);
+void revisar_solicitudes_pendientes(t_log* logger);
+
 
 int memoria_ocupada_total();
 int memoria_libre_total();
@@ -84,8 +87,8 @@ void t_physical_memory_destroy(t_physical_memory* physical_memory);
 t_swap* t_swap_create (int socket_conexion, int size_total, int size_block);
 t_segmento* t_segmento_create(int id_segmento, int id_proceso, int size, int base_fisica);
 
-t_list* solicitudes_pendientes_memoria; // cola de MEM_ALLOC bloqueados por falta de memoria
-pthread_mutex_t mutex_solicitudes_pendientes = PTHREAD_MUTEX_INITIALIZER;
+extern t_list* solicitudes_pendientes_memoria;
+extern pthread_mutex_t mutex_solicitudes_pendientes;
 void revisar_solicitudes_pendientes(t_log* logger);
 
 typedef struct {

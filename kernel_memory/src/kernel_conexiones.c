@@ -637,6 +637,8 @@ void* atender_memory_stick(void* args) {
             destruir_paquete(resp_ms);
 
             log_info(logger, "## Memory Stick de %d bytes Conectada", new_memory_stick->size_memoria);
+            
+            revisar_solicitudes_pendientes(logger);
 
             log_debug(logger, "Memory Stick %d registrado - IP: %s - Puerto: %s - Base: %d",
                 new_memory_stick->id,

@@ -65,6 +65,7 @@ typedef struct {
     char* path_instrucciones;
     t_exec_context* contexto_exec;
     t_list* segmentos; // Lista de t_segmentos, cada uno con id_segmento, id_proceso, base_fisica y size.
+    bool suspendido;
 }t_pcb_memoria;
 
 typedef struct {
