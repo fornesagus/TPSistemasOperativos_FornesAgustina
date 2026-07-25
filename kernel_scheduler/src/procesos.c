@@ -75,18 +75,15 @@ void recalcular_prioridad(t_pcb* pcb) {
 
 void cambiar_estado_pcb(t_pcb *pcb, estadoProceso nuevo_estado)//ademas si es bloqueado/suspendido agrega el instante.
 {
-    //review: Agregar mutex?
     estadoProceso anterior = pcb->estado;
     pcb->estado = nuevo_estado;
     //log_obligatorio_5
     log_info(logger, "## (%d) Pasa del estado %s al estado %s", 
         pcb->pid, estado_a_string(anterior), estado_a_string(nuevo_estado));;
 
-    //revisar. agregar que en caso de pasar a estar bloqueado debemos guardar el instante.
 }
 
 estadoProceso leer_estado_pcb(t_pcb* pcb){
-    //review: Agregar mutex?
     return pcb->estado;
 }
 
@@ -345,3 +342,4 @@ struct timespec calcular_deadline(t_pcb *pcb)//retorna (blocked_since + rr_quant
 
     return deadline;
 }
+

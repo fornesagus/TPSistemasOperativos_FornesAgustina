@@ -19,6 +19,7 @@ t_dictionary* pcb_table;
 pthread_mutex_t mutex_pcb_table; 
 
 t_list* lista_colas_ready; //dentro tiene t_list_ready
+pthread_mutex_t mutex_cola_ready;
 t_list *cpus_conectadas;
 t_list *ios_conectadas;
 t_list *lista_mutex;

@@ -40,6 +40,7 @@ typedef struct t_cpu t_cpu;
     void* syscall; //posible elimincaion de este atributo/campo.
     t_cpu* cpu_preferida;
     bool desuspension_en_curso;
+    pthread_mutex_t mutex; 
 } ;
 
  struct t_cpu {
@@ -69,7 +70,7 @@ typedef struct t_list_ready {
     t_list* lista;
     t_algoritmo_planificacion algoritmo;
     int prioridad;
-    pthread_mutex_t mutex;
+    //pthread_mutex_t mutex;
 } t_list_ready;
 
 
@@ -114,6 +115,7 @@ extern t_queue* cola_pedidos_io_stdout;
 extern pthread_mutex_t m_cola_pedidos_io_stdout;
 
 extern t_list* lista_colas_ready;
+extern pthread_mutex_t mutex_cola_ready;
 extern t_list* cpus_conectadas;
 extern t_list* ios_conectadas;
 extern t_list* lista_mutex;

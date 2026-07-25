@@ -362,6 +362,9 @@ void* atender_kernel_memory (void* arg){
 
         switch (cod_op) 
         {
+            case OP_KM_KS_MEMORY_CORRUPTION: {
+                blue_screen();
+            }
             case OP_KM_KS_NEW_PROCESS_DONE: {
                 t_list* paquete_data = recibir_paquete(conexion_memoria);
 
