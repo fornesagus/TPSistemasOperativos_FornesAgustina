@@ -423,7 +423,7 @@ void syscall_exit(t_cpu* cpu) {
         return;
     }
 
-    terminar_proceso(pcb); //Todos pasan por acá, también le avisa al KM
+    terminar_proceso(pcb,"SUCCES"); //Todos pasan por acá, también le avisa al KM
     log_info(logger, "## (%d) finalizó su ejecución con motivo de SUCCESS", pcb->pid);
 }
 

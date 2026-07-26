@@ -103,7 +103,7 @@ extern int contador_cpu;
 
 extern t_dictionary* pcb_table;
 extern pthread_mutex_t mutex_pcb_table;
-
+extern pthread_mutex_t mutex_transicion; 
 
 extern t_queue* cola_pedidos_io_sleep;
 extern pthread_mutex_t m_cola_pedidos_io_sleep;

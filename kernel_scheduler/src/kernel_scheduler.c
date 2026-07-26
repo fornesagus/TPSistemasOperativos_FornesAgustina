@@ -17,6 +17,7 @@ int contador_cpu = 0;
 
 t_dictionary* pcb_table;
 pthread_mutex_t mutex_pcb_table; 
+pthread_mutex_t mutex_transicion; 
 
 t_list* lista_colas_ready; //dentro tiene t_list_ready
 pthread_mutex_t mutex_cola_ready;

@@ -13,13 +13,14 @@ void *planificador_largo_plazo(void *arg)
     {
         sem_wait(&sem_procesos_new); // cuando hay algo en la cola new "se despierta"
         
+        pthread_mutex_lock(&mutex_transicion);
         pthread_mutex_lock(&mutex_new);
         t_pcb *pcb = queue_pop(cola_new);
         log_info(logger, "LT_SCHEDULER: PID: %dobtenido de COLA_NEW", pcb->pid);
         pthread_mutex_unlock(&mutex_new);
         cambiar_estado_pcb(pcb, READY);
         push_cola_ready(pcb);
-
+        pthread_mutex_unlock(&mutex_transicion);
         
     }
 
@@ -49,11 +50,13 @@ void *planificador_mediano_plazo(void *arg){
         if (rc == ETIMEDOUT)//se desperto por tiempo vencido.
         {
              // Verificamos que el proceso siga siendo el primero.
+            
             if (!queue_is_empty(cola_block) &&
                 queue_peek(cola_block) == pcb) {
-
                 pthread_mutex_unlock(&mutex_block);
+                pthread_mutex_lock(&mutex_transicion);
                 suspender_proceso(pcb);
+                pthread_mutex_unlock(&mutex_transicion);
             } else {
                 pthread_mutex_unlock(&mutex_block);
             }
@@ -124,16 +127,16 @@ void *planificador_corto_plazo(void *arg){
             pthread_mutex_unlock(&mutex_st_scheduler);
             continue;
         }
+        pthread_mutex_lock(&mutex_transicion);//transicion inicio
         pcb = pop_cola_ready();
         if (pcb == NULL) {
             pthread_mutex_unlock(&mutex_st_scheduler);
             log_info(logger, "ST_SCHEDULER:No hay procesos en READY para planificar");
             continue;
         }
-        pthread_mutex_lock(&pcb->mutex);
         pcb->cpu_preferida = NULL;
         cambiar_estado_pcb(pcb, EXEC);
-        pthread_mutex_unlock(&pcb->mutex);
+        pthread_mutex_unlock(&mutex_transicion);//transicion fin
 
         pthread_mutex_lock(&mutex_lista_cpu);
         cpu->pcb_ejecutando = pcb;
@@ -275,8 +278,10 @@ void bloquear_cpu(t_cpu* cpu) {
     pthread_mutex_unlock(&mutex_lista_cpu);
 
     if (pcb_desalojado != NULL) {
+        pthread_mutex_lock(&mutex_transicion); //transicion inicio
         cambiar_estado_pcb(pcb_desalojado, READY);
         push_cola_ready_al_inicio(pcb_desalojado);
+        pthread_mutex_unlock(&mutex_transicion);// transicion fin
     }
 }
 
@@ -301,8 +306,10 @@ void interrumpir_cpu(t_cpu* cpu) {
     pthread_mutex_unlock(&mutex_lista_cpu);
 
     if (pcb != NULL) {
+        pthread_mutex_lock(&mutex_transicion); //transicion
         cambiar_estado_pcb(pcb, READY);
         push_cola_ready(pcb);
+        pthread_mutex_unlock(&mutex_transicion); //transicion
     } else {
         sem_post(&sem_pedidos_replanificar_st);
     }
@@ -925,13 +932,16 @@ void manejar_compactacion() {
 
 void blue_screen(){
     log_info(logger,"Corrupcion de Memoria - Blue Screen Death");
-    pthread_mutex_lock(&mutex_new);
-    for (int i = 0; i < queue_size(cola_new); i++)
+    pthread_mutex_lock(&mutex_pcb_table);
+    t_list* lista_procesos= dictionary_elements(pcb_table);
+    pthread_mutex_lock(&mutex_pcb_table);
+    for (int i = 0; i < list_size(lista_procesos); i++)
     {
-        t_pcb* pcb= (t_pcb*)queue_pop(cola_new);
-        terminar_proceso(pcb);
+        t_pcb* pcb= (t_pcb*)list_get(lista_procesos,i);
+        terminar_proceso(pcb,"Corrupcion de memoria");
+        
     }
-    pthread_mutex_lock(&mutex_new);
+    
 
 
 

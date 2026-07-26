@@ -189,6 +189,7 @@ void desbloquear_proceso(t_pcb* pcb) {
     bool pasa_a_ready = false;
     bool pasa_a_susp_ready = false;
 
+    pthread_mutex_lock(&mutex_transicion); //transicion
     pthread_mutex_lock(&mutex_block);
 
     if (leer_estado_pcb(pcb) == BLOCK) {
@@ -210,6 +211,7 @@ void desbloquear_proceso(t_pcb* pcb) {
         log_info(logger, "## PID:%d - Finalizó Evento y pasa a SUSP. READY", pcb->pid);
         solicitar_desuspension_a_km();
     }
+    pthread_mutex_unlock(&mutex_transicion); //transicion
 }
 /*void suspender_proceso(t_pcb* pcb){ //agrega el instante que fue suspendido y cambia el estado a SUSP_BLOCK
     pcb->suspended_since=current_time();
@@ -266,27 +268,60 @@ void add_proceso_a_suspendidos(t_pcb* pcb){
     pthread_mutex_unlock(&mutex_procesos_susp);
 }
 
-void terminar_proceso(t_pcb* pcb){
+void terminar_proceso(t_pcb* pcb, char* motivo){
     if (pcb == NULL || leer_estado_pcb(pcb) == EXIT) {
         return;
     }
-
+    pthread_mutex_lock(&mutex_transicion); //transicion
     estadoProceso estado_anterior = leer_estado_pcb(pcb);
 
-    if (estado_anterior == BLOCK) {
-        pthread_mutex_lock(&mutex_block);
-        list_remove_element(cola_block->elements, pcb); //Sacarlo de cola block
-        pthread_cond_broadcast(&cond_cola_block);
-        pthread_mutex_unlock(&mutex_block);
+    switch (estado_anterior)
+    {
+        case NEW:{
+            pthread_mutex_lock(&mutex_new);
+            list_remove_element(cola_new->elements, pcb);
+            pthread_mutex_unlock(&mutex_new);
+            break;
+        }
+        case READY:{
+            remove_cola_ready(pcb);
+            break;
+        }
+        case EXEC:{
+            //nada ya que no esta en una lista.
+            break;
+        }
+        case BLOCK:{
+            pthread_mutex_lock(&mutex_block);
+            list_remove_element(cola_block->elements, pcb); //Sacarlo de cola block
+            pthread_cond_broadcast(&cond_cola_block);
+            pthread_mutex_unlock(&mutex_block);
+            break;
+        }
+        case SUSP_BLOCK:{
+            pthread_mutex_lock(&mutex_procesos_susp);
+            list_remove_element(lista_procesos_susp, pcb);
+            pthread_mutex_unlock(&mutex_procesos_susp);
+            break;
+        }
+        case SUSP_READY:{
+            pthread_mutex_lock(&mutex_procesos_susp);
+            list_remove_element(lista_procesos_susp, pcb);
+            pthread_mutex_unlock(&mutex_procesos_susp);
+            break;
+        }
+        default:
+            break;
     }
+
     cambiar_estado_pcb(pcb,EXIT);
-    //add a lista de exits?
-    
     //Liberar memoria, de los segmentos, instrucciones, etc
     pthread_mutex_lock(&mutex_exit);
     queue_push(cola_exit, pcb);
     pthread_mutex_unlock(&mutex_exit);
 
+    pthread_mutex_unlock(&mutex_transicion); //transicion
+    log_info(logger,"## PID:%d finalizó su ejecución con motivo de : %s",pcb->pid,motivo);
     t_paquete* paquete = crear_paquete(OP_KS_KM_FINISH_PROCESS_REQUEST, crear_buffer());
     agregar_a_paquete(paquete, &pcb->pid, sizeof(int));
     enviar_paquete(paquete, conexion_memoria);

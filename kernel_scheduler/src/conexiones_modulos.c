@@ -131,7 +131,7 @@ void *atender_cpu(void *arg)
                 }
 
                 log_info(logger, "## (%d) finalizó su ejecución con motivo de SEG_FAULT", pid);
-                terminar_proceso(cpu->pcb_ejecutando);
+                terminar_proceso(cpu->pcb_ejecutando,"Segmentation Fault cpu");
                 liberar_cpu(cpu);
 
                 list_destroy_and_destroy_elements(paquete_data, free);
@@ -436,7 +436,7 @@ void* atender_kernel_memory (void* arg){
                 int pid = *(int*)list_get(paquete_data, 0);
                 t_pcb* pcb = get_pcb_por_id(pid);
                 log_error(logger, "PID %d finalizado por SEG_FAULT", pid);
-                terminar_proceso(pcb);
+                terminar_proceso(pcb, "Segmentation fault memoria");
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
@@ -450,7 +450,7 @@ void* atender_kernel_memory (void* arg){
                 int pid = *(int*)list_get(paquete_data, 0);
                 t_pcb* pcb = get_pcb_por_id(pid);
                 log_error(logger, "Error de memoria para PID %d", pid);
-                terminar_proceso(pcb);
+                terminar_proceso(pcb,"Error de Memoria");
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
@@ -470,7 +470,7 @@ void* atender_kernel_memory (void* arg){
                 int pid = *(int*)list_get(paquete_data, 0);
                 t_pcb* pcb = get_pcb_por_id(pid);
                 log_error(logger, "Kernel Memory no pudo eliminar un segmento del PID %d", pid);
-                terminar_proceso(pcb);
+                terminar_proceso(pcb,"Liberacion de Segmento Fallida");
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }

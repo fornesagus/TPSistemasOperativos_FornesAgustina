@@ -8,7 +8,7 @@
 
 
 t_quantum_args* t_quantum_args_create (t_cpu* cpu, int dispatch_id);
-
+void blue_screen();
 //Funciones Planificadores
 void* planificador_largo_plazo(void* arg);
 void *planificador_mediano_plazo(void *arg);
