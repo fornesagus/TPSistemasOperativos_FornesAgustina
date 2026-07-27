@@ -321,7 +321,7 @@ void terminar_proceso(t_pcb* pcb, char* motivo){
     pthread_mutex_unlock(&mutex_exit);
 
     pthread_mutex_unlock(&mutex_transicion); //transicion
-    log_info(logger,"## PID:%d finalizó su ejecución con motivo de : %s",pcb->pid,motivo);
+    //log_info(logger,"## PID:%d finalizó su ejecución con motivo de : %s",pcb->pid,motivo);
     t_paquete* paquete = crear_paquete(OP_KS_KM_FINISH_PROCESS_REQUEST, crear_buffer());
     agregar_a_paquete(paquete, &pcb->pid, sizeof(int));
     enviar_paquete(paquete, conexion_memoria);

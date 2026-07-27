@@ -296,8 +296,9 @@ void *atender_io(void *arg)
         }
         case OP_IO_KS_STDIN_RESP: {
             t_list* paquete_data = recibir_paquete(socket_io);
-            t_pcb* pcb = io->pcb_bloqueado;
-            void* texto = list_get(paquete_data, 0);
+            int pid = *(int*)list_get(paquete_data, 0);        
+            void* texto = list_get(paquete_data, 1);            
+            t_pcb* pcb = get_pcb_por_id(pid);         
             t_syscall* syscall = pcb->syscall;
 
             t_paquete* paquete = crear_paquete(OP_KS_KM_MEMORY_WRITE_REQUEST, crear_buffer());
@@ -311,7 +312,7 @@ void *atender_io(void *arg)
             list_destroy_and_destroy_elements(paquete_data, free);
             set_io_libre(io);
             break;
-        }
+        }        
         case OP_IO_KS_STDOUT_DONE:{
             t_list* paquete_data=recibir_paquete(socket_io);
             int pid=*(int*)list_get(paquete_data,0);

@@ -139,6 +139,7 @@ void funcion_io_stdin() {
 
             // armar respuesta
             t_paquete* resp = crear_paquete(OP_IO_KS_STDIN_RESP, crear_buffer());
+            agregar_a_paquete(resp, &pid, sizeof(int));
             agregar_a_paquete(resp, buffer, N);  // SIEMPRE N bytes
             enviar_paquete(resp, SOCKET_CONEXION_KERNEL_SCHEDULER);
 

@@ -425,6 +425,7 @@ t_rta_suspension_proceso suspender_proceso(int pid, t_log* logger) {
         registro->size_segmento = segmento->size;
         registro->cantidad_bloques = cantidad_bloques;
         registro->bloques_swap = bloques;
+        
 
         list_add(tabla_segmentos_swap, registro);
 
@@ -715,6 +716,7 @@ t_list* obtener_segmentos_swap_de_proceso(int pid) {
     }
     return segmentos_del_proceso;
 }
+
 
 int leer_bloque_de_swap(int nro_bloque, void* buffer_bloque) {
     t_paquete* paquete = crear_paquete(OP_KM_SW_LECTURA_BLOQUE, crear_buffer());

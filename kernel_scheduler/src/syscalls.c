@@ -422,9 +422,10 @@ void syscall_exit(t_cpu* cpu) {
     if (pcb == NULL) {
         return;
     }
+    int pid = pcb->pid;
 
-    terminar_proceso(pcb,"SUCCES"); //Todos pasan por acá, también le avisa al KM
-    log_info(logger, "## (%d) finalizó su ejecución con motivo de SUCCESS", pcb->pid);
+    log_info(logger, "## (%d) finalizó su ejecución con motivo de SUCCESS", pid);
+    terminar_proceso(pcb, "SUCCESS");
 }
 
 // Helpers para crear syscalls con los argumentos ya en la lista
