@@ -146,6 +146,7 @@ void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu) {
     t_pcb* pcb_desalojado = cpu->pcb_ejecutando;
 
     if (pcb_desalojado == NULL) {
+        log_warning(logger,"Desalojar proceso - no hay pcb ejecutando");
         pthread_mutex_unlock(&mutex_lista_cpu);
         return;
     }
@@ -160,12 +161,14 @@ void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu) {
     pthread_mutex_unlock(&mutex_lista_cpu);
 
     log_info(logger, "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d", pcb_desalojado->pid, pcb_desalojado->prioridad_actual, best_pcb->pid, best_pcb->prioridad_actual);
-
+    pthread_mutex_lock(&mutex_transicion);
     cambiar_estado_pcb(pcb_desalojado, READY);
     push_cola_ready(pcb_desalojado);
 
     cambiar_estado_pcb(best_pcb, EXEC);
     enviar_dispatch_a_cpu(cpu, best_pcb);
+
+    pthread_mutex_unlock(&mutex_transicion);
 
     t_list_ready* cola;
 

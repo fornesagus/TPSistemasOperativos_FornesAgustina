@@ -190,6 +190,7 @@ int main(int argc, char *argv[])
     pthread_mutex_init(&mutex_procesos_susp, NULL);
     pthread_mutex_init(&mutex_st_scheduler, NULL);
     pthread_mutex_init(&mutex_pcb_table, NULL);
+    pthread_mutex_init(&mutex_transicion, NULL);
 
     pthread_condattr_t cond_attr;
     pthread_condattr_init(&cond_attr);
