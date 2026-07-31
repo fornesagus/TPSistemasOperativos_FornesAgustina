@@ -81,7 +81,7 @@ int main(int argc, char* argv[]) {
         
         int cod_op = recibir_cod_op(SOCKET_CONEXION_MEMORIA);
 
-        if(cod_op == -1) {
+        if(cod_op <= 0) {
             log_error(logger, "Kernel Memory cerró la conexión");
             break;
         }

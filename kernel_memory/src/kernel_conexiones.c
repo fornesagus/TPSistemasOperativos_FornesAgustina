@@ -598,14 +598,10 @@ void* atender_memory_stick(void* args) {
         int cod_op = recibir_cod_op(socket_cliente);
         if (cod_op <= 0) { // Recibe la operación del cliente
             log_error(logger, "El cliente (MEMORY STICK) se ha desconectado o ha ocurrido un error al recibir la operación.");
+            //Avisar que se deconecto un MS:
+            enviar_cod_op(socket_conexion_scheduler, OP_KM_KS_MEMORY_CORRUPTION);
             close(socket_cliente);
             free(cliente_args);
-            //Avisar que se deconecto un MS:
-            if (socket_conexion_scheduler != -1) {
-                enviar_cod_op(socket_conexion_scheduler, OP_KM_KS_MEMORY_CORRUPTION);
-            } else {
-                log_error(logger, "Memory Stick desconectado, pero Kernel Scheduler no está conectado para notificar corrupción");
-            }
             return NULL;
         }
 

@@ -161,14 +161,20 @@ void *atender_cpu(void *arg)
                 }
 
                 t_pcb* pcb = get_pcb_por_id(pid_best);
-
+                /*
                 if (pcb == NULL || !remove_cola_ready(pcb)) {
                     log_error(logger, "No se encontró al PID %d en READY después de confirmar el desalojo", pid_best);
                     pthread_mutex_unlock(&mutex_st_scheduler); 
                     list_destroy_and_destroy_elements(paquete_data, free);
                     break;
                 }
-
+                */
+               if (pcb == NULL) {
+                    log_error(logger, "No se encontró al PID %d después de confirmar el desalojo", pid_best);
+                    pthread_mutex_unlock(&mutex_st_scheduler); 
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
                 desalojar_proceso(pcb, cpu);
                 pthread_mutex_unlock(&mutex_st_scheduler);
 

@@ -111,7 +111,7 @@ void *planificador_corto_plazo(void *arg){
                              worst_cpu->pcb_ejecutando->pid,
                              worst_cpu->id_cpu,
                              best_ready->pid);
-                   // remove_cola_ready(best_ready);
+                   remove_cola_ready(best_ready);
                    //El PID que quiere entrar debe seguir en READY hasta que CPU confirme que desalojó al proceso actual.
                     t_paquete* paquete= crear_paquete(OP_KS_CPU_INTERRUPT_PREEMPTION,crear_buffer());
                     agregar_a_paquete(paquete, &best_ready->pid, sizeof(int)); //PID que debería entrar después.
