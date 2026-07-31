@@ -83,7 +83,7 @@ int main(int argc, char* argv[]) {
 
         if(cod_op <= 0) {
             log_error(logger, "Kernel Memory cerró la conexión");
-            break;
+            return NULL;
         }
 
         int rc = 0;
@@ -97,8 +97,9 @@ int main(int argc, char* argv[]) {
                 rc = pthread_create(&thread_leer, NULL, leer_bloque, valores_paquete);
                 if(rc == 0) 
                 pthread_detach(thread_leer);
+                break;
             }
-            break;
+            
 
         
         case OP_KM_SW_ESCRITURA_BLOQUE://escritura de bloque
@@ -108,13 +109,15 @@ int main(int argc, char* argv[]) {
                 rc = pthread_create(&thread_escribir, NULL, escribir_bloque, valores_paquete);
                 if(rc == 0)
                 pthread_detach(thread_escribir);
+                break;
             }
             
-            break;
-        default:
+            
+        default:{
             log_error(logger, "Código de operación desconocido: %d", cod_op);
 
             break;
+        }
         }
         if(rc != 0) {
             log_error(logger, "Error al crear hilo: %s", strerror(rc));
