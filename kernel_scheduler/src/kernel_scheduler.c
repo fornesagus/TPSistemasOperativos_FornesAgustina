@@ -19,6 +19,7 @@ t_dictionary* pcb_table;
 pthread_mutex_t mutex_pcb_table; 
 pthread_mutex_t mutex_transicion; 
 
+
 t_list* lista_colas_ready; //dentro tiene t_list_ready
 pthread_mutex_t mutex_cola_ready;
 t_list *cpus_conectadas;
@@ -63,6 +64,8 @@ pthread_mutex_t mutex_st_scheduler;//para deshabilitar st_scheduler durante comp
 pthread_cond_t cond_cola_block;
 
 // SEMAFOROS - contador
+sem_t sem_desalojo;
+
 sem_t sem_procesos_new;
 sem_t sem_procesos_ready;
 sem_t sem_procesos_block;
@@ -191,6 +194,7 @@ int main(int argc, char *argv[])
     pthread_mutex_init(&mutex_st_scheduler, NULL);
     pthread_mutex_init(&mutex_pcb_table, NULL);
     pthread_mutex_init(&mutex_transicion, NULL);
+    
 
     pthread_condattr_t cond_attr;
     pthread_condattr_init(&cond_attr);
@@ -202,6 +206,8 @@ int main(int argc, char *argv[])
     log_info(logger, "Mutexs inicializados");
 
     // # Semáforos #
+    sem_init(&sem_desalojo, 0, 0);
+
     sem_init(&sem_procesos_new, 0, 0);
     sem_init(&sem_procesos_ready, 0, 0);
     sem_init (&sem_procesos_block,0,0);

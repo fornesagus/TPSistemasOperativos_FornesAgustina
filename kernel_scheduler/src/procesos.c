@@ -152,6 +152,7 @@ void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu) {
     }
 
     cpu->libre = false;
+    cpu->pedido_desalojo=false;
     cpu->pcb_ejecutando = best_pcb;
     cpu->bloqueada_por_compactacion = false;
     cpu->dispatch_id++;
@@ -162,8 +163,10 @@ void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu) {
 
     log_info(logger, "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d", pcb_desalojado->pid, pcb_desalojado->prioridad_actual, best_pcb->pid, best_pcb->prioridad_actual);
     pthread_mutex_lock(&mutex_transicion);
-    cambiar_estado_pcb(pcb_desalojado, READY);
-    push_cola_ready(pcb_desalojado);
+    if(leer_estado_pcb(pcb_desalojado)==EXEC){
+        cambiar_estado_pcb(pcb_desalojado, READY);
+        push_cola_ready(pcb_desalojado);
+    }
 
     cambiar_estado_pcb(best_pcb, EXEC);
     enviar_dispatch_a_cpu(cpu, best_pcb);

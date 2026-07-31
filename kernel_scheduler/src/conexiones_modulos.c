@@ -40,6 +40,7 @@ void *atender_cpu(void *arg)
                 cpu->libre = true;
                 cpu->pcb_ejecutando = NULL;
                 cpu->dispatch_id = 0;
+                cpu->pedido_desalojo=false;
                 //contador_cpu++;
                 
                 pthread_mutex_lock(&mutex_lista_cpu);
@@ -151,11 +152,11 @@ void *atender_cpu(void *arg)
                 int pid_desalojado = *(int*)list_get(paquete_data, 0);
                 int pid_best = *(int*)list_get(paquete_data, 1);
 
-                pthread_mutex_lock(&mutex_st_scheduler);
+                //pthread_mutex_lock(&mutex_st_scheduler);
 
                 if (cpu->pcb_ejecutando == NULL || cpu->pcb_ejecutando->pid != pid_desalojado) {
                     log_warning(logger, "Se ignoró confirmación de desalojo vencida para PID %d en CPU %d", pid_desalojado, cpu->id_cpu);
-                    pthread_mutex_unlock(&mutex_st_scheduler);
+                    //pthread_mutex_unlock(&mutex_st_scheduler);
                     list_destroy_and_destroy_elements(paquete_data, free);
                     break;
                 }
@@ -171,12 +172,15 @@ void *atender_cpu(void *arg)
                 */
                if (pcb == NULL) {
                     log_error(logger, "No se encontró al PID %d después de confirmar el desalojo", pid_best);
-                    pthread_mutex_unlock(&mutex_st_scheduler); 
+                    //pthread_mutex_unlock(&mutex_st_scheduler); 
                     list_destroy_and_destroy_elements(paquete_data, free);
                     break;
                 }
                 desalojar_proceso(pcb, cpu);
-                pthread_mutex_unlock(&mutex_st_scheduler);
+                
+                //pthread_mutex_unlock(&mutex_st_scheduler);
+                sem_post(&sem_desalojo);
+                
 
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;

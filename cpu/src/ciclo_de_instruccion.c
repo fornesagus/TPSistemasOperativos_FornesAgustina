@@ -120,6 +120,7 @@ void execute() {
 }
 
 void check_interrupt() {
+    bool salir=false;
     if (hubo_syscall) {
         log_info(logger, "## Interrupcion por Syscall");
 
@@ -137,13 +138,14 @@ void check_interrupt() {
         }
 
         hubo_syscall = false;
-        motivo_de_interrupcion = 0;
+        //motivo_de_interrupcion = 0;
 
         log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
 
-        list_destroy(g_instruccion_actual->tokens);
-        sem_post(&sem_aceptar_dispatch);
-        return;
+        //list_destroy(g_instruccion_actual->tokens);
+        //sem_post(&sem_aceptar_dispatch);
+        //return;
+        salir=true;
     }
 
     if (motivo_de_interrupcion != 0) { //Evaluar motivo
@@ -162,6 +164,13 @@ void check_interrupt() {
         devolver_motivo_interrupcion_a_ks(motivo);
         motivo_de_interrupcion = 0;
 
+        //list_destroy(g_instruccion_actual->tokens); //Detiene el ciclo de instrucciones y deja la CPU esperando otro dispatch.
+        //sem_post(&sem_aceptar_dispatch);
+        //return;
+        salir=true;
+    }
+
+    if(salir){
         list_destroy(g_instruccion_actual->tokens); //Detiene el ciclo de instrucciones y deja la CPU esperando otro dispatch.
         sem_post(&sem_aceptar_dispatch);
         return;

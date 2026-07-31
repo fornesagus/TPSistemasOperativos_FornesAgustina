@@ -51,6 +51,7 @@ typedef struct t_cpu t_cpu;
     t_pcb* pcb_ejecutando;
     int dispatch_id;
     bool bloqueada_por_compactacion; //cuando se interrumpe ejecución para compactar, una vez terminado si esta es true se re toma la ejecucion
+    bool pedido_desalojo;
 } ;
 
 typedef enum {
@@ -105,6 +106,7 @@ extern t_dictionary* pcb_table;
 extern pthread_mutex_t mutex_pcb_table;
 extern pthread_mutex_t mutex_transicion; 
 
+
 extern t_queue* cola_pedidos_io_sleep;
 extern pthread_mutex_t m_cola_pedidos_io_sleep;
 
@@ -141,6 +143,8 @@ extern pthread_mutex_t mutex_enviar_compact_ready;
 extern pthread_mutex_t mutex_st_scheduler;
 
 extern pthread_cond_t cond_cola_block;
+
+extern sem_t sem_desalojo;
 
 extern sem_t sem_procesos_new;
 extern sem_t sem_procesos_ready;

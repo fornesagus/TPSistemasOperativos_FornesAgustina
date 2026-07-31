@@ -78,6 +78,7 @@ void *planificador_corto_plazo(void *arg){
         log_info(logger, "ST_SCHEDULER: pedido Replanificar");
         pthread_mutex_lock(&mutex_st_scheduler);
 
+
         t_pcb* pcb = peak_cola_ready();
         if (pcb == NULL) {
             pthread_mutex_unlock(&mutex_st_scheduler);
@@ -112,6 +113,9 @@ void *planificador_corto_plazo(void *arg){
                              worst_cpu->id_cpu,
                              best_ready->pid);
                    remove_cola_ready(best_ready);
+                   pthread_mutex_lock(&mutex_lista_cpu);
+                   worst_cpu->pedido_desalojo=true;
+                   pthread_mutex_unlock(&mutex_lista_cpu);
                    //El PID que quiere entrar debe seguir en READY hasta que CPU confirme que desalojó al proceso actual.
                     t_paquete* paquete= crear_paquete(OP_KS_CPU_INTERRUPT_PREEMPTION,crear_buffer());
                     agregar_a_paquete(paquete, &best_ready->pid, sizeof(int)); //PID que debería entrar después.
@@ -122,9 +126,12 @@ void *planificador_corto_plazo(void *arg){
                              worst_cpu->pcb_ejecutando->prioridad_actual,
                              worst_cpu->id_cpu);
                     //lo siguiente se hara cuando el proceso confirme bloqueo;
+
+                    sem_wait(&sem_desalojo);
                 }
             }
             pthread_mutex_unlock(&mutex_st_scheduler);
+           
             continue;
         }
         pthread_mutex_lock(&mutex_transicion);//transicion inicio
@@ -252,9 +259,10 @@ t_cpu* get_cpu_por_pid(int pid) {
 //Marca CPU como libre y pcb_ejecutando = NULL. sem_post(sem_cpus_libres y sem_pedidos_replanificar_st).
 void liberar_cpu(t_cpu* cpu) {
     pthread_mutex_lock(&mutex_lista_cpu);
-
-    cpu->libre = true;
-    cpu->pcb_ejecutando = NULL;
+    if(!cpu->pedido_desalojo){
+        cpu->libre = true;
+        cpu->pcb_ejecutando = NULL;
+    }
     cpu->bloqueada_por_compactacion = false;
     cpu->dispatch_id++;
 
@@ -299,8 +307,11 @@ void bloquear_cpu(t_cpu* cpu) {
 void interrumpir_cpu(t_cpu* cpu) {
     pthread_mutex_lock(&mutex_lista_cpu);
     t_pcb* pcb = cpu->pcb_ejecutando;
-    cpu->libre = true;
-    cpu->pcb_ejecutando = NULL;
+    if(!cpu->pedido_desalojo){
+        cpu->libre = true;
+        cpu->pcb_ejecutando = NULL;
+    }
+    
     cpu->bloqueada_por_compactacion = false;
     cpu->dispatch_id++;
     pthread_mutex_unlock(&mutex_lista_cpu);
