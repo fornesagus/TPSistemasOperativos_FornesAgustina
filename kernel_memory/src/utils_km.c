@@ -12,6 +12,7 @@ t_pcb_memoria* t_pcb_memoria_new() {
     pcb->path_instrucciones = NULL; // Inicializamos con una cadena vacía, se asignará el valor real cuando se reciba el paquete del Kernel Scheduler.
     pcb->contexto_exec = t_exec_context_new();
     pcb->segmentos = list_create();
+    pcb->suspendido = false;
     return pcb;
 }
 

@@ -470,6 +470,9 @@ void* atender_kernel_scheduler(void* args) {
                 t_rta_suspension_proceso resultado = suspender_proceso(pid, logger);
 
                 informar_resultado_suspension(resultado, pid, logger);
+                if (resultado == KM_SUSPENDER_PROCESO_OK) {
+                    revisar_solicitudes_pendientes(logger);        
+                }
 
                 op_code codigo = resultado == KM_SUSPENDER_PROCESO_OK ? OP_KM_KS_SUSPEND_PROCESS_DONE : OP_KM_KS_SUSPEND_PROCESS_FAIL;
                 t_paquete* respuesta = crear_paquete(codigo, crear_buffer());
@@ -670,9 +673,11 @@ void* atender_memory_stick(void* args) {
             enviar_paquete(resp_ms, socket_cliente);
             destruir_paquete(resp_ms);
 
-            log_info(logger, "## Memory Stick de %d bytes Conectada", new_memory_stick->size_memoria);
-            
-            revisar_solicitudes_pendientes(logger);
+            log_info(
+                logger,
+                "## Memory Stick de %d bytes Conectada",
+                new_memory_stick->size_memoria
+            );
 
             log_debug(logger, "Memory Stick %d registrado - IP: %s - Puerto: %s - Base: %d",
                 new_memory_stick->id,
@@ -681,10 +686,24 @@ void* atender_memory_stick(void* args) {
                 new_memory_stick->base_fisica
             );
 
-            enviar_cod_op(socket_conexion_scheduler, OP_KM_KS_NEW_STICK_MEMORY);//CHEQUEAR
 
-            // Paso 7 de la estrategia: avisar a todas las CPU ya conectadas
-            notificar_nuevo_stick_a_cpus_conectadas(new_memory_stick, logger);
+            /* Primero lograr que las CPUs conozcan el nuevo MS. avisar a todas las CPUs */
+            notificar_nuevo_stick_a_cpus_conectadas(
+                new_memory_stick,
+                logger
+            );
+
+            /* Después resolver procesos que estaban esperando memoria */
+            revisar_solicitudes_pendientes(logger);
+
+            /* Finalmente informar la ampliación para desuspensiones */
+            if (socket_conexion_scheduler != -1) {
+                enviar_cod_op(
+                    socket_conexion_scheduler,
+                    OP_KM_KS_NEW_STICK_MEMORY
+                );
+            }
+            
 
            list_destroy_and_destroy_elements(paquete_data, free);
             //return NULL;

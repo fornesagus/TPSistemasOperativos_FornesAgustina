@@ -63,6 +63,7 @@ int main(int argc, char* argv[]) {
 
     pthread_mutex_init(&mutex_operacion_stick, NULL);
     pthread_mutex_init(&mutex_solicitud_stick, NULL);
+    pthread_mutex_init(&mutex_solicitudes_pendientes, NULL);
     
 
     log_info(logger, "Iniciando Kernel Memory");

@@ -272,10 +272,24 @@ int main(int argc, char *argv[])
     char *puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
     char *ip_escucha = config_get_string_value(config, "IP_ESCUCHA"); // PARA CONEXIÓN CON CPU
 
-    
 
     log_info(logger, "Iniciando Memory Stick...");
 
+    int servidor = iniciar_servidor(
+        logger,
+        "MEMORY_STICK",
+        NULL,
+        puerto_escucha
+    );
+
+    if (servidor == -1){
+        log_error(logger, "No se pudo iniciar servidor de Memory Stick");
+        return EXIT_FAILURE;
+    }
+
+    log_info(logger, "Memory Stick escuchando...");
+
+    // Recién ahora se conecta y registra en Kernel Memory
     // CONEXIÓN A KERNEL MEMORY
     int conexion_memoria = crear_conexion(ip_memoria, puerto_memoria, logger);
 
@@ -320,16 +334,6 @@ int main(int argc, char *argv[])
 
     pthread_detach(hilo_kernel_memory);
 
-    //PARA CPU
-    int servidor = iniciar_servidor(logger, "MEMORY_STICK", NULL, puerto_escucha);
-
-    if (servidor == -1)
-    {
-        log_error(logger, "No se pudo iniciar servidor de Memory Stick");
-        return EXIT_FAILURE;
-    }
-
-    log_info(logger, "Memory Stick escuchando...");
 
     
     while (1)

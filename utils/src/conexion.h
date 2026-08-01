@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <unistd.h>
 #include <netdb.h>
+#include <errno.h>
 #include <sys/socket.h>
 #include <commons/log.h>
 #include <commons/config.h>

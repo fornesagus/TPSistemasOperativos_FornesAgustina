@@ -130,8 +130,9 @@ void* conexion_kernel_memory (void* args) {
                 stick_nuevo->socket_conexion = -1;
                 stick_nuevo->activo = false;
 
-                if (conectar_a_stick(stick_nuevo) == -1) {
+                if (conectar_a_stick_con_reintentos(stick_nuevo) == -1) {
                     log_error(logger, "No se pudo conectar al Memory Stick %d", stick_nuevo->id);
+                   
                     free(stick_nuevo->ip);
                     free(stick_nuevo->puerto);
                     free(stick_nuevo);
@@ -214,6 +215,40 @@ int conectar_a_stick(t_memory_stick* stick_actual) {
     );
 
     return 1;
+}
+
+int conectar_a_stick_con_reintentos(t_memory_stick* stick_actual)
+{
+    const int cantidad_intentos = 10;
+    const useconds_t espera_entre_intentos = 100000; // 100 ms
+
+    for (int intento = 1; intento <= cantidad_intentos; intento++) {
+
+        if (conectar_a_stick(stick_actual) != -1) {
+            return 1;
+        }
+
+        if (intento < cantidad_intentos) {
+            log_warning(
+                logger,
+                "Reintentando conexión al Memory Stick %d - Intento %d de %d",
+                stick_actual->id,
+                intento + 1,
+                cantidad_intentos
+            );
+
+            usleep(espera_entre_intentos);
+        }
+    }
+
+    log_error(
+        logger,
+        "No se pudo conectar al Memory Stick %d después de %d intentos",
+        stick_actual->id,
+        cantidad_intentos
+    );
+
+    return -1;
 }
 
 
