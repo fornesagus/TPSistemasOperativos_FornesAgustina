@@ -113,20 +113,58 @@ void *planificador_corto_plazo(void *arg){
                              worst_cpu->pcb_ejecutando->pid,
                              worst_cpu->id_cpu,
                              best_ready->pid);
-                   remove_cola_ready(best_ready);
+
+
                    pthread_mutex_lock(&mutex_lista_cpu);
+
                    worst_cpu->pedido_desalojo=true;
+                   bool esperando_memoria = worst_cpu->esperando_respuesta_memoria;
+
                    pthread_mutex_unlock(&mutex_lista_cpu);
-                   //El PID que quiere entrar debe seguir en READY hasta que CPU confirme que desalojó al proceso actual.
-                    t_paquete* paquete= crear_paquete(OP_KS_CPU_INTERRUPT_PREEMPTION,crear_buffer());
-                    agregar_a_paquete(paquete, &best_ready->pid, sizeof(int)); //PID que debería entrar después.
-                    enviar_paquete(paquete,worst_cpu->socket_interrupt); //es el PID que se está desalojando.
-                    destruir_paquete(paquete);
-                    log_info(logger, "ST_SCHEDULER: Interrumpiendo PID %d (prioridad %d) en CPU %d",
-                             worst_cpu->pcb_ejecutando->pid,
-                             worst_cpu->pcb_ejecutando->prioridad_actual,
-                             worst_cpu->id_cpu);
-                    //lo siguiente se hara cuando el proceso confirme bloqueo;
+
+                    if (esperando_memoria) {
+                        /*
+                        La CPU ya devolvió el contexto por MEM_ALLOC/MEM_FREE.
+                        Está esperando un nuevo dispatch.
+                        
+                        No se le envía una interrupción porque no está ejecutando
+                        el ciclo de instrucciones.
+                        
+                        Tampoco se quita best_ready de READY todavía.
+                        resolver_syscall_no_bloqueante() completará el desalojo
+                        cuando Kernel Memory responda.
+                        */
+                        log_info(
+                            logger,
+                            "ST_SCHEDULER: PID %d espera respuesta de memoria. "
+                            "El desalojo por PID %d queda pendiente",
+                            worst_cpu->pcb_ejecutando->pid,
+                            best_ready->pid
+                        );
+                    } else {
+                        /*
+                        Caso normal: la CPU está ejecutando instrucciones.
+                        El PID prioritario se saca de READY y se informa a CPU
+                        mediante la interrupción.
+                        */
+                        remove_cola_ready(best_ready);
+
+                        t_paquete* paquete= crear_paquete(OP_KS_CPU_INTERRUPT_PREEMPTION,crear_buffer());
+                        agregar_a_paquete(paquete, &best_ready->pid, sizeof(int)); //PID que debería entrar después.
+                        enviar_paquete(paquete,worst_cpu->socket_interrupt); //es el PID que se está desalojando.
+                        destruir_paquete(paquete);
+                        log_info(logger, "ST_SCHEDULER: Interrumpiendo PID %d (prioridad %d) en CPU %d",
+                                    worst_cpu->pcb_ejecutando->pid,
+                                    worst_cpu->pcb_ejecutando->prioridad_actual,
+                                    worst_cpu->id_cpu);
+
+                    }
+                   
+                    /*
+                    * En el caso normal lo libera la confirmación de CPU.
+                    * En el caso de espera de memoria lo libera
+                    * resolver_syscall_no_bloqueante().
+                    */
 
                     sem_wait(&sem_desalojo);
                 }
@@ -260,9 +298,44 @@ void resolver_syscall_no_bloqueante(t_cpu* cpu) {
         log_error(logger, "CPU %d no tiene un proceso ejecutandose despues de una syscall no bloqueante", cpu->id_cpu);
         return;
     }
+
+    /*
+     * Caso especial:
+     * mientras esperaba MEM_ALLOC/MEM_FREE apareció
+     * un proceso más prioritario.
+     */
     
     if(hay_desalojo_pendiente) {
         log_info(logger, "ST_SCHEDULER: PID %d terminó syscall con un desalojo pendiente en CPU %d", pcb_actual->pid, cpu->id_cpu);
+        t_pcb* mejor_ready = get_best_ready();
+
+        if (mejor_ready == NULL) {
+            log_warning(logger, "CPU %d tenía un desalojo pendiente, pero no hay procesos en READY", cpu->id_cpu);
+
+            pthread_mutex_lock(&mutex_lista_cpu);
+            cpu->pedido_desalojo = false;
+            pthread_mutex_unlock(&mutex_lista_cpu);
+
+            enviar_dispatch_a_cpu(cpu, pcb_actual);
+            sem_post(&sem_desalojo);
+            return;
+        }
+
+        if (mejor_ready->prioridad_actual >= pcb_actual->prioridad_actual) {
+            log_info(logger, "ST_SCHEDULER: Ya no existe un proceso más prioritario que PID %d", pcb_actual->pid);
+
+            pthread_mutex_lock(&mutex_lista_cpu);
+            cpu->pedido_desalojo = false;
+            pthread_mutex_unlock(&mutex_lista_cpu);
+
+            enviar_dispatch_a_cpu(cpu, pcb_actual);
+            sem_post(&sem_desalojo);
+            return;
+        }
+
+        remove_cola_ready(mejor_ready);
+        desalojar_proceso(mejor_ready, cpu);
+        sem_post(&sem_desalojo);
         return;
     }
 

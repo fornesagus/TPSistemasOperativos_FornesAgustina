@@ -162,11 +162,18 @@ void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu) {
 
     pthread_mutex_unlock(&mutex_lista_cpu);
 
-    log_info(logger, "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d", pcb_desalojado->pid, pcb_desalojado->prioridad_actual, best_pcb->pid, best_pcb->prioridad_actual);
     pthread_mutex_lock(&mutex_transicion);
-    if(leer_estado_pcb(pcb_desalojado)==EXEC){
+
+    estadoProceso estado_desalojado = leer_estado_pcb(pcb_desalojado);
+
+    if (estado_desalojado == EXEC) {
+        log_info(logger, "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d", pcb_desalojado->pid, pcb_desalojado->prioridad_actual, best_pcb->pid, best_pcb->prioridad_actual);
         cambiar_estado_pcb(pcb_desalojado, READY);
         push_cola_ready(pcb_desalojado);
+    } else if (estado_desalojado == BLOCK) {
+        log_info(logger, "## (%d) Completó una syscall bloqueante mientras tenía un desalojo pendiente. Permanece en BLOCK", pcb_desalojado->pid);
+    } else {
+        log_warning(logger, "PID %d confirmó un desalojo pendiente encontrándose en estado %d", pcb_desalojado->pid, estado_desalojado);
     }
 
     cambiar_estado_pcb(best_pcb, EXEC);

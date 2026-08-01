@@ -435,17 +435,86 @@ void* atender_kernel_memory (void* arg){
 
                 pcb->syscall=NULL;
 
-                continuar_despues_de_memoria(pcb);
+                /*
+                Si estaba en BLOCK, era una solicitud pendiente
+                que ahora pudo resolverse.
+                */
+                if (leer_estado_pcb(pcb) == BLOCK) {
+                    log_info(logger,"## (%d) MEM_ALLOC pendiente resuelto",pid);
+                                                                                        
+                    desbloquear_proceso(pcb);
+                } else {
+                    /*
+                    Caso normal: el segmento se creó inmediatamente
+                    y continúa en la misma CPU.
+                    */
+                    continuar_despues_de_memoria(pcb);
+                }
 
-                list_destroy_and_destroy_elements(paquete_data,free);
+                list_destroy_and_destroy_elements(paquete_data, free);
                 break;
             }
             case OP_KM_KS_CREATE_SEGMENT_FAIL:{
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
+
+                if (paquete_data == NULL || list_size(paquete_data) < 1) {
+                    log_error(logger,"Kernel Memory informó MEM_ALLOC pendiente sin PID");
+
+                    if (paquete_data != NULL) {
+                        list_destroy_and_destroy_elements(paquete_data,free);
+                    }
+
+                    break;
+                }
                 int pid= *(int*)list_get(paquete_data,0);
-                t_pcb* pcb= get_pcb_por_id(pid);
-                //terminar_proceso(pcb);
+                t_pcb* pcb = get_pcb_por_id(pid);
+
+                if (pcb == NULL) {
+                    log_error(logger,"Kernel Memory informó MEM_ALLOC pendiente para PID inexistente: %d",pid);
+
+                    list_destroy_and_destroy_elements(paquete_data,free);
+
+                    break;
+                }
+
+                 t_cpu* cpu = pcb->cpu_preferida;
+
+                if (cpu == NULL) {
+                    log_error(logger,"PID %d quedó esperando memoria pero no tiene CPU asociada",pid);
+
+                    list_destroy_and_destroy_elements(paquete_data,free);
+
+                    break;
+                }
+
+                /*
+                La CPU ya no está esperando una respuesta inmediata
+                de Kernel Memory.
+                */
+
+                pthread_mutex_lock(&mutex_lista_cpu);
+                cpu->esperando_respuesta_memoria = false;
+                pthread_mutex_unlock(&mutex_lista_cpu);
+
+                pcb->cpu_preferida = NULL;
+
+                /*
+                El MEM_ALLOC queda pendiente:
+                EXEC → BLOCK.
+                */
+
+                bloquear_proceso(pcb);
+
+                /*
+                Dejamos la CPU disponible para que otro proceso
+                pueda ejecutarse, liberar memoria o suspenderse.
+                */
+                liberar_cpu(cpu);
+
+                log_info(logger,"## (%d) MEM_ALLOC pendiente por falta de memoria",pid);
+                   
                 list_destroy_and_destroy_elements(paquete_data,free);
+                                                 
                 break;
             }
             case OP_KM_KS_SEG_FAULT: {
@@ -554,7 +623,7 @@ void* atender_kernel_memory (void* arg){
                     pcb->desuspension_en_curso = false;
                 }
 
-                log_warning(logger, "No se pudo des-suspender el proceso PID %d. Permanece suspendido", pid);
+                log_info(logger, "No se pudo des-suspender el proceso PID %d. Permanece suspendido", pid);
 
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;

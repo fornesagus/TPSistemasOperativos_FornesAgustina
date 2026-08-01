@@ -205,7 +205,7 @@ void log_resultado_creacion_segmento(t_rta_creacion_segmento resultado, int id_p
             break;
 
         case KM_SEGMENTO_SIN_MEMORIA:
-            log_error(
+            log_info(
                 logger,
                 "PID: %d - No hay memoria suficiente para segmento %d de tamaño %d",
                 id_proceso,
@@ -363,6 +363,7 @@ void* atender_kernel_scheduler(void* args) {
                     log_info(logger, "## PID: %d - Sin memoria disponible para segmento %d. Solicitud pendiente", id_proceso, id_segmento);
 
                     t_solicitud_pendiente* sp = malloc(sizeof(t_solicitud_pendiente));
+
                     sp->id_proceso = id_proceso;
                     sp->id_segmento = id_segmento;
                     sp->size_segmento = size_segmento;
@@ -371,9 +372,6 @@ void* atender_kernel_scheduler(void* args) {
                     pthread_mutex_lock(&mutex_solicitudes_pendientes);
                     list_add(solicitudes_pendientes_memoria, sp);
                     pthread_mutex_unlock(&mutex_solicitudes_pendientes);
-
-                    list_destroy_and_destroy_elements(paquete_data, free);
-                    break;  // no responde nada todavía; PID 4 se queda BLOCK esperando
                 }
 
                 log_resultado_creacion_segmento(resultado, id_proceso, id_segmento, size_segmento, logger);
@@ -384,7 +382,7 @@ void* atender_kernel_scheduler(void* args) {
                 }
 
                 list_destroy_and_destroy_elements(paquete_data, free);
-                
+
                 char *pid_str = string_itoa(id_proceso);
 
                 t_pcb_memoria *pcb = dictionary_get(diccionario_procesos, pid_str);

@@ -572,11 +572,11 @@ void informar_resultado_desuspension(t_rta_desuspension_proceso resultado, int p
             break;
         }
         case KM_DESUSPENDER_PROCESO_SIN_MEMORIA:{
-            log_error(logger, "PID: %d - Sin memoria total para desuspender", pid);
+            log_info(logger, "PID: %d - Sin memoria total para desuspender", pid);
             break;
         }
         case KM_DESUSPENDER_PROCESO_REQUIERE_COMPACTACION:{
-            log_error(logger, "PID: %d - Requiere compactacion para desuspender", pid);
+            log_info(logger, "PID: %d - Requiere compactacion para desuspender", pid);
             break;
         }
         case KM_DESUSPENDER_PROCESO_ERROR_SWAP: {
