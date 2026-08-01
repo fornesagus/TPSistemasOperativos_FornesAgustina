@@ -1138,13 +1138,18 @@ int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_da
 
     enviar_paquete(paquete, stick->socket_conexion);
     destruir_paquete(paquete);
-
+    /*
     int cod_respuesta = recibir_cod_op(stick->socket_conexion);
 
     if (cod_respuesta == OP_MS_WRITE_DONE) {
         return 0;
     }
-
+    */
+    sem_wait(&sem_operacion_stick);
+    if (estado_operacion_stick)
+    {
+        return 0;
+    }
     return -1;
 }
 
@@ -1159,12 +1164,19 @@ int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_sal
     enviar_paquete(paquete, stick->socket_conexion);
     destruir_paquete(paquete);
 
-    int cod_respuesta = recibir_cod_op(stick->socket_conexion);
-
+    //int cod_respuesta = recibir_cod_op(stick->socket_conexion);
+    /*
+    
     if (cod_respuesta != OP_MS_READ_RESP) {
         return -1;
     }
-
+    */
+    sem_wait(&sem_operacion_stick);
+    if (!estado_operacion_stick)
+    {
+        return -1;
+    }
+    
     t_list* datos = recibir_paquete(stick->socket_conexion);
 
     void* datos_leidos = list_get(datos, 0);

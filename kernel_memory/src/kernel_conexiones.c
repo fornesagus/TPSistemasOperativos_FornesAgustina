@@ -650,11 +650,21 @@ void* atender_memory_stick(void* args) {
 
            list_destroy_and_destroy_elements(paquete_data, free);
             free(cliente_args);
-            return NULL;
+            //return NULL;
             break;
         }
-        default:
+        default:{
+            if (cod_op == OP_MS_READ_RESP || cod_op == OP_MS_WRITE_DONE ){
+                //indicamos que puede ser liberado la operacion
+                sem_post(&sem_operacion_stick);
+                estado_operacion_stick=true;
+            }
+            else{
+                sem_post(&sem_operacion_stick);
+                estado_operacion_stick=false;
+            }
             break;
+        }
         }
 
     }
