@@ -8,6 +8,7 @@ static bool confirmacion_corresponde_a_cpu(t_cpu* cpu, int pid_desalojado);
 static void resolver_desalojo_normal(t_cpu* cpu, t_pcb* pcb_best);
 static void resolver_desalojo_despues_de_exit(t_cpu* cpu, int pid_desalojado, t_pcb* pcb_best);
 static void manejar_confirmacion_desalojo(t_cpu* cpu, int pid_desalojado, int pid_best);
+static void continuar_despues_de_memoria(t_pcb* pcb);
 
 // Atender CPU
 void *atender_cpu(void *arg)
@@ -46,6 +47,7 @@ void *atender_cpu(void *arg)
                 cpu->pcb_ejecutando = NULL;
                 cpu->dispatch_id = 0;
                 cpu->pedido_desalojo=false;
+                cpu->esperando_respuesta_memoria = false;
                 //contador_cpu++;
                 
                 pthread_mutex_lock(&mutex_lista_cpu);
@@ -410,10 +412,31 @@ void* atender_kernel_memory (void* arg){
             }
             case OP_KM_KS_CREATE_SEGMENT_DONE:{
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
+
+                if (paquete_data == NULL || list_size(paquete_data) < 1) {
+                    log_error(logger, "Respuesta de MEM_ALLOC recibida sin PID");
+
+                    if (paquete_data != NULL) {
+                        list_destroy_and_destroy_elements(paquete_data, free);
+                    }
+
+                    break;
+                }
+
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
+
+                if (pcb == NULL) {
+                    log_error(logger, "Kernel Memory respondió MEM_ALLOC para PID inexistente: %d", pid);
+
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
+
                 pcb->syscall=NULL;
-                desbloquear_proceso(pcb);
+
+                continuar_despues_de_memoria(pcb);
+
                 list_destroy_and_destroy_elements(paquete_data,free);
                 break;
             }
@@ -450,13 +473,34 @@ void* atender_kernel_memory (void* arg){
             }
             case OP_KM_KS_FREE_SEGMENT_DONE:{
                 t_list* paquete_data= recibir_paquete(conexion_memoria);
+
+                if (paquete_data == NULL || list_size(paquete_data) < 1) {
+                    log_error(logger, "Respuesta de MEM_FREE recibida sin PID");
+
+                    if (paquete_data != NULL) {
+                        list_destroy_and_destroy_elements(paquete_data, free);
+                    }
+
+                    break;
+                }
+
                 int pid= *(int*)list_get(paquete_data,0);
                 t_pcb* pcb= get_pcb_por_id(pid);
-                desbloquear_proceso(pcb);
+
+                if (pcb == NULL) {
+                    log_error(logger,"Kernel Memory respondió MEM_FREE para PID inexistente: %d",pid);
+
+                    list_destroy_and_destroy_elements(paquete_data, free);
+                    break;
+                }
+
+                pcb->syscall = NULL;
+
+                continuar_despues_de_memoria(pcb);
+
                 list_destroy_and_destroy_elements(paquete_data,free);
 
                 solicitar_desuspension_a_km();
-              
                 break;
             }
             case OP_KM_KS_FREE_SEGMENT_FAIL: {
@@ -676,4 +720,47 @@ static void manejar_confirmacion_desalojo(t_cpu* cpu, int pid_desalojado, int pi
     }
 
     resolver_desalojo_despues_de_exit(cpu, pid_desalojado, pcb_best);
+}
+
+static void continuar_despues_de_memoria(t_pcb* pcb) {
+    if (pcb == NULL) {
+        return;
+    }
+
+    t_cpu* cpu = pcb->cpu_preferida;
+    bool sigue_en_cpu = false;
+
+    pthread_mutex_lock(&mutex_lista_cpu);
+
+    if (cpu != NULL) {
+        /*
+         Limpiamos la espera aunque el proceso haya sido desalojado
+         durante una compactación.
+         */
+        cpu->esperando_respuesta_memoria = false;
+
+        sigue_en_cpu =
+            cpu->pcb_ejecutando == pcb &&
+            !cpu->libre &&
+            !cpu->bloqueada_por_compactacion;
+    }
+
+    pthread_mutex_unlock(&mutex_lista_cpu);
+    pcb->cpu_preferida = NULL;
+
+    if (sigue_en_cpu) {
+        /*
+         Caso normal: no hubo compactación.
+         El mismo PID continúa en la misma CPU.
+         */
+        resolver_syscall_no_bloqueante(cpu);
+        return;
+
+    } 
+    if (leer_estado_pcb(pcb) == READY) {
+        sem_post(&sem_pedidos_replanificar_st);
+        return;
+    }
+
+    log_warning(logger,"PID %d finalizó una syscall de memoria en estado inesperado",pcb->pid);
 }

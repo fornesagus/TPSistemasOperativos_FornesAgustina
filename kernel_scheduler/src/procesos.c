@@ -155,6 +155,7 @@ void desalojar_proceso(t_pcb* best_pcb, t_cpu* cpu) {
     cpu->pedido_desalojo=false;
     cpu->pcb_ejecutando = best_pcb;
     cpu->bloqueada_por_compactacion = false;
+    cpu->esperando_respuesta_memoria = false;
     cpu->dispatch_id++;
 
     int dispatch_id_actual = cpu->dispatch_id;

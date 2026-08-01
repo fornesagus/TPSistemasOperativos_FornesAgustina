@@ -115,14 +115,15 @@ for (int i = 0; i < list_size(physical_memory->segmentos); i++) {
     );
 }
 
-//
-    notificar_fin_compactacion(socket_scheduler, logger);
+    /*
+    Primero se crea el segmento
+    que origino la compactacion
+    */
+    
+    t_rta_creacion_segmento resultado =
+        crear_segmento_a_proceso(id_segmento, size_segmento, id_proceso);
 
-    return crear_segmento_a_proceso(
-        id_segmento,
-        size_segmento,
-        id_proceso
-    ); //Esto hacerlo afuera
+    return resultado;
 
 }
 
@@ -346,10 +347,14 @@ void* atender_kernel_scheduler(void* args) {
                 int id_segmento = *(int*)list_get(paquete_data, 1);
                 int size_segmento = *(int*)list_get(paquete_data, 2);
 
+                bool hubo_compactacion = false;
+
                 t_rta_creacion_segmento resultado =
                     crear_segmento_a_proceso(id_segmento, size_segmento, id_proceso);
 
                 if (resultado == KM_SEGMENTO_REQUIERE_COMPACTACION) {
+                    hubo_compactacion = true;
+
                     resultado = manejar_compactacion(socket_conexion, id_proceso, id_segmento, size_segmento, logger);
                 }
 
@@ -373,29 +378,36 @@ void* atender_kernel_scheduler(void* args) {
 
                 log_resultado_creacion_segmento(resultado, id_proceso, id_segmento, size_segmento, logger);
                 responder_creacion_segmento(socket_conexion, id_proceso, resultado);
+
+                if (hubo_compactacion) {
+                    notificar_fin_compactacion(socket_conexion, logger);
+                }
+
                 list_destroy_and_destroy_elements(paquete_data, free);
+                
                 char *pid_str = string_itoa(id_proceso);
-t_pcb_memoria *pcb = dictionary_get(diccionario_procesos, pid_str);
-free(pid_str);
 
-log_info(logger, "=== SEGMENTOS DEL PCB %d ===", id_proceso);
+                t_pcb_memoria *pcb = dictionary_get(diccionario_procesos, pid_str);
+                free(pid_str);
 
-for (int i = 0; i < list_size(pcb->segmentos); i++) {
-    t_segmento *s = list_get(pcb->segmentos, i);
+                log_info(logger, "=== SEGMENTOS DEL PCB %d ===", id_proceso);
 
-    log_info(
-        logger,
-        "PTR=%p SEG=%d PID=%d BASE=%d SIZE=%d",
-        (void *)s,
-        s->id_segmento,
-        s->id_proceso,
-        s->base_fisica,
-        s->size
-    );
-}
+                for (int i = 0; i < list_size(pcb->segmentos); i++) {
+                    t_segmento *s = list_get(pcb->segmentos, i);
+
+                    log_info(
+                        logger,
+                        "PTR=%p SEG=%d PID=%d BASE=%d SIZE=%d",
+                        (void *)s,
+                        s->id_segmento,
+                        s->id_proceso,
+                        s->base_fisica,
+                        s->size
+                    );
+                }
                 break;
 
-                        }
+            }
             case OP_KS_KM_FREE_SEGMENT_REQUEST: {
                 t_list* paquete_data = recibir_paquete(socket_conexion);
 
@@ -744,6 +756,7 @@ void* atender_memory_stick(void* args) {
         }
 
     }
+
     return NULL;
 }
 

@@ -321,6 +321,7 @@ void liberar_cpu(t_cpu* cpu) {
     }
 
     cpu->bloqueada_por_compactacion = false;
+    cpu->esperando_respuesta_memoria = false;
     cpu->dispatch_id++;
 
     pthread_mutex_unlock(&mutex_lista_cpu);
@@ -352,6 +353,7 @@ void liberar_cpu_por_finalizacion(t_cpu* cpu){
     cpu->libre = true;
     cpu->pcb_ejecutando = NULL;
     cpu->bloqueada_por_compactacion = false;
+    cpu->esperando_respuesta_memoria = false;
     cpu->dispatch_id++;
 
     /*
@@ -416,6 +418,7 @@ void interrumpir_cpu(t_cpu* cpu) {
     }
     
     cpu->bloqueada_por_compactacion = false;
+    cpu->esperando_respuesta_memoria = false;
     cpu->dispatch_id++;
     pthread_mutex_unlock(&mutex_lista_cpu);
 
@@ -1023,21 +1026,59 @@ void manejar_compactacion() {
     t_list* cpus_conectadas_cpy = list_duplicate(cpus_conectadas);
     pthread_mutex_unlock(&mutex_lista_cpu);
 
-    int cantidad_cpus_a_desalojar = 0;
+    int cantidad_cpus_a_esperar = 0;
 
     for (int i = 0; i < list_size(cpus_conectadas_cpy); i++) {
         t_cpu* cpu = list_get(cpus_conectadas_cpy, i);
 
-        if (cpu->pcb_ejecutando != NULL) {
-            cantidad_cpus_a_desalojar++;
-            enviar_cod_op(cpu->socket_interrupt, OP_KS_CPU_INTERRUPT_COMPACTATION);
+        pthread_mutex_lock(&mutex_lista_cpu);
+
+        t_pcb* pcb = cpu->pcb_ejecutando;
+        bool esperando_memoria = cpu->esperando_respuesta_memoria;
+
+        pthread_mutex_unlock(&mutex_lista_cpu);
+
+        if (pcb == NULL) {
+            continue;
+        }
+
+        if (esperando_memoria) {
+            /*
+             La CPU ya devolvió el contexto por MEM_ALLOC/MEM_FREE.
+             Está esperando un nuevo dispatch, así que no puede responder
+             una interrupción de compactación.
+             
+             La desalojamos directamente desde Scheduler.
+             */
+            log_info(logger,"PID %d desalojado directamente por compactación mientras esperaba memoria",pcb->pid);
+
+            bloquear_cpu(cpu);
+
+            pthread_mutex_lock(&mutex_lista_cpu);
+            cpu->esperando_respuesta_memoria = false;
+            pthread_mutex_unlock(&mutex_lista_cpu);
+
+        } else {
+            /*
+             La CPU sí está ejecutando instrucciones.
+             Le enviamos interrupción y esperamos su confirmación.
+             */
+            cantidad_cpus_a_esperar++;
+
+            enviar_cod_op(
+                cpu->socket_interrupt,
+                OP_KS_CPU_INTERRUPT_COMPACTATION
+            );
         }
     }
 
     list_destroy(cpus_conectadas_cpy);
 
-    // Esperamos una confirmación por cada CPU que estaba ejecutando un proceso.
-    for (int i = 0; i < cantidad_cpus_a_desalojar; i++) {
+    /*
+     Esperamos solamente a las CPU que realmente recibieron
+     una interrupción.
+     */
+    for (int i = 0; i < cantidad_cpus_a_esperar; i++) {
         sem_wait(&sem_cpus_desalojadas);
     }
     log_info(logger, "## Inicio de compactación");

@@ -102,9 +102,13 @@ void manejar_mutex_unlock(t_cpu* cpu) {
 void manejar_mem_alloc(t_cpu* cpu) {
     t_list* valores = recibir_paquete(cpu->socket_dispatch);
 
-    if (list_size(valores) < 2) {
+    if (valores == NULL || list_size(valores) < 2) {
         log_error(logger, "MEM_ALLOC inválido: faltan parámetros");
-        list_destroy_and_destroy_elements(valores, free);
+
+        if (valores != NULL) {
+            list_destroy_and_destroy_elements(valores, free);
+        }
+
         return;
     }
 
@@ -123,8 +127,11 @@ void manejar_mem_alloc(t_cpu* cpu) {
     log_info(logger, "## (%d) - Solicitó syscall: MEM_ALLOC: ID_SEG:%d, SIZE:%d", pid, id_segmento, size_segmento);
 
     pcb->cpu_preferida = cpu;
-    bloquear_proceso(pcb);
-    liberar_cpu(cpu);
+
+    pthread_mutex_lock(&mutex_lista_cpu);
+    cpu->esperando_respuesta_memoria = true;
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
     syscall_mem_alloc(pid, id_segmento, size_segmento);
 
     list_destroy_and_destroy_elements(valores, free);
@@ -133,9 +140,13 @@ void manejar_mem_alloc(t_cpu* cpu) {
 void manejar_mem_free(t_cpu* cpu) {
     t_list* valores = recibir_paquete(cpu->socket_dispatch);
 
-    if (list_size(valores) < 1) {
+    if (valores == NULL || list_size(valores) < 1) {
         log_error(logger, "MEM_FREE inválido: faltan parámetros");
-        list_destroy_and_destroy_elements(valores, free);
+
+        if (valores != NULL) {
+            list_destroy_and_destroy_elements(valores, free);
+        }
+
         return;
     }
 
@@ -153,8 +164,11 @@ void manejar_mem_free(t_cpu* cpu) {
     log_info(logger, "## (%d) - Solicitó syscall: MEM_FREE: ID_SEG:%d", pid, id_segmento);
 
     pcb->cpu_preferida = cpu;
-    bloquear_proceso(pcb);
-    liberar_cpu(cpu);
+
+    pthread_mutex_lock(&mutex_lista_cpu);
+    cpu->esperando_respuesta_memoria = true;
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
     syscall_mem_free(pid, id_segmento);
 
     list_destroy_and_destroy_elements(valores, free);

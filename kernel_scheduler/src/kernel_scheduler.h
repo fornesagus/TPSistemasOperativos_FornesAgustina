@@ -50,8 +50,11 @@ typedef struct t_cpu t_cpu;
     bool libre;
     t_pcb* pcb_ejecutando;
     int dispatch_id;
+
     bool bloqueada_por_compactacion; //cuando se interrumpe ejecución para compactar, una vez terminado si esta es true se re toma la ejecucion
     bool pedido_desalojo;
+
+    bool esperando_respuesta_memoria;
 } ;
 
 typedef enum {
