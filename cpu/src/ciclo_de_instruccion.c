@@ -134,7 +134,12 @@ void check_interrupt() {
             return;
         }
 
+        if (motivo_de_interrupcion == INTERRUPT_QUANTUM) {
+            motivo_de_interrupcion = 0;
+        }
+
         bool es_exit = g_instruccion_actual->opcode == INSTRUCCION_EXIT;
+
 
         if (es_exit) {
             enviar_cod_op(socket_conexion_kernel_scheduler, OP_CPU_KS_EXIT_REQUEST);
