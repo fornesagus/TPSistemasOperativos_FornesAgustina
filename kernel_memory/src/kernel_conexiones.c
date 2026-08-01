@@ -675,29 +675,75 @@ void* atender_memory_stick(void* args) {
             notificar_nuevo_stick_a_cpus_conectadas(new_memory_stick, logger);
 
            list_destroy_and_destroy_elements(paquete_data, free);
-            free(cliente_args);
             //return NULL;
             break;
         }
-        default:{
-            if (cod_op == OP_MS_READ_RESP || cod_op == OP_MS_WRITE_DONE ){
-                //indicamos que puede ser liberado la operacion
-                sem_post(&sem_operacion_stick);
-                estado_operacion_stick=true;
+        case OP_MS_READ_RESP: {
+            t_list* paquete_data = recibir_paquete(socket_cliente);
+
+            pthread_mutex_lock(&mutex_operacion_stick);
+
+            estado_operacion_stick = false;
+
+            if (datos_operacion_stick != NULL) {
+                free(datos_operacion_stick);
+                datos_operacion_stick = NULL;
             }
-            else{
-                sem_post(&sem_operacion_stick);
-                estado_operacion_stick=false;
+
+            if (paquete_data != NULL && list_size(paquete_data) >= 1) {
+                void* datos_leidos = list_get(paquete_data, 0);
+
+                if (datos_leidos != NULL && tamanio_datos_operacion_stick > 0) {
+                    datos_operacion_stick = malloc(tamanio_datos_operacion_stick);
+
+                    if (datos_operacion_stick != NULL) {
+                        memcpy(datos_operacion_stick, datos_leidos, tamanio_datos_operacion_stick);
+                        estado_operacion_stick = true;
+                    }
+                }
             }
+
+            pthread_mutex_unlock(&mutex_operacion_stick);
+
+            if (paquete_data != NULL) list_destroy_and_destroy_elements(paquete_data, free);
+
+            sem_post(&sem_operacion_stick);
+            break;
+        }
+
+        case OP_MS_WRITE_DONE: {
+            pthread_mutex_lock(&mutex_operacion_stick);
+            estado_operacion_stick = true;
+            pthread_mutex_unlock(&mutex_operacion_stick);
+
+            sem_post(&sem_operacion_stick);
+            break;
+        }
+
+        case OP_MS_READ_FAIL:
+        case OP_MS_WRITE_FAIL: {
+            pthread_mutex_lock(&mutex_operacion_stick);
+
+            estado_operacion_stick = false;
+
+            if (datos_operacion_stick != NULL) {
+                free(datos_operacion_stick);
+                datos_operacion_stick = NULL;
+            }
+
+            pthread_mutex_unlock(&mutex_operacion_stick);
+
+            sem_post(&sem_operacion_stick);
+            break;
+        }
+
+        default: {
+            log_warning(logger, "Código de operación desconocido recibido desde Memory Stick: %d", cod_op);
             break;
         }
         }
 
     }
-
-    log_info(logger, "Finalizando atención al Memory Stick.");
-    close(socket_cliente);
-    free(cliente_args);
     return NULL;
 }
 

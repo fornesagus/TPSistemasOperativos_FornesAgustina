@@ -30,6 +30,12 @@ extern t_list* lista_memorias;
 
 extern sem_t sem_operacion_stick;
 extern bool estado_operacion_stick;
+
+extern void* datos_operacion_stick;
+extern int tamanio_datos_operacion_stick;
+
+extern pthread_mutex_t mutex_operacion_stick;
+extern pthread_mutex_t mutex_solicitud_stick;
 //estructura para mandar argumentos al hilo de atención a clientes, que incluye el socket del cliente y el logger.
 typedef struct {
     int socket_cliente;

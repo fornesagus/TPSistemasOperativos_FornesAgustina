@@ -19,6 +19,12 @@ int compaction_delay;
 sem_t sem_operacion_stick;
 bool estado_operacion_stick;
 
+void* datos_operacion_stick;
+int tamanio_datos_operacion_stick;
+
+pthread_mutex_t mutex_operacion_stick;
+pthread_mutex_t mutex_solicitud_stick;
+
 int main(int argc, char* argv[]) {
 
     if(argc < 2){
@@ -51,6 +57,12 @@ int main(int argc, char* argv[]) {
     
     sem_init(&sem_operacion_stick, 0, 0);
     estado_operacion_stick=false;
+
+    datos_operacion_stick = NULL;
+    tamanio_datos_operacion_stick = 0;
+
+    pthread_mutex_init(&mutex_operacion_stick, NULL);
+    pthread_mutex_init(&mutex_solicitud_stick, NULL);
     
 
     log_info(logger, "Iniciando Kernel Memory");

@@ -1130,6 +1130,14 @@ bool actualizar_contexto_ejecucion(int pid, t_exec_context* registros_actualizad
 
 int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_datos, int size)
 {
+    if (stick == NULL || buffer_datos == NULL || size <= 0) return -1;
+
+    pthread_mutex_lock(&mutex_solicitud_stick);
+
+    pthread_mutex_lock(&mutex_operacion_stick);
+    estado_operacion_stick = false;
+    pthread_mutex_unlock(&mutex_operacion_stick);
+
     t_paquete* paquete = crear_paquete(OP_MS_WRITE_REQUEST, crear_buffer());
 
     agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
@@ -1138,24 +1146,41 @@ int write_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_da
 
     enviar_paquete(paquete, stick->socket_conexion);
     destruir_paquete(paquete);
-    /*
-    int cod_respuesta = recibir_cod_op(stick->socket_conexion);
 
-    if (cod_respuesta == OP_MS_WRITE_DONE) {
-        return 0;
-    }
-    */
     sem_wait(&sem_operacion_stick);
-    if (estado_operacion_stick)
-    {
+
+    pthread_mutex_lock(&mutex_operacion_stick);
+    bool escritura_exitosa = estado_operacion_stick;
+    pthread_mutex_unlock(&mutex_operacion_stick);
+
+    pthread_mutex_unlock(&mutex_solicitud_stick);
+
+    if (escritura_exitosa) {
         return 0;
     }
+
     return -1;
 }
 
 
 int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_salida, int size)
 {
+    if (stick == NULL || buffer_salida == NULL || size <= 0) return -1;
+
+    pthread_mutex_lock(&mutex_solicitud_stick);
+
+    pthread_mutex_lock(&mutex_operacion_stick);
+
+    estado_operacion_stick = false;
+    tamanio_datos_operacion_stick = size;
+
+    if (datos_operacion_stick != NULL) {
+        free(datos_operacion_stick);
+        datos_operacion_stick = NULL;
+    }
+
+    pthread_mutex_unlock(&mutex_operacion_stick);
+
     t_paquete* paquete = crear_paquete(OP_MS_READ_REQUEST, crear_buffer());
 
     agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
@@ -1164,29 +1189,27 @@ int read_in_memory_stick(t_memory_stick* stick, int dir_fisica, void* buffer_sal
     enviar_paquete(paquete, stick->socket_conexion);
     destruir_paquete(paquete);
 
-    //int cod_respuesta = recibir_cod_op(stick->socket_conexion);
-    /*
-    
-    if (cod_respuesta != OP_MS_READ_RESP) {
-        return -1;
-    }
-    */
     sem_wait(&sem_operacion_stick);
-    if (!estado_operacion_stick)
-    {
-        return -1;
+
+    pthread_mutex_lock(&mutex_operacion_stick);
+
+    bool lectura_exitosa = estado_operacion_stick && datos_operacion_stick != NULL;
+
+    if (lectura_exitosa) memcpy(buffer_salida, datos_operacion_stick, size);
+
+    free(datos_operacion_stick);
+    datos_operacion_stick = NULL;
+    tamanio_datos_operacion_stick = 0;
+
+    pthread_mutex_unlock(&mutex_operacion_stick);
+    pthread_mutex_unlock(&mutex_solicitud_stick);
+
+    if (lectura_exitosa) {
+        return 0;
     }
-    
-    t_list* datos = recibir_paquete(stick->socket_conexion);
 
-    void* datos_leidos = list_get(datos, 0);
-
-    memcpy(buffer_salida, datos_leidos, size);
-
-    list_destroy_and_destroy_elements(datos, free);
-
-    return 0;
-}
+    return -1;
+    }
 
 
  
