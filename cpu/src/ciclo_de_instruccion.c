@@ -121,6 +121,7 @@ void execute() {
 
 void check_interrupt() {
     bool salir=false;
+
     if (hubo_syscall) {
         log_info(logger, "## Interrupcion por Syscall");
 
@@ -133,40 +134,66 @@ void check_interrupt() {
             return;
         }
 
-        if (g_instruccion_actual->opcode == INSTRUCCION_EXIT) {
+        bool es_exit = g_instruccion_actual->opcode == INSTRUCCION_EXIT;
+
+        if (es_exit) {
             enviar_cod_op(socket_conexion_kernel_scheduler, OP_CPU_KS_EXIT_REQUEST);
+
+             /*
+             Si había un desalojo pendiente, se lo confirma al
+             Scheduler, pero NO se vuelve a guardar el contexto:
+             el contexto ya fue guardado por la syscall EXIT.
+             */
+
+            if(motivo_de_interrupcion != 0) {
+                t_motivo_interrupcion motivo = motivo_de_interrupcion;
+
+                devolver_motivo_interrupcion_a_ks(motivo);
+
+                motivo_de_interrupcion = 0;
+            }
+
+            hubo_syscall = false;
+
+            log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
+
+            list_destroy(g_instruccion_actual->tokens);
+            sem_post(&sem_aceptar_dispatch);
+
+            return;
         }
 
         hubo_syscall = false;
-        //motivo_de_interrupcion = 0;
 
         log_info(logger, "PC actualizado a: %d", g_contexto_ejecucion->PC);
 
-        //list_destroy(g_instruccion_actual->tokens);
-        //sem_post(&sem_aceptar_dispatch);
-        //return;
         salir=true;
     }
+
+    /*
+     Si hubo una syscall, salir ya es true y el contexto
+     no vuelve a guardarse.
+     */
 
     if (motivo_de_interrupcion != 0) { //Evaluar motivo
         t_motivo_interrupcion motivo = motivo_de_interrupcion;
 
         log_info(logger, "## Interrupción recibida");
 
-        if (!enviar_contexto_a_kernel_memory()) { //Actualiza el contexto del proceso en Kernel Memory.
+        if(!salir) {
+            if (!enviar_contexto_a_kernel_memory()) { //Actualiza el contexto del proceso en Kernel Memory.
             log_error(logger, "No se pudo guardar el contexto del PID %u", g_pid_actual);
             motivo_de_interrupcion = 0;
             list_destroy(g_instruccion_actual->tokens);
             sem_post(&sem_aceptar_dispatch);
             return;
+            }
         }
+        
 
         devolver_motivo_interrupcion_a_ks(motivo);
         motivo_de_interrupcion = 0;
 
-        //list_destroy(g_instruccion_actual->tokens); //Detiene el ciclo de instrucciones y deja la CPU esperando otro dispatch.
-        //sem_post(&sem_aceptar_dispatch);
-        //return;
         salir=true;
     }
 

@@ -96,17 +96,18 @@ void *planificador_corto_plazo(void *arg){
                 t_pcb* best_ready = get_best_ready();
                 t_cpu* worst_cpu = get_cpu_with_worst_exec();
 
-                bool puede_desalojar =
-                    best_ready->cpu_preferida == NULL ||
-                    best_ready->cpu_preferida == worst_cpu;
+                bool puede_desalojar = false;
+
+                if(best_ready != NULL && worst_cpu != NULL) {
+                    puede_desalojar = 
+                        best_ready->cpu_preferida == NULL ||
+                        best_ready->cpu_preferida == worst_cpu;
+                }
 
                 if (best_ready != NULL &&
                     worst_cpu != NULL &&
                     worst_cpu->pcb_ejecutando != NULL &&
-                    best_ready->prioridad_actual < worst_cpu->pcb_ejecutando->prioridad_actual &&
-                    puede_desalojar
-                     
-                )
+                    best_ready->prioridad_actual < worst_cpu->pcb_ejecutando->prioridad_actual && puede_desalojar)
                 {
                     log_info(logger, "ST_SCHEDULER: Desalojando proceso <PID: %d> de CPU <ID: %d> para dar lugar a proceso <PID: %d>",
                              worst_cpu->pcb_ejecutando->pid,
@@ -236,6 +237,49 @@ void enviar_dispatch_a_cpu(t_cpu *cpu, t_pcb *pcb)
     log_info(logger, "ST_SCHEDULER: Se envió dispatch a CPU %d para ejecutar PID %d", cpu->id_cpu, pcb->pid);
 }
 
+void resolver_syscall_no_bloqueante(t_cpu* cpu) {
+    if(cpu == NULL) {
+        return;
+    }
+
+    pthread_mutex_lock(&mutex_lista_cpu);
+
+    t_pcb* pcb_actual = cpu->pcb_ejecutando;
+    bool hay_desalojo_pendiente = cpu->pedido_desalojo;
+
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
+    if(pcb_actual == NULL) {
+        log_error(logger, "CPU %d no tiene un proceso ejecutandose despues de una syscall no bloqueante", cpu->id_cpu);
+        return;
+    }
+    
+    if(hay_desalojo_pendiente) {
+        log_info(logger, "ST_SCHEDULER: PID %d terminó syscall con un desalojo pendiente en CPU %d", pcb_actual->pid, cpu->id_cpu);
+        return;
+    }
+
+    t_pcb* mejor_ready = NULL;  
+    
+
+    if(algoritmo_planificacion == CMN && queue_preemption) {
+        mejor_ready = get_best_ready();
+    }
+
+    bool hay_mayor_prioridad = mejor_ready != NULL && 
+                               mejor_ready->prioridad_actual < pcb_actual->prioridad_actual;
+
+    if(hay_mayor_prioridad) {
+        interrumpir_cpu(cpu);
+        return;
+    }
+    // No aparecio una prioridad superior. El proceso continua en EXEC y conserva el quantum actual
+
+    enviar_dispatch_a_cpu(cpu, pcb_actual);
+
+    log_info(logger, "ST_SCHEDULER: PID %d continúa en CPU %d después de syscall no bloqueante", pcb_actual->pid,cpu->id_cpu);
+}
+
 t_cpu* get_cpu_por_pid(int pid) {
     t_cpu* cpu_encontrada = NULL;
 
@@ -258,19 +302,74 @@ t_cpu* get_cpu_por_pid(int pid) {
 
 //Marca CPU como libre y pcb_ejecutando = NULL. sem_post(sem_cpus_libres y sem_pedidos_replanificar_st).
 void liberar_cpu(t_cpu* cpu) {
+    if (cpu == NULL) {
+        return;
+    }
+
+    bool fue_liberada = false;
+
     pthread_mutex_lock(&mutex_lista_cpu);
-    if(!cpu->pedido_desalojo){
+
+    if (!cpu->pedido_desalojo) {
         cpu->libre = true;
         cpu->pcb_ejecutando = NULL;
+        fue_liberada = true;
     }
+
     cpu->bloqueada_por_compactacion = false;
     cpu->dispatch_id++;
 
     pthread_mutex_unlock(&mutex_lista_cpu);
 
-    log_info(logger, "CPU:%d liberada", cpu->id_cpu);
-    sem_post(&sem_cpus_libres);
-    sem_post(&sem_pedidos_replanificar_st);
+    if (fue_liberada) {
+        log_info(logger,"CPU:%d liberada", cpu->id_cpu);
+
+        sem_post(&sem_cpus_libres);
+        sem_post(&sem_pedidos_replanificar_st);
+    } else {
+        log_info(logger, "CPU:%d no se libera todavía porque tiene un desalojo pendiente", cpu->id_cpu);
+    }
+}
+
+void liberar_cpu_por_finalizacion(t_cpu* cpu){
+    if (cpu == NULL) {
+        return;
+    }
+
+    pthread_mutex_lock(&mutex_lista_cpu);
+
+    bool habia_desalojo_pendiente = cpu->pedido_desalojo;
+
+    /*
+     Como el proceso terminó, no puede seguir
+     asociado a la CPU.
+     */
+
+    cpu->libre = true;
+    cpu->pcb_ejecutando = NULL;
+    cpu->bloqueada_por_compactacion = false;
+    cpu->dispatch_id++;
+
+    /*
+     No limpiamos pedido_desalojo.
+     Si estaba activo, la confirmación de la CPU todavía tiene que cerrar ese desalojo.
+     */
+
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
+    log_info(logger, "CPU:%d liberada por finalización de proceso", cpu->id_cpu);
+
+    /*
+     Si no había desalojo pendiente,
+     se informa normalmente que hay una CPU libre.
+     
+     Si había desalojo pendiente, 
+     no se publican estos semáforos todavía porque el planificador ya está esperando sem_desalojo.
+     */
+    if (!habia_desalojo_pendiente) {
+        sem_post(&sem_cpus_libres);
+        sem_post(&sem_pedidos_replanificar_st);
+    }
 }
 
 void bloquear_cpu(t_cpu* cpu) {

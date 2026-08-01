@@ -26,8 +26,13 @@ void manejar_mutex_create(t_cpu* cpu) {
 
     char* nombre = strdup((char*)list_get(valores, 0));
 
-    syscall_mutex_create(cpu, nombre);
-    interrumpir_cpu(cpu);
+    bool creado = syscall_mutex_create(cpu, nombre);
+
+    if(creado) {
+        resolver_syscall_no_bloqueante(cpu);
+    } else {
+        interrumpir_cpu(cpu);
+    }
     free(nombre);
     list_destroy_and_destroy_elements(valores, free);
 }
@@ -53,7 +58,13 @@ void manejar_mutex_lock(t_cpu* cpu) {
 
     log_info(logger, "## (%d) - Solicitó syscall: MUTEX_LOCK: %s", pcb->pid, nombre);
 
-    syscall_mutex_lock(cpu, nombre);
+    t_mutex_lock_resultado resultado = syscall_mutex_lock(cpu, nombre);
+
+    if(resultado == MUTEX_LOCK_TOMADO) {
+        resolver_syscall_no_bloqueante(cpu);
+    } else if (resultado == MUTEX_LOCK_ERROR) {
+        interrumpir_cpu(cpu);
+    }
 
     free(nombre);
     list_destroy_and_destroy_elements(valores, free);
@@ -76,8 +87,13 @@ void manejar_mutex_unlock(t_cpu* cpu) {
     }
     char* nombre = strdup((char*)list_get(valores, 0));
     log_info(logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK:%s", pcb->pid,nombre);
-    syscall_mutex_unlock(cpu, nombre);
-    interrumpir_cpu(cpu);
+    bool liberado = syscall_mutex_unlock(cpu, nombre);
+
+    if(liberado) {
+        resolver_syscall_no_bloqueante(cpu);
+    } else {
+        interrumpir_cpu(cpu);
+    }
     free(nombre);
     list_destroy_and_destroy_elements(valores, free);
 }
@@ -271,38 +287,64 @@ void manejar_init_proc(t_cpu* cpu) {
 
 
 void manejar_exit(t_cpu *cpu) {
+    if(cpu == NULL) {
+        return;
+    }
+    pthread_mutex_lock(&mutex_lista_cpu);
     t_pcb *pcb = cpu->pcb_ejecutando;
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
     if (pcb == NULL) {
         log_error(logger, "CPU %d aviso EXIT pero no tenia PCB ejecutando", cpu->id_cpu);
         return;
     }
+
     log_info(logger, "## PID: %d - Solicitó syscall: EXIT",pcb->pid);
     syscall_exit(cpu);//dentro ya maneja el paso a EXIT
-    liberar_cpu(cpu);
+
+    /*
+     EXIT es definitivo.
+     Aunque exista un desalojo pendiente,
+     el PCB no puede seguir asociado a la CPU.
+     */
+
+    liberar_cpu_por_finalizacion(cpu);
 }
 
-void syscall_mutex_create(t_cpu* cpu, char* nombre){
+bool syscall_mutex_create(t_cpu* cpu, char* nombre){
     t_pcb* pcb = cpu->pcb_ejecutando;
+
+    if(pcb == NULL) {
+        log_error(logger, "No se pudo crear el mutex %s porque la CPU %d no tiene un PCB ejecutando", nombre, cpu->id_cpu);
+        return false;
+    }
     pthread_mutex_lock(&mutex_mutexes);
     t_mutex_kernel *existente = buscar_mutex(nombre);
+
     if (existente != NULL)//intenta crear un mutex con nombre ya existente
     {
         pthread_mutex_unlock(&mutex_mutexes);
         log_error(logger, "PID %d intentó crear mutex [%s] con nombre ya existente",pcb->pid,nombre);
-        return;
+        return false;
     }
     t_mutex_kernel *nuevo = malloc(sizeof(t_mutex_kernel));
     nuevo->nombre = strdup(nombre);
     nuevo->pid_proceso_actual = -1;
     nuevo->cola_bloqueados = queue_create();
-    //crear constructor?
+
     list_add(lista_mutex, nuevo);
     pthread_mutex_unlock(&mutex_mutexes);
-    
+
+    return true;
 }
 
-void syscall_mutex_lock(t_cpu* cpu, char* nombre) {
+t_mutex_lock_resultado syscall_mutex_lock(t_cpu* cpu, char* nombre) {
     t_pcb* pcb = cpu->pcb_ejecutando;
+
+    if (pcb == NULL) {
+        log_error(logger, "CPU %d intentó realizar MUTEX_LOCK sin PCB ejecutando", cpu->id_cpu);
+        return MUTEX_LOCK_ERROR;
+    }
 
     pthread_mutex_lock(&mutex_mutexes);
 
@@ -311,8 +353,8 @@ void syscall_mutex_lock(t_cpu* cpu, char* nombre) {
     if (mutex == NULL) {
         pthread_mutex_unlock(&mutex_mutexes);
         log_error(logger, "PID %d intentó usar mutex %s que no existe", pcb->pid, nombre);
-        interrumpir_cpu(cpu);
-        return;
+        
+        return MUTEX_LOCK_ERROR;
     }
 
     if (mutex->pid_proceso_actual == -1) {
@@ -323,25 +365,32 @@ void syscall_mutex_lock(t_cpu* cpu, char* nombre) {
 
         log_info(logger, "## (%d) Toma el Mutex %s", pcb->pid, nombre);
 
-        interrumpir_cpu(cpu);
-        return;
+        return MUTEX_LOCK_TOMADO;
     }
 
     t_pcb* duenio = get_pcb_por_id(mutex->pid_proceso_actual);
 
-    bloquear_proceso(pcb);
     queue_push(mutex->cola_bloqueados, pcb);
 
     if (duenio != NULL) recalcular_prioridad(duenio);
 
+    bloquear_proceso(pcb);
+
     pthread_mutex_unlock(&mutex_mutexes);
 
     liberar_cpu(cpu);
+
+    return MUTEX_LOCK_BLOQUEADO;
 }
 
-void syscall_mutex_unlock(t_cpu* cpu, char* nombre) {
+bool syscall_mutex_unlock(t_cpu* cpu, char* nombre) {
     t_pcb* pcb = cpu->pcb_ejecutando;
     t_pcb* desbloqueado = NULL;
+    
+    if (pcb == NULL) {
+        log_error(logger, "CPU %d intentó realizar MUTEX_UNLOCK sin PCB ejecutando", cpu->id_cpu);
+        return false;
+    }
 
     pthread_mutex_lock(&mutex_mutexes);
 
@@ -350,13 +399,13 @@ void syscall_mutex_unlock(t_cpu* cpu, char* nombre) {
     if (mutex == NULL) {
         pthread_mutex_unlock(&mutex_mutexes);
         log_error(logger, "PID %d intentó usar mutex %s que no existe", pcb->pid, nombre);
-        return;
+        return false;
     }
 
     if (mutex->pid_proceso_actual != pcb->pid) {
         pthread_mutex_unlock(&mutex_mutexes);
         log_error(logger, "PID %d intentó liberar mutex %s que no posee", pcb->pid, nombre);
-        return;
+        return false;
     }
 
     log_info(logger, "## (%d) Libera el Mutex %s", pcb->pid, nombre);
@@ -367,7 +416,7 @@ void syscall_mutex_unlock(t_cpu* cpu, char* nombre) {
         mutex->pid_proceso_actual = -1;
         recalcular_prioridad(pcb);
         pthread_mutex_unlock(&mutex_mutexes);
-        return;
+        return true;
     }
 
     desbloqueado = queue_pop(mutex->cola_bloqueados);
@@ -383,6 +432,8 @@ void syscall_mutex_unlock(t_cpu* cpu, char* nombre) {
     desbloquear_proceso(desbloqueado);
 
     log_info(logger, "## (%d) Toma el Mutex %s", desbloqueado->pid, nombre);
+
+    return true;
 }
 
 void syscall_mem_alloc(int pid, int id_segmento, int size_segmento) {

@@ -4,6 +4,11 @@
 #include "syscalls.h"
 #include "mutex_KS.h"
 
+static bool confirmacion_corresponde_a_cpu(t_cpu* cpu, int pid_desalojado);
+static void resolver_desalojo_normal(t_cpu* cpu, t_pcb* pcb_best);
+static void resolver_desalojo_despues_de_exit(t_cpu* cpu, int pid_desalojado, t_pcb* pcb_best);
+static void manejar_confirmacion_desalojo(t_cpu* cpu, int pid_desalojado, int pid_best);
+
 // Atender CPU
 void *atender_cpu(void *arg)
 {
@@ -143,44 +148,17 @@ void *atender_cpu(void *arg)
             case OP_CPU_KS_INTERRUPT_PREEMPTION: {
                 t_list* paquete_data = recibir_paquete(socket_cpu);
 
-                if (list_size(paquete_data) < 2) {
+                if (paquete_data == NULL || list_size(paquete_data) < 2) {
                     log_error(logger, "Confirmación de desalojo recibida con datos incompletos");
-                    list_destroy_and_destroy_elements(paquete_data, free);
+
+                    if (paquete_data != NULL) list_destroy_and_destroy_elements(paquete_data, free);
                     break;
                 }
 
                 int pid_desalojado = *(int*)list_get(paquete_data, 0);
                 int pid_best = *(int*)list_get(paquete_data, 1);
 
-                //pthread_mutex_lock(&mutex_st_scheduler);
-
-                if (cpu->pcb_ejecutando == NULL || cpu->pcb_ejecutando->pid != pid_desalojado) {
-                    log_warning(logger, "Se ignoró confirmación de desalojo vencida para PID %d en CPU %d", pid_desalojado, cpu->id_cpu);
-                    //pthread_mutex_unlock(&mutex_st_scheduler);
-                    list_destroy_and_destroy_elements(paquete_data, free);
-                    break;
-                }
-
-                t_pcb* pcb = get_pcb_por_id(pid_best);
-                /*
-                if (pcb == NULL || !remove_cola_ready(pcb)) {
-                    log_error(logger, "No se encontró al PID %d en READY después de confirmar el desalojo", pid_best);
-                    pthread_mutex_unlock(&mutex_st_scheduler); 
-                    list_destroy_and_destroy_elements(paquete_data, free);
-                    break;
-                }
-                */
-               if (pcb == NULL) {
-                    log_error(logger, "No se encontró al PID %d después de confirmar el desalojo", pid_best);
-                    //pthread_mutex_unlock(&mutex_st_scheduler); 
-                    list_destroy_and_destroy_elements(paquete_data, free);
-                    break;
-                }
-                desalojar_proceso(pcb, cpu);
-                
-                //pthread_mutex_unlock(&mutex_st_scheduler);
-                sem_post(&sem_desalojo);
-                
+                manejar_confirmacion_desalojo(cpu, pid_desalojado, pid_best);
 
                 list_destroy_and_destroy_elements(paquete_data, free);
                 break;
@@ -611,4 +589,91 @@ tipo_io_KS tipo_io_desde_string(char *tipo)
 
     log_error(logger, "Tipo de IO desconocido: %s", tipo);
     return -1;
+}
+
+static bool confirmacion_corresponde_a_cpu(t_cpu* cpu, int pid_desalojado) {
+    if (cpu == NULL) return false;
+
+    pthread_mutex_lock(&mutex_lista_cpu);
+    bool corresponde = cpu->pcb_ejecutando != NULL && cpu->pcb_ejecutando->pid == pid_desalojado;
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
+    return corresponde;
+}
+
+static void resolver_desalojo_normal(t_cpu* cpu, t_pcb* pcb_best) {
+    desalojar_proceso(pcb_best, cpu);
+    sem_post(&sem_desalojo);
+}
+
+static void resolver_desalojo_despues_de_exit(t_cpu* cpu, int pid_desalojado, t_pcb* pcb_best) {
+    pthread_mutex_lock(&mutex_lista_cpu);
+
+    bool habia_desalojo_pendiente = cpu->pedido_desalojo;
+
+    cpu->pedido_desalojo = false;
+    cpu->libre = true;
+    cpu->pcb_ejecutando = NULL;
+    cpu->bloqueada_por_compactacion = false;
+
+    pthread_mutex_unlock(&mutex_lista_cpu);
+
+    if (habia_desalojo_pendiente && pcb_best != NULL) {
+        cambiar_estado_pcb(pcb_best, EXEC);
+
+        pthread_mutex_lock(&mutex_lista_cpu);
+
+        cpu->libre = false;
+        cpu->pcb_ejecutando = pcb_best;
+        cpu->dispatch_id++;
+
+        pthread_mutex_unlock(&mutex_lista_cpu);
+
+        enviar_dispatch_a_cpu(cpu, pcb_best);
+
+        log_info(logger, "ST_SCHEDULER: PID %d finalizó durante el desalojo; se despacha PID %d en CPU %d", pid_desalojado, pcb_best->pid, cpu->id_cpu);
+    } else {
+        if (pcb_best == NULL) log_warning(logger, "El PID %d elegido para el desalojo ya no existe", pid_desalojado);
+        sem_post(&sem_cpus_libres);
+        sem_post(&sem_pedidos_replanificar_st);
+    }
+
+    sem_post(&sem_desalojo);
+}
+
+static void manejar_confirmacion_desalojo(t_cpu* cpu, int pid_desalojado, int pid_best) {
+    t_pcb* pcb_best = get_pcb_por_id(pid_best);
+
+    if (confirmacion_corresponde_a_cpu(cpu, pid_desalojado)) {
+        if (pcb_best == NULL) {
+            log_error(logger, "No se encontró al PID %d después de confirmar el desalojo", pid_best);
+
+            pthread_mutex_lock(&mutex_lista_cpu);
+
+            t_pcb* pcb_interrumpido = cpu->pcb_ejecutando;
+
+            cpu->pedido_desalojo = false;
+            cpu->pcb_ejecutando = NULL;
+            cpu->libre = true;
+            cpu->bloqueada_por_compactacion = false;
+            cpu->dispatch_id++;
+
+            pthread_mutex_unlock(&mutex_lista_cpu);
+
+            if (pcb_interrumpido != NULL && pcb_interrumpido->estado == EXEC) {
+                cambiar_estado_pcb(pcb_interrumpido, READY);
+                push_cola_ready(pcb_interrumpido);
+            }
+
+            sem_post(&sem_desalojo);
+            sem_post(&sem_cpus_libres);
+            sem_post(&sem_pedidos_replanificar_st);
+            return;
+        }
+
+        resolver_desalojo_normal(cpu, pcb_best);
+        return;
+    }
+
+    resolver_desalojo_despues_de_exit(cpu, pid_desalojado, pcb_best);
 }

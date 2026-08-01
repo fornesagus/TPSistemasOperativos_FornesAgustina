@@ -5,6 +5,12 @@
 #include "procesos.h"
 
 typedef enum {
+    MUTEX_LOCK_TOMADO,
+    MUTEX_LOCK_BLOQUEADO,
+    MUTEX_LOCK_ERROR
+} t_mutex_lock_resultado;
+
+typedef enum {
     SYSCALL_MUTEX_CREATE,
     SYSCALL_MUTEX_LOCK,
     SYSCALL_MUTEX_UNLOCK,
@@ -57,9 +63,9 @@ void manejar_quantum_completo(t_cpu* cpu);
 void t_syscall_destroy(t_syscall* syscall);
 
 
-void syscall_mutex_create(t_cpu* cpu, char* nombre);
-void syscall_mutex_lock(t_cpu* cpu, char* nombre);
-void syscall_mutex_unlock(t_cpu* cpu, char* nombre);
+bool syscall_mutex_create(t_cpu* cpu, char* nombre);
+t_mutex_lock_resultado syscall_mutex_lock(t_cpu* cpu, char* nombre);
+bool syscall_mutex_unlock(t_cpu* cpu, char* nombre);
 void syscall_mem_alloc(int pid, int id_segmento, int size_segmento);
 void syscall_mem_free(int pid, int id_segmento);
 void syscall_init_proc(t_cpu* cpu, char* path, int prioridad);
