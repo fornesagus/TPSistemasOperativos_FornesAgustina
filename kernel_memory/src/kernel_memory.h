@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <semaphore.h>
 
 #include <commons/log.h>
 #include <commons/config.h>
@@ -27,6 +28,8 @@ extern int instruction_delay;
 extern int compaction_delay;
 extern t_list* lista_memorias;
 
+extern sem_t sem_operacion_stick;
+extern bool estado_operacion_stick;
 //estructura para mandar argumentos al hilo de atención a clientes, que incluye el socket del cliente y el logger.
 typedef struct {
     int socket_cliente;

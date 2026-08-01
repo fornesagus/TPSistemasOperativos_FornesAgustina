@@ -16,6 +16,9 @@ t_list* lista_memorias;
 int instruction_delay;
 int compaction_delay;
 
+sem_t sem_operacion_stick;
+bool estado_operacion_stick;
+
 int main(int argc, char* argv[]) {
 
     if(argc < 2){
@@ -46,6 +49,8 @@ int main(int argc, char* argv[]) {
     bloques_swap_ocupados = NULL;
     cantidad_bloques_swap = 0;
     
+    sem_init(&sem_operacion_stick, 0, 0);
+    estado_operacion_stick=false;
     
 
     log_info(logger, "Iniciando Kernel Memory");
