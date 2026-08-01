@@ -146,12 +146,16 @@ void *planificador_corto_plazo(void *arg){
         cambiar_estado_pcb(pcb, EXEC);
         pthread_mutex_unlock(&mutex_transicion);//transicion fin
 
+        int dispatch_id_actual;
+
         pthread_mutex_lock(&mutex_lista_cpu);
         cpu->pcb_ejecutando = pcb;
         cpu->dispatch_id++;
+        dispatch_id_actual = cpu->dispatch_id;      // capturado en la misma sección crítica
         pthread_mutex_unlock(&mutex_lista_cpu);
 
         enviar_dispatch_a_cpu(cpu, pcb);
+
         log_info(logger, "ST_SCHEDULER: DISPATCH PID: %d hacia CPU: %d", pcb->pid, cpu->id_cpu);
 
         // Verificar si corresponde RR

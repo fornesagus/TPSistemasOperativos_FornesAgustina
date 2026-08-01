@@ -141,7 +141,23 @@ bool solicitar_desalojo_para_compactacion(int socket_scheduler, int id_proceso, 
     return true;
 }
 
+static uint64_t diferencia_ms(struct timespec inicio, struct timespec fin) {
+    int64_t segundos = fin.tv_sec - inicio.tv_sec;
+    int64_t nanosegundos = fin.tv_nsec - inicio.tv_nsec;
+
+    return (uint64_t)(
+        segundos * 1000 +
+        nanosegundos / 1000000
+    );
+}
+
+
 bool ejecutar_compactacion(t_log* logger) {
+    struct timespec inicio;
+    struct timespec fin;
+
+    clock_gettime(CLOCK_MONOTONIC, &inicio);
+
     log_info(logger, "## Inicio de compactación");
 
     int compactacion_ok = compactar_memoria(logger);
@@ -151,7 +167,17 @@ bool ejecutar_compactacion(t_log* logger) {
         return false;
     }
 
-    usleep(compaction_delay * 1000);
+    clock_gettime(CLOCK_MONOTONIC, &fin);
+
+    uint64_t tiempo_real_ms =
+        diferencia_ms(inicio, fin);
+
+    if (tiempo_real_ms < (uint64_t)compaction_delay) {
+        uint64_t restante_ms =
+            (uint64_t)compaction_delay - tiempo_real_ms;
+
+        usleep(restante_ms * 1000);
+    }
 
     log_info(logger, "## Fin de compactación");
 
