@@ -202,12 +202,15 @@ void* reloj_quantum(void* arg)
 
     int pid_interrumpido = cpu->pcb_ejecutando->pid;
 
+    
+    log_info(logger, "RR: Quantum vencido para PID %d en CPU %d", pid_interrumpido, cpu->id_cpu);
+    if(!cpu->pedido_desalojo) {
+        t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT_QUANTUM, crear_buffer());
+        agregar_a_paquete(paquete, &pid_interrumpido, sizeof(int));
+        enviar_paquete(paquete, cpu->socket_interrupt);
+        destruir_paquete(paquete);
+    }
     pthread_mutex_unlock(&mutex_lista_cpu);
-
-    t_paquete* paquete = crear_paquete(OP_KS_CPU_INTERRUPT_QUANTUM, crear_buffer());
-    agregar_a_paquete(paquete, &pid_interrumpido, sizeof(int));
-    enviar_paquete(paquete, cpu->socket_interrupt);
-    destruir_paquete(paquete);
 
     free(args);
     return NULL;

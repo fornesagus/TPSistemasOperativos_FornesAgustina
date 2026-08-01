@@ -183,7 +183,7 @@ void check_interrupt() {
     if (motivo_de_interrupcion != 0) { //Evaluar motivo
         t_motivo_interrupcion motivo = motivo_de_interrupcion;
 
-        log_info(logger, "## Interrupción recibida");
+        log_info(logger, "## Interrupción recibida %d",motivo_de_interrupcion);
 
         if(!salir) {
             if (!enviar_contexto_a_kernel_memory()) { //Actualiza el contexto del proceso en Kernel Memory.
